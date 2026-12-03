@@ -106,7 +106,29 @@ git ignores):
 | `KASHIER_MODE` | `test` or `live` |
 | `SITE_URL` | the site's public address, e.g. `https://refillcoffee.com` |
 | `STAFF_KEY` | passphrase for the bar screen `/bar` (at least 6 characters) |
+| `ADMIN_KEY` | passphrase for the admin panel `/admin` (at least 10 characters). Different from `STAFF_KEY`: it can change prices. |
+| `DATA_DIR` | optional. Folder for saved data (menu, orders, settings, uploaded photos). Default `website/data`. Point it outside the app folder if a redeploy clears that folder. |
 | `ORDERS_BEFORE_OPENING` | `true` to accept live orders before opening day and outside opening hours, e.g. for one real test order. Remove it afterwards. |
+
+## Admin panel (`/admin`)
+
+Sign in with `ADMIN_KEY`. Without that variable the panel is off.
+
+- **Today**: online sales, orders, what is at the bar, best sellers, things that need attention.
+- **Orders**: every online order, search by name, phone or number, mark ready, collected or refunded,
+  CSV export. "Refunded" only takes the order out of the figures; the money goes back in Kashier.
+- **Menu**: prices (single, hot and iced, per flavour), names in English and Arabic, descriptions,
+  photos, categories, order, sold out, hidden. "Price list" changes many prices at once (percent or
+  EGP, with rounding). Nothing is live until **Publish**; the last 25 versions are kept in History.
+- **Reports**: sales by day, hour and weekday, best sellers, categories, hot against iced, customers.
+  Online orders only: sales taken at the till are not recorded here.
+- **Refill Card**: look up a card, add or remove a stamp, give the free drink.
+- **Settings**: open the café, opening hours, pause online ordering, backup download, activity log.
+
+The published menu lives in `data/menu.json` and overrides `public/js/menu-data.js`, which stays the
+starting menu. The site, the ordering and `/screen/1` and `/screen/2` read the published menu. The
+menu PDF, the Excel sheet and the MP4 screen videos are built from the starting menu and do not follow
+changes made in the panel.
 
 In the Kashier dashboard, also add a webhook (Integrations → Webhooks) pointing to
 `https://<your domain>/api/kashier/webhook` for payment events, in the same mode (test or live). It

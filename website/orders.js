@@ -1,5 +1,5 @@
 /* REFILL online ordering: pay with Kashier, pick up at the bar.
-   Zero dependencies. The menu and prices come from public/js/menu-data.js; the browser never sets a price.
+   Zero dependencies. The menu and prices come from the live menu (store.js, edited at /admin); the browser never sets a price.
 
    Flow
      1. POST /api/checkout          the cart is checked against the menu, an order is saved as "pending",
@@ -16,9 +16,11 @@
      KASHIER_MODE      test or live. Test and live have different API keys.
      SITE_URL          public address, e.g. https://refillcoffee.com (used for the return link)
      STAFF_KEY         passphrase for the /bar screen
-     ORDERS_BEFORE_OPENING  true to accept live orders before opening day and outside hours (for a real test order) */
+     ORDERS_BEFORE_OPENING  true to accept live orders outside opening hours (for a real test order); also a switch in /admin
+   Whether the café has opened, the opening hours and "pause ordering" are settings in /admin (store.js). */
 'use strict';
-const fs = require('fs'), path = require('path'), crypto = require('crypto'), vm = require('vm');
+const fs = require('fs'), path = require('path'), crypto = require('crypto');
+const store = require('./store');
 
 const ROOT = __dirname;
 const env = k => String(process.env[k] || '').trim();
@@ -34,35 +36,14 @@ const on = (ev, fn) => (listeners[ev] = listeners[ev] || []).push(fn);
 const emit = (ev, o) => (listeners[ev] || []).forEach(fn => { try { fn(o); } catch (e) { console.error('[orders] ' + ev + ' hook: ' + e.message); } });
 let wallet = null;   // connected by server.js
 
-/* ---------- the menu, read from the same file the site uses ---------- */
-const MENU_FILE = path.join(ROOT, 'public', 'js', 'menu-data.js');
-let menu = null, menuMtime = 0, byId = new Map();
-function loadMenu() {
-  try {
-    const st = fs.statSync(MENU_FILE);
-    if (menu && st.mtimeMs === menuMtime) return menu;
-    const box = { window: {} };
-    vm.runInNewContext(fs.readFileSync(MENU_FILE, 'utf8'), box, { timeout: 500 });
-    menu = box.window.MENU; menuMtime = st.mtimeMs; byId = new Map();
-    menu.sections.forEach(s => s.groups.forEach(g => g.items.forEach(it => byId.set(it.id, it))));
-  } catch (e) { console.warn('[orders] could not read the menu: ' + e.message); }
-  return menu;
-}
-/* price for one unit: an option's own price, then { hot, iced }, then a single number */
-function unitPrice(it, temp, opt) {
-  if (it.options && it.options[opt] && it.options[opt][2] != null) return Number(it.options[opt][2]);
-  const p = it.price;
-  if (p == null) return null;
-  if (typeof p === 'object' && !Array.isArray(p)) return p[temp] != null ? Number(p[temp]) : null;
-  if (Array.isArray(p)) return p.find(x => x != null) ?? null;
-  return Number(p);
-}
-const hasPrices = () => { loadMenu(); for (const it of byId.values()) if (unitPrice(it, (it.serve || ['hot'])[0], 0) != null) return true; return false; };
+/* ---------- the menu: the live copy the owner edits at /admin ---------- */
+const unitPrice = store.unitPrice;
+const hasPrices = () => store.items().some(({ it }) => unitPrice(it, (it.serve || ['hot'])[0], 0) != null);
 const configured = () => !!(K.mid && K.key);
 const enabled = () => configured() && hasPrices();
 
 /* ---------- orders, kept in data/orders.json ---------- */
-const DATA = path.join(ROOT, 'data'), FILE = path.join(DATA, 'orders.json');
+const DATA = store.DATA, FILE = path.join(DATA, 'orders.json');
 let orders = new Map();
 try { for (const o of JSON.parse(fs.readFileSync(FILE, 'utf8'))) orders.set(o.id, o); } catch (e) { /* first run */ }
 let saveT = null;
@@ -71,7 +52,10 @@ function save() {
   saveT = setTimeout(() => {
     try {
       fs.mkdirSync(DATA, { recursive: true });
-      const list = [...orders.values()].sort((a, b) => a.createdAt.localeCompare(b.createdAt)).slice(-3000);
+      // keep every real order (up to 20,000); unpaid and failed attempts are dropped after two weeks
+      const cut = new Date(Date.now() - 14 * 864e5).toISOString();
+      const list = [...orders.values()].filter(o => (o.status !== 'pending' && o.status !== 'failed') || o.createdAt > cut)
+        .sort((a, b) => a.createdAt.localeCompare(b.createdAt)).slice(-20000);
       orders = new Map(list.map(o => [o.id, o]));
       fs.writeFileSync(FILE + '.tmp', JSON.stringify(list)); fs.renameSync(FILE + '.tmp', FILE);
     } catch (e) { console.error('[orders] save failed: ' + e.message); }
@@ -117,23 +101,24 @@ function publicOrder(o) {
 }
 
 /* ---------- 1. checkout ---------- */
-function checkout(req, res, isOpen) {
+function checkout(req, res) {
   if (limited(req, 20)) return json(res, 429, { error: 'Too many tries. Give it a few minutes.' });
   if (!enabled()) return json(res, 503, { error: 'Online ordering is not switched on yet.' });
   body(req, 16384, raw => {
     let b; try { b = JSON.parse(raw); } catch (e) { return json(res, 400, { error: 'Bad request' }); }
-    loadMenu();
-    const now = cairo(), h = menu.hours || { open: 420, close: 1440 };
-    const early = /^(1|true|yes)$/i.test(env('ORDERS_BEFORE_OPENING'));
-    if (K.mode === 'live' && !isOpen && !early) return json(res, 409, { error: 'We are not open yet. Ordering starts on opening day.' });
-    if (K.mode === 'live' && !early && (now.minutes < h.open || now.minutes >= h.close - 15)) return json(res, 409, { error: 'The bar is closed right now. See you tomorrow from 07:00.' });
+    const now = cairo(), set = store.settings(), h = set.hours, early = set.anyHour;
+    const hm = m => String(Math.floor(m / 60) % 24).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+    if (set.paused) return json(res, 409, { error: set.pausedNote || 'Online ordering is paused for a moment. Please order at the bar.' });
+    if (K.mode === 'live' && !set.launched && !early) return json(res, 409, { error: 'We are not open yet. Ordering starts on opening day.' });
+    if (K.mode === 'live' && !early && (now.minutes < h.open || now.minutes >= h.close - 15)) return json(res, 409, { error: `The bar is closed right now. See you from ${hm(h.open)}.` });
 
     const lines = Array.isArray(b.items) ? b.items.slice(0, 30) : [];
     const items = [];
     for (const l of lines) {
-      const it = byId.get(String(l && l.id));
-      if (!it) return json(res, 400, { error: 'Something in your order is no longer on the menu.' });
+      const found = store.item(l && l.id), it = found && found.it;
+      if (!it || it.hidden) return json(res, 400, { error: 'Something in your order is no longer on the menu.' });
       if ((it.tags || []).includes('soon')) return json(res, 400, { error: `${it.name} is not served yet.` });
+      if (it.soldOut) return json(res, 400, { error: `${it.name} just sold out. Please take it out of your order.` });
       const qty = Math.trunc(Number(l.qty));
       if (!(qty >= 1 && qty <= 20)) return json(res, 400, { error: 'Quantities go from 1 to 20.' });
       const opt = it.options ? Math.trunc(Number(l.opt) || 0) : 0;
@@ -141,7 +126,7 @@ function checkout(req, res, isOpen) {
       const temp = it.serve ? (it.serve.includes(l.temp) ? l.temp : it.serve[0]) : null;
       const unit = unitPrice(it, temp, opt);
       if (unit == null || !(unit > 0)) return json(res, 400, { error: `${it.name} can't be ordered online yet.` });
-      items.push({ id: it.id, name: it.name, ar: it.ar, temp, both: !!(it.serve && it.serve.length > 1), option: it.options ? it.options[opt][0] : '', opt, qty, unit });
+      items.push({ id: it.id, name: it.name, ar: it.ar, temp, both: !!(it.serve && it.serve.length > 1), option: it.options ? it.options[opt][0] : '', opt, qty, unit, sec: found.section.title, grp: found.group.title });
     }
     if (!items.length) return json(res, 400, { error: 'Your order is empty.' });
 
@@ -261,16 +246,26 @@ function barUpdate(req, res) {
 }
 
 /* ---------- router: returns true when it handled the request ---------- */
-function handle(req, res, p, url, isOpen) {
-  if (p === '/api/checkout') { if (req.method !== 'POST') return json(res, 405, { error: 'POST only' }), true; checkout(req, res, isOpen); return true; }
+function handle(req, res, p, url) {
+  if (p === '/api/checkout') { if (req.method !== 'POST') return json(res, 405, { error: 'POST only' }), true; checkout(req, res); return true; }
   if (p === '/api/kashier/webhook') { if (req.method !== 'POST') { res.writeHead(405, HEAD); res.end(); return true; } webhook(req, res); return true; }
   if (p === '/pay/return') { payReturn(req, res, url); return true; }
   if (p === '/api/order') { status(req, res, url); return true; }
   if (p === '/api/bar/orders') { if (req.method === 'POST') barUpdate(req, res); else bar(req, res); return true; }
   return false;
 }
-const publicConfig = () => ({ ordering: enabled(), payMode: K.mode });
+const publicConfig = () => { const set = store.settings(); return { ordering: enabled() && !set.paused, payMode: K.mode, paused: set.paused, pausedNote: set.paused ? set.pausedNote : '' }; };
+/* for /admin: every order, and a status change made by the owner */
+const ADMIN_MOVES = { paid: ['ready', 'collected', 'refunded'], ready: ['paid', 'collected', 'refunded'], collected: ['ready', 'refunded'], refunded: ['collected'] };
+function adminSet(id, to) {
+  const o = orders.get(String(id || ''));
+  if (!o || !(ADMIN_MOVES[o.status] || []).includes(to)) return null;
+  if (to === 'refunded') o.refundedAt = new Date().toISOString(); else delete o.refundedAt;
+  o.status = to; if (to === 'ready' && !o.readyAt) o.readyAt = new Date().toISOString();
+  save(); emit('change', o); return o;
+}
 const connect = w => { wallet = w; };
 
 module.exports = { handle, publicConfig, on, connect, staffOk, label, save, get: id => orders.get(String(id || '')),
+  all: () => [...orders.values()], adminSet, cairo, mode: () => K.mode, status: () => ({ configured: configured(), prices: hasPrices(), mode: K.mode, site: K.site, staffKey: K.staff.length >= 6 }),
   _test: { hmac, redirectSignatureOk, webhookSignatureOk, unitPrice, K } };

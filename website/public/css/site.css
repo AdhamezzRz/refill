@@ -481,6 +481,7 @@ a[data-link]:not([href]) { display: none !important; }
 .tag--sig { background: var(--olive); border-color: var(--olive); color: var(--bright); }
 .tag--new { border-color: var(--olive); color: var(--olive); }
 .tag--soon { border-color: var(--taupe); color: var(--taupe); }
+.tag--out { border-color: #9a3b2c; color: #9a3b2c; }
 
 .extras { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 20px; padding: 14px 0 2px; font-size: 13px; color: var(--muted); }
 .extras b { font: 500 10px/1 var(--display); letter-spacing: .2em; text-transform: uppercase; color: var(--espresso); margin-right: -6px; }

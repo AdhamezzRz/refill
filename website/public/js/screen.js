@@ -37,6 +37,7 @@
   var CLIPS = SCREEN === 1
     ? [{ f: 'latte', id: 'latte', t: 'hot' }, { f: 'spanish', id: 'spanish-latte', t: 'iced' }, { f: 'matcha', id: 'spanish-matcha', t: 'iced' }, { f: 'hotchoc', id: 'hot-chocolate', t: 'hot' }]
     : [{ f: 'fudge', id: 'fudge' }, { f: 'sansebastian', id: 'san-sebastian' }, { f: 'croissant', id: 'croissant' }, { f: 'frenchtoast', id: 'french-toast' }];
+  CLIPS = CLIPS.filter(function (c) { return byId[c.id]; });   // an item can be taken off the menu in /admin
   var PAGES = SCREEN === 1 ? ['coffee', 'not-coffee'] : ['bakehouse', 'kitchen'];
 
   /* ---------- build: hero clips + titles ---------- */

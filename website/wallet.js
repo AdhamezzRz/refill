@@ -53,7 +53,7 @@ function loadSigner() {
 const enabled = () => !!loadSigner();
 
 /* ---------- storage: data/cards.json, data/wallet.json ---------- */
-const DATA = path.join(ROOT, 'data');
+const DATA = require('./store').DATA;
 const readJson = (f, d) => { try { return JSON.parse(fs.readFileSync(path.join(DATA, f), 'utf8')); } catch (e) { return d; } };
 const cards = new Map(Object.entries(readJson('cards.json', {})));
 const reg = readJson('wallet.json', { devices: {}, updated: {} });   // devices[lib] = { pushToken, serials: { serial: true } }; updated[serial] = ms
@@ -351,4 +351,15 @@ function attach(orders) {
 const verifyCard = (id, token) => !!cardFor(id, token);
 const orderCardInfo = o => { const c = o.cardId && cards.get(o.cardId); return c ? { stamped: !!o.stamped, added: drinks(o), card: publicCard(c) } : { stamped: false, added: drinks(o) }; };
 
-module.exports = { handle, attach, enabled, verifyCard, orderCardInfo, _test: { zip, crc32, orderPass, cardPass, createCard, W } };
+/* for /admin: every card, and a correction made by the owner */
+const adminCards = () => [...cards.values()].map(c => ({ id: c.id, code: c.code, name: c.name, stamps: c.stamps, have: free(c) ? STAMPS : left(c), free: free(c), total: c.total || 0, redeemed: c.redeemed || 0,
+  createdAt: c.createdAt, updatedAt: c.updatedAt || c.createdAt }));
+function adminCard(id, action) {
+  const c = cards.get(String(id || '')); if (!c) return null;
+  if (action === 'stamp') stamp(c, 1, 'admin');
+  else if (action === 'unstamp') { if (c.stamps < 1) return false; c.stamps -= 1; c.total = Math.max(0, (c.total || 0) - 1); c.updatedAt = new Date().toISOString(); c.history.push({ at: c.updatedAt, d: -1, by: 'admin' }); saveCards(); push('c-' + c.id); }
+  else if (action === 'redeem') { if (!redeem(c, 'admin')) return false; }
+  else return null;
+  return c;
+}
+module.exports = { handle, attach, enabled, verifyCard, orderCardInfo, adminCards, adminCard, STAMPS, _test: { zip, crc32, orderPass, cardPass, createCard, W } };

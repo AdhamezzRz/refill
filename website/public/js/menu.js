@@ -11,7 +11,7 @@
   var gsap = window.gsap, reduce = R.reduce;
   var TONE = { coffee: '#DCD0C2', 'not-coffee': '#D6D2BE', bakehouse: '#CDB9A2', kitchen: '#D3C4B1' };
   var esc = function (s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'); };
-  var SHORT = { v: 'V', n: 'N', new: 'New', soon: 'Soon' };
+  var SHORT = { v: 'V', n: 'N', new: 'New', soon: 'Soon', out: 'Sold out' };
 
   var byId = {}, secOf = {}, grpOf = {}, list = [], total = 0;
   M.sections.forEach(function (s) { s.groups.forEach(function (g) { g.items.forEach(function (it) { byId[it.id] = it; secOf[it.id] = s; grpOf[it.id] = g; list.push(it); total++; }); }); });
@@ -313,7 +313,7 @@
   /* ---------- Can't decide? Stop the reel ---------- */
   var spin = $('.js-spin'), spinTimer = null, spinIdx = 0, pool = [], landed = null, stopping = false;
   function poolNow() {
-    return list.filter(function (it) { return imgFor(it) && fits(it) && !has(it, 'soon'); }).sort(function () { return Math.random() - 0.5; });
+    return list.filter(function (it) { return imgFor(it) && fits(it) && !has(it, 'soon') && !has(it, 'out'); }).sort(function () { return Math.random() - 0.5; });
   }
   function spinShow(it, small) {
     var s = secOf[it.id];

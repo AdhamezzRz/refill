@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>REFILL · Admin</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#352317">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/fonts/fonts.css">
+<link rel="stylesheet" href="/css/admin.css">
+</head>
+<body>
+
+<!-- sign in -->
+<main class="gate js-gate" hidden>
+  <form class="gate__card js-login" autocomplete="off">
+    <svg class="gate__cup" viewBox="0 0 100 100" aria-hidden="true"><path d="M16 4h68" /><path d="M16.7 27h66.6v28.5a33.3 33.3 0 0 1-66.6 0Z" /></svg>
+    <p class="gate__brand">REFILL</p>
+    <h1>Admin</h1>
+    <p class="gate__lede js-gate-lede">Menu, prices, orders and sales. Enter the admin key to continue.</p>
+    <label class="vh" for="admin-key">Admin key</label>
+    <input class="input" id="admin-key" name="key" type="password" autocomplete="current-password" placeholder="Admin key" required>
+    <button class="btn btn--wide" type="submit">Sign in</button>
+    <p class="gate__err js-login-err" role="alert"></p>
+  </form>
+</main>
+
+<!-- the panel -->
+<div class="app js-app" hidden>
+  <aside class="side">
+    <a class="side__brand" href="#today">
+      <svg viewBox="0 0 100 100" aria-hidden="true"><path d="M16 4h68" /><path d="M16.7 27h66.6v28.5a33.3 33.3 0 0 1-66.6 0Z" /></svg>
+      <span>REFILL<small>Admin</small></span>
+    </a>
+    <nav class="nav js-nav" aria-label="Sections">
+      <a href="#today" data-view="today"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13h6V4H4zM14 20h6v-9h-6zM4 20h6v-3H4zM14 7h6V4h-6z"/></svg><span>Today</span></a>
+      <a href="#orders" data-view="orders"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/></svg><span>Orders</span></a>
+      <a href="#menu" data-view="menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14M5.5 9h13v4a6.5 6.5 0 0 1-13 0zM8 21h8"/></svg><span>Menu</span></a>
+      <a href="#reports" data-view="reports"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V4M4 20h16M8 16v-5M12 16V8M16 16v-3"/></svg><span>Reports</span></a>
+      <a href="#cards" data-view="cards"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h18v10H3zM3 11h18M7 15h3"/></svg><span>Refill Card</span></a>
+      <a href="#settings" data-view="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg><span>Settings</span></a>
+    </nav>
+    <div class="side__foot">
+      <a href="/bar" target="_blank" rel="noopener">Bar screen ↗</a>
+      <a href="/menu" target="_blank" rel="noopener">Live menu ↗</a>
+      <button class="js-logout" type="button">Sign out</button>
+    </div>
+  </aside>
+  <main class="main"><div class="view js-view" tabindex="-1"></div></main>
+</div>
+
+<!-- menu: unpublished changes -->
+<div class="pub js-pub" hidden>
+  <p><b class="js-pub-n"></b><span>Nothing changes on the website until you publish.</span></p>
+  <div><button class="btn btn--ghost btn--light js-pub-review" type="button">Review</button><button class="btn btn--ghost btn--light js-pub-discard" type="button">Discard</button><button class="btn btn--cream js-pub-go" type="button">Publish</button></div>
+</div>
+
+<div class="drawer js-drawer" hidden><div class="drawer__veil js-drawer-close"></div><aside class="drawer__panel js-drawer-panel" role="dialog" aria-modal="true"></aside></div>
+<div class="modal js-modal" hidden><div class="modal__veil js-modal-close"></div><div class="modal__box js-modal-box" role="dialog" aria-modal="true"></div></div>
+<div class="toast js-toast" role="status" aria-live="polite"></div>
+<div class="tip js-tip" hidden></div>
+
+<script src="/js/admin.js"></script>
+<script src="/js/admin-menu.js"></script>
+</body>
+</html>

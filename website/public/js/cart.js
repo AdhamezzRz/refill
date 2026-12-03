@@ -15,7 +15,7 @@
     return +p;
   }
   function orderable(it) {
-    if ((it.tags || []).indexOf('soon') > -1) return false;
+    if ((it.tags || []).indexOf('soon') > -1 || (it.tags || []).indexOf('out') > -1) return false;
     var temps = it.serve || [null], n = it.options ? it.options.length : 1;
     for (var t = 0; t < temps.length; t++) for (var o = 0; o < n; o++) if (unitPrice(it, temps[t], o) != null) return true;
     return false;

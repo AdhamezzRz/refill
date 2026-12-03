@@ -10,9 +10,11 @@ try {
     if (m && process.env[m[1]] === undefined) process.env[m[1]] = m[2].replace(/^(['"])(.*)\1$/, '$2');
   }
 } catch (e) { /* no .env: use the host's environment variables */ }
+const store = require('./store');
 const orders = require('./orders');
 const wallet = require('./wallet');
-orders.connect(wallet); wallet.attach(orders);
+const admin = require('./admin');
+orders.connect(wallet); wallet.attach(orders); admin.connect(orders, wallet);
 
 const PUB = path.join(__dirname, 'public');
 const PORT = Number(process.env.PORT) || 3000;
@@ -29,9 +31,9 @@ const CFG = {
   googleReview: pick('GOOGLE_REVIEW_URL', 'googleReviewUrl'), webhook: pick('RATE_WEBHOOK_URL', 'rateWebhookUrl'),
 };
 for (const k of Object.keys(CFG)) if (CFG[k] && !isHttp(CFG[k])) { console.warn(`[config] ignoring ${k}: not an http(s) URL`); CFG[k] = ''; }
-/* isOpen: false until opening day. While false the site says "Opening soon"; when true it shows live open/closed. */
-const IS_OPEN = /^(1|true|yes)$/i.test(String(process.env.IS_OPEN || file.isOpen || ''));
-const PUBLIC_CFG = { instagram: CFG.instagram, maps: CFG.maps, googleReview: CFG.googleReview, isOpen: IS_OPEN };
+/* isOpen: false until opening day. While false the site says "Opening soon"; when true it shows live open/closed.
+   It starts from IS_OPEN (or site.config.json) and can be switched in /admin → Settings. */
+const publicCfg = () => ({ instagram: CFG.instagram, maps: CFG.maps, googleReview: CFG.googleReview, isOpen: store.settings().launched });
 
 /* ---- static files ---- */
 const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
@@ -130,14 +132,27 @@ const server = http.createServer((req, res) => {
   let p; try { p = decodeURIComponent(url.pathname); } catch (e) { return text(res, 400, 'Bad request'); }
 
   if (p === '/api/rate') return req.method === 'POST' ? rate(req, res) : text(res, 405, 'Method not allowed', { Allow: 'POST' });
-  if (orders.handle(req, res, p, url, IS_OPEN)) return;
+  if (orders.handle(req, res, p, url)) return;
+  if (admin.handle(req, res, p, url)) return;
   if ((p.startsWith('/wallet/') || p.startsWith('/api/card') || p === '/api/bar/card' || p === '/api/bar/wallet-check') && wallet.handle(req, res, p, url, orders.staffOk)) return;
   if (req.method !== 'GET' && req.method !== 'HEAD') return text(res, 405, 'Method not allowed', { Allow: 'GET, HEAD' });
 
   if (p === '/healthz') return text(res, 200, 'ok');
   if (p === '/api/time') { res.writeHead(200, { ...HEADERS, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); return res.end(JSON.stringify({ now: Date.now() })); }
   if (p === '/screen/1' || p === '/screen/2' || p === '/screen') return send(req, res, path.join(PUB, 'screen.html'));
-  if (p === '/config.js') { res.writeHead(200, { ...HEADERS, 'Content-Type': TYPES['.js'], 'Cache-Control': 'no-cache' }); return res.end('window.REFILL=' + JSON.stringify({ ...PUBLIC_CFG, ...orders.publicConfig(), wallet: wallet.enabled() }) + ';'); }
+  if (p === '/config.js') { res.writeHead(200, { ...HEADERS, 'Content-Type': TYPES['.js'], 'Cache-Control': 'no-cache' }); return res.end('window.REFILL=' + JSON.stringify({ ...publicCfg(), ...orders.publicConfig(), wallet: wallet.enabled() }) + ';'); }
+  if (p === '/js/menu-data.js') {   // the live menu (edited at /admin), in the shape the site has always read
+    const m = store.publicJs(), h = { ...HEADERS, 'Content-Type': TYPES['.js'], 'Cache-Control': 'no-cache', ETag: m.etag };
+    if (req.headers['if-none-match'] === m.etag) { res.writeHead(304, h); return res.end(); }
+    res.writeHead(200, h); return res.end(req.method === 'HEAD' ? undefined : m.body);
+  }
+  const up = /^\/assets\/menu\/(u-[a-f0-9]{12}(?:-s)?)\.webp$/.exec(p);   // photos uploaded in /admin
+  if (up) {
+    const f = store.image(up[1]); if (!f) return send(req, res, path.join(PUB, '404.html'), 404);
+    res.writeHead(200, { ...HEADERS, 'Content-Type': f.type, 'Cache-Control': 'public, max-age=31536000, immutable' });
+    return req.method === 'HEAD' ? res.end() : fs.createReadStream(f.fp).pipe(res);
+  }
+  if (p === '/admin' || p === '/admin/') return send(req, res, path.join(PUB, 'admin.html'));
   if (p === '/order' || p === '/rate') {
     const target = p === '/order' ? CFG.order : CFG.rate;
     if (target) { res.writeHead(302, { ...HEADERS, Location: tableLink(target, cleanTable(url.searchParams)), 'Cache-Control': 'no-store' }); return res.end(); }

@@ -1,0 +1,252 @@
+/* REFILL · the live data the owner changes from /admin: the menu, the settings, uploaded photos, the activity log.
+   Zero dependencies. Everything is a JSON file in the data folder (DATA_DIR, or website/data).
+
+   The menu starts as public/js/menu-data.js (the file in the repository). The first time the owner publishes a change,
+   the whole menu is saved to data/menu.json and that copy is what the website, the screens and the checkout use.
+   The site still asks for /js/menu-data.js: the server answers with the live menu (see publicJs). */
+'use strict';
+const fs = require('fs'), path = require('path'), vm = require('vm'), crypto = require('crypto');
+
+const ROOT = __dirname;
+const DATA = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : path.join(ROOT, 'data');
+const UPLOADS = path.join(DATA, 'uploads');
+const read = (f, d) => { try { return JSON.parse(fs.readFileSync(path.join(DATA, f), 'utf8')); } catch (e) { return d; } };
+function write(f, v) {
+  fs.mkdirSync(DATA, { recursive: true });
+  const fp = path.join(DATA, f);
+  fs.writeFileSync(fp + '.tmp', JSON.stringify(v)); fs.renameSync(fp + '.tmp', fp);
+}
+const clone = o => JSON.parse(JSON.stringify(o));
+const fail = msg => Object.assign(new Error(msg), { user: true });
+
+/* ---------- the menu ---------- */
+const BASE_FILE = path.join(ROOT, 'public', 'js', 'menu-data.js');
+function loadBase() {
+  const box = { window: {} };
+  vm.runInNewContext(fs.readFileSync(BASE_FILE, 'utf8'), box, { timeout: 500 });
+  return clone(box.window.MENU);
+}
+let base = loadBase();   // normalised just below, so it compares cleanly with what the admin page saves
+const TAGS = ['v', 'n', 'new', 'soon'];
+const slug = s => String(s || '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
+const str = (s, max) => String(s == null ? '' : s).replace(/[\u0000-\u001f\u007f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
+const asset = s => { s = String(s == null ? '' : s).trim(); return /^[a-z0-9][a-z0-9-]{0,60}$/.test(s) ? s : null; };
+const num = v => { if (v === '' || v == null) return null; const n = Math.round(Number(v) * 100) / 100; return Number.isFinite(n) && n > 0 && n <= 100000 ? n : null; };
+
+/* Take whatever the admin page sends and return a clean menu, or throw a message the owner can read. */
+function normalize(input) {
+  if (!input || !Array.isArray(input.sections)) throw fail('The menu is empty.');
+  const ids = new Set(), gids = new Set(), pairs = [];
+  const sections = base.sections.map(bs => {   // the four sections are part of the site's design: their text can change, the set cannot
+    const s = input.sections.find(x => x && x.id === bs.id) || bs;
+    const out = { ...bs, title: str(s.title, 40) || bs.title, ar: str(s.ar, 40), when: str(s.when, 60), intro: str(s.intro, 300) };
+    out.groups = (Array.isArray(s.groups) ? s.groups : []).slice(0, 30).map(g => {
+      const title = str(g.title, 50); if (!title) throw fail('A category has no name.');
+      let gid = slug(g.id) || slug(title) || 'category'; for (let n = 2; gids.has(gid); n++) gid = `${slug(g.id) || slug(title) || 'category'}-${n}`;
+      gids.add(gid);
+      const grp = { id: gid, title, ar: str(g.ar, 50) };
+      if (str(g.desc, 200)) grp.desc = str(g.desc, 200);
+      grp.items = (Array.isArray(g.items) ? g.items : []).slice(0, 80).map(x => {
+        const name = str(x.name, 60); if (!name) throw fail(`An item in "${title}" has no name.`);
+        let id = slug(x.id) || slug(name) || 'item'; for (let n = 2; ids.has(id); n++) id = `${slug(x.id) || slug(name) || 'item'}-${n}`;
+        ids.add(id);
+        const it = { id, name, ar: str(x.ar, 60) };
+        const serve = ['hot', 'iced'].filter(k => Array.isArray(x.serve) && x.serve.includes(k));
+        if (serve.length) it.serve = serve;
+        if (Array.isArray(x.options) && x.options.length) {
+          it.options = x.options.slice(0, 12).map(o => {
+            const label = str(Array.isArray(o) ? o[0] : '', 30); if (!label) throw fail(`A flavour of "${name}" has no name.`);
+            const p = num(Array.isArray(o) ? o[2] : null), row = [label, asset(Array.isArray(o) ? o[1] : null)];
+            if (p != null) row.push(p);
+            return row;
+          });
+        }
+        let price = null;
+        if (x.price != null && typeof x.price === 'object' && !Array.isArray(x.price)) {
+          const o = {}; (serve.length ? serve : []).forEach(k => { const v = num(x.price[k]); if (v != null) o[k] = v; });
+          const keys = Object.keys(o);
+          price = !keys.length ? null : (serve.length === 1 || (keys.length === 2 && o.hot === o.iced)) ? o[keys[0]] : o;
+        } else price = num(x.price);
+        if (price != null) it.price = price;
+        if (asset(x.img)) it.img = asset(x.img);
+        if (asset(x.iced)) it.iced = asset(x.iced);
+        it.desc = str(x.desc, 240);
+        const tags = TAGS.filter(t => Array.isArray(x.tags) && x.tags.includes(t));
+        if (tags.length) it.tags = tags;
+        if (x.pairs) pairs.push([it, slug(x.pairs)]);
+        if (x.soldOut) it.soldOut = true;
+        if (x.hidden) it.hidden = true;
+        return it;
+      });
+      return grp;
+    });
+    return out;
+  });
+  pairs.forEach(([it, id]) => { if (ids.has(id) && id !== it.id) it.pairs = id; });
+  if (!ids.size) throw fail('The menu needs at least one item.');
+  return { currency: base.currency, hours: base.hours, sections, legend: base.legend };
+}
+
+base = normalize(base);
+let doc = read('menu.json', null);
+if (!doc || !doc.menu || !Array.isArray(doc.menu.sections)) doc = { rev: 0, savedAt: null, menu: base };
+else { try { doc.menu = normalize(doc.menu); } catch (e) { console.warn('[store] saved menu is not valid, using the default: ' + e.message); doc = { rev: 0, savedAt: null, menu: base }; } }
+let index = new Map(), pub = null;
+function reindex() {
+  index = new Map(); pub = null;
+  doc.menu.sections.forEach(s => s.groups.forEach(g => g.items.forEach(it => index.set(it.id, { it, section: s, group: g }))));
+}
+reindex();
+
+/* price for one unit: an option's own price, then { hot, iced }, then a single number */
+function unitPrice(it, temp, opt) {
+  if (it.options && it.options[opt] && it.options[opt][2] != null) return Number(it.options[opt][2]);
+  const p = it.price;
+  if (p == null) return null;
+  if (typeof p === 'object') return p[temp] != null ? Number(p[temp]) : null;
+  return Number(p);
+}
+const priceList = it => {
+  const out = [];
+  if (it.options && it.options.some(o => o[2] != null)) it.options.forEach(o => out.push([o[0], o[2] != null ? o[2] : unitPrice(it, (it.serve || [null])[0], 0)]));
+  else if (it.price != null && typeof it.price === 'object') Object.keys(it.price).forEach(k => out.push([k, it.price[k]]));
+  else if (it.price != null) out.push(['', it.price]);
+  return out;
+};
+const priceText = it => priceList(it).map(([k, v]) => (k ? k + ' ' : '') + v).join(' / ') || 'no price';
+
+/* What changed between two menus, in words (for the activity log and the "review" list). */
+function diff(a, b) {
+  const flat = m => { const o = new Map(); m.sections.forEach(s => s.groups.forEach(g => g.items.forEach(it => o.set(it.id, { it, g: g.title })))); return o; };
+  const A = flat(a), B = flat(b), out = [];
+  for (const [id, { it, g }] of B) {
+    const was = A.get(id);
+    if (!was) { out.push(`Added ${it.name} (${priceText(it)}) to ${g}`); continue; }
+    const o = was.it;
+    if (priceText(o) !== priceText(it)) out.push(`${it.name}: price ${priceText(o)} → ${priceText(it)}`);
+    if (!!o.soldOut !== !!it.soldOut) out.push(`${it.name}: ${it.soldOut ? 'marked sold out' : 'back in stock'}`);
+    if (!!o.hidden !== !!it.hidden) out.push(`${it.name}: ${it.hidden ? 'hidden from the menu' : 'shown on the menu again'}`);
+    if (was.g !== g) out.push(`${it.name}: moved to ${g}`);
+    const text = x => JSON.stringify([x.name, x.ar, x.desc, x.serve, x.tags, x.img, x.iced, x.pairs, (x.options || []).map(p => [p[0], p[1]])]);
+    if (text(o) !== text(it)) out.push(`${it.name}: details edited`);
+  }
+  for (const [id, { it }] of A) if (!B.has(id)) out.push(`Removed ${it.name}`);
+  const cats = m => m.sections.map(s => s.groups.map(g => g.id + '|' + g.title + '|' + g.ar + '|' + (g.desc || '')).join(',')).join(';');
+  if (cats(a) !== cats(b)) out.push('Categories changed');
+  const order = m => m.sections.map(s => s.groups.map(g => g.items.map(i => i.id).join(',')).join('|')).join(';');
+  if (!out.length && order(a) !== order(b)) out.push('Order of items changed');
+  const sec = m => JSON.stringify(m.sections.map(s => [s.title, s.ar, s.when, s.intro]));
+  if (sec(a) !== sec(b)) out.push('Section text edited');
+  return out;
+}
+
+const HISTORY = 25;
+function saveMenu(input, expectedRev) {
+  if (expectedRev != null && Number(expectedRev) !== doc.rev) throw fail('The menu was changed somewhere else since you opened it. Reload to see the latest version.');
+  const next = normalize(input), lines = diff(doc.menu, next);
+  if (!lines.length) return { rev: doc.rev, changes: [] };
+  const history = read('menu-history.json', []);
+  history.unshift({ rev: doc.rev, at: doc.savedAt, replacedAt: new Date().toISOString(), menu: doc.menu });
+  const nextDoc = { rev: doc.rev + 1, savedAt: new Date().toISOString(), menu: next };
+  write('menu.json', nextDoc); write('menu-history.json', history.slice(0, HISTORY));
+  doc = nextDoc; reindex();
+  log('menu', lines);
+  return { rev: doc.rev, changes: lines };
+}
+const versions = () => read('menu-history.json', []).map(h => ({ rev: h.rev, at: h.at, replacedAt: h.replacedAt, items: h.menu.sections.reduce((n, s) => n + s.groups.reduce((m, g) => m + g.items.length, 0), 0) }));
+function restoreMenu(rev) {
+  const h = rev === 'default' ? { menu: base } : read('menu-history.json', []).find(x => x.rev === Number(rev));
+  if (!h) throw fail('That version is no longer kept.');
+  return saveMenu(h.menu, null);
+}
+
+/* The menu as the public site reads it: hidden items left out, sold-out items tagged "out", opening hours from the settings. */
+function publicJs() {
+  if (pub) return pub;
+  const m = clone(doc.menu);
+  m.hours = settings().hours;
+  m.legend = { ...m.legend, out: 'Sold out today' };
+  m.sections.forEach(s => {
+    s.groups.forEach(g => {
+      g.items = g.items.filter(it => !it.hidden);
+      g.items.forEach(it => { if (it.soldOut) it.tags = [...(it.tags || []), 'out']; delete it.soldOut; delete it.hidden; if (it.pairs && (!index.has(it.pairs) || index.get(it.pairs).it.hidden)) delete it.pairs; });
+    });
+    s.groups = s.groups.filter(g => g.items.length);
+  });
+  const body = '/* REFILL menu, live. Edited at /admin. */\nwindow.MENU = ' + JSON.stringify(m) + ';\n';
+  pub = { body, etag: '"m' + crypto.createHash('sha1').update(body).digest('hex').slice(0, 16) + '"' };
+  return pub;
+}
+
+/* ---------- settings ---------- */
+let fileCfg = {};
+try { fileCfg = JSON.parse(fs.readFileSync(path.join(ROOT, 'site.config.json'), 'utf8')); } catch (e) { /* optional */ }
+const yes = v => /^(1|true|yes)$/i.test(String(v == null ? '' : v));
+const DEFAULTS = () => ({
+  launched: yes(process.env.IS_OPEN || fileCfg.isOpen),          // false = the site says "Opening soon"
+  paused: false, pausedNote: '',                                   // pause online ordering without closing the site
+  hours: { open: base.hours.open, close: base.hours.close },       // minutes after midnight, Cairo time
+  anyHour: yes(process.env.ORDERS_BEFORE_OPENING),                 // take orders outside opening hours (for a test order)
+});
+let saved = read('settings.json', {});
+function settings() {
+  const d = DEFAULTS(), s = saved || {};
+  const h = s.hours && Number.isInteger(s.hours.open) && Number.isInteger(s.hours.close) ? s.hours : d.hours;
+  return { launched: typeof s.launched === 'boolean' ? s.launched : d.launched, paused: !!s.paused, pausedNote: str(s.pausedNote, 140),
+    hours: { open: h.open, close: h.close }, anyHour: typeof s.anyHour === 'boolean' ? s.anyHour : d.anyHour };
+}
+function saveSettings(input) {
+  const cur = settings(), next = { ...cur };
+  if (typeof input.launched === 'boolean') next.launched = input.launched;
+  if (typeof input.paused === 'boolean') next.paused = input.paused;
+  if (input.pausedNote != null) next.pausedNote = str(input.pausedNote, 140);
+  if (typeof input.anyHour === 'boolean') next.anyHour = input.anyHour;
+  if (input.hours) {
+    const o = Math.trunc(Number(input.hours.open)), c = Math.trunc(Number(input.hours.close));
+    if (!(o >= 0 && o < 1440 && c > o && c <= 1440)) throw fail('Opening hours need an opening time before the closing time.');
+    next.hours = { open: o, close: c };
+  }
+  const hm = m => String(Math.floor(m / 60) % 24).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+  const lines = [];
+  if (cur.launched !== next.launched) lines.push(next.launched ? 'Site set to open (launched)' : 'Site set to "Opening soon"');
+  if (cur.paused !== next.paused) lines.push(next.paused ? 'Online ordering paused' : 'Online ordering resumed');
+  if (cur.pausedNote !== next.pausedNote && next.paused) lines.push(`Pause note: ${next.pausedNote || '(none)'}`);
+  if (cur.anyHour !== next.anyHour) lines.push(next.anyHour ? 'Orders accepted outside opening hours' : 'Orders only during opening hours');
+  if (cur.hours.open !== next.hours.open || cur.hours.close !== next.hours.close) lines.push(`Opening hours ${hm(cur.hours.open)}–${hm(cur.hours.close)} → ${hm(next.hours.open)}–${hm(next.hours.close)}`);
+  if (lines.length) { write('settings.json', next); saved = next; pub = null; log('settings', lines); }
+  return settings();
+}
+
+/* ---------- uploaded photos: data/uploads/u-xxxxxxxxxxxx[.-s].webp|png|jpg, served at /assets/menu/u-….webp ---------- */
+const KINDS = [['webp', 'image/webp', b => b.slice(0, 4).toString('latin1') === 'RIFF' && b.slice(8, 12).toString('latin1') === 'WEBP'],
+  ['png', 'image/png', b => b[0] === 0x89 && b.slice(1, 4).toString('latin1') === 'PNG'], ['jpg', 'image/jpeg', b => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff]];
+function saveImage(largeB64, smallB64) {
+  const dec = s => { const b = Buffer.from(String(s || '').replace(/^data:[^,]*,/, ''), 'base64'); const k = KINDS.find(x => b.length > 16 && x[2](b)); if (!k) throw fail('That file is not a photo we can use (PNG, JPG or WebP).'); if (b.length > 3 * 1024 * 1024) throw fail('That photo is too large.'); return [b, k[0]]; };
+  const [big, ext] = dec(largeB64), [small, ext2] = dec(smallB64 || largeB64);
+  const name = 'u-' + crypto.randomBytes(6).toString('hex');
+  fs.mkdirSync(UPLOADS, { recursive: true });
+  fs.writeFileSync(path.join(UPLOADS, `${name}.${ext}`), big); fs.writeFileSync(path.join(UPLOADS, `${name}-s.${ext2}`), small);
+  return name;
+}
+function image(file) {   // file: "u-abc123" or "u-abc123-s"
+  if (!/^u-[a-f0-9]{12}(-s)?$/.test(file)) return null;
+  for (const [ext, type] of KINDS) { const fp = path.join(UPLOADS, `${file}.${ext}`); if (fs.existsSync(fp)) return { fp, type }; }
+  return null;
+}
+
+/* ---------- activity log ---------- */
+let audit = read('audit.json', []);
+function log(type, lines) {
+  audit.unshift({ at: new Date().toISOString(), type, lines: lines.slice(0, 60) });
+  audit = audit.slice(0, 400);
+  try { write('audit.json', audit); } catch (e) { console.error('[store] could not write the activity log: ' + e.message); }
+}
+function writable() { try { fs.mkdirSync(DATA, { recursive: true }); fs.accessSync(DATA, fs.constants.W_OK); return true; } catch (e) { return false; } }
+
+module.exports = {
+  DATA, read, write, fail, unitPrice, priceText,
+  menu: () => doc.menu, rev: () => doc.rev, savedAt: () => doc.savedAt, base: () => base, isDefault: () => doc.rev === 0,
+  item: id => index.get(String(id || '')) || null, items: () => [...index.values()],
+  saveMenu, versions, restoreMenu, diff, normalize, publicJs,
+  settings, saveSettings, saveImage, image, log, audit: () => audit, writable,
+};
