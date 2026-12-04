@@ -106,13 +106,22 @@ git ignores):
 | `KASHIER_MODE` | `test` or `live` |
 | `SITE_URL` | the site's public address, e.g. `https://refillcoffee.com` |
 | `STAFF_KEY` | passphrase for the bar screen `/bar` (at least 6 characters) |
-| `ADMIN_KEY` | passphrase for the admin panel `/admin` (at least 10 characters). Different from `STAFF_KEY`: it can change prices. |
+| `ADMIN_KEY` | optional (at least 10 characters). A second setup code for the first admin account, and a way to reset an owner's password if the recovery code is lost. |
 | `DATA_DIR` | optional. Folder for saved data (menu, orders, settings, uploaded photos). Default `website/data`. Point it outside the app folder if a redeploy clears that folder. |
 | `ORDERS_BEFORE_OPENING` | `true` to accept live orders before opening day and outside opening hours, e.g. for one real test order. Remove it afterwards. |
 
 ## Admin panel (`/admin`)
 
-Sign in with `ADMIN_KEY`. Without that variable the panel is off.
+People sign in with an email address and a password (`accounts.js`).
+
+- **First visit:** the page asks you to create the owner account: name, email, password and a setup code.
+  The setup code is the bar screen key (`STAFF_KEY`), so a stranger cannot claim the panel. You then get a
+  recovery code, shown once; it resets a forgotten password.
+- **People:** an owner adds managers and staff under Your account. Each new person gets a temporary
+  password and chooses their own at the first sign-in. Owner: everything. Manager: menu, prices, orders,
+  reports, settings. Staff: orders and Refill Cards only.
+- Passwords are stored only as salted scrypt hashes in `data/users.json`. Changing a password signs that
+  person out everywhere else. Wrong passwords are limited to 8 tries per email every 15 minutes.
 
 - **Today**: online sales, orders, what is at the bar, best sellers, things that need attention.
 - **Orders**: every online order, search by name, phone or number, mark ready, collected or refunded,

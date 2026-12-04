@@ -1,31 +1,22 @@
-/* REFILL · the owner's admin panel (/admin): menu and prices, orders, sales reports, Refill Cards, settings.
+/* REFILL · the admin panel (/admin): menu and prices, orders, sales reports, Refill Cards, settings, people.
    Zero dependencies.
 
-   Sign-in: the ADMIN_KEY environment variable (at least 10 characters). It is separate from STAFF_KEY on purpose:
-   the bar tablet can see and move orders, only the owner can change prices. A correct key sets a signed, HttpOnly,
-   SameSite=Strict cookie for 14 days; nothing is kept on the server, so a restart does not sign anyone out.
-   Every request that changes something must also carry the X-Refill-Admin header (a cross-site form cannot send it). */
+   Sign-in: an email address and a password (accounts.js). The first visit creates the owner account; that one step
+   asks for the bar screen key so a stranger cannot claim the panel. A sign-in sets a signed, HttpOnly,
+   SameSite=Strict cookie. Every request that changes something must also carry the X-Refill-Admin header
+   (a cross-site form cannot send it), and each route checks what the person's role allows. */
 'use strict';
-const crypto = require('crypto');
 const store = require('./store');
+const accounts = require('./accounts');
 
 let orders = null, wallet = null;
-const KEY = String(process.env.ADMIN_KEY || '').trim(), ON = KEY.length >= 10;
-const SECRET = crypto.createHash('sha256').update('refill-admin-session|' + KEY).digest();
-const COOKIE = 'refill_admin', DAYS = 14;
 const HEAD = { 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store', 'Referrer-Policy': 'same-origin', 'X-Frame-Options': 'DENY' };
 const json = (res, status, obj, extra = {}) => { res.writeHead(status, { ...HEAD, 'Content-Type': 'application/json; charset=utf-8', ...extra }); res.end(JSON.stringify(obj)); };
-const same = (a, b) => { a = Buffer.from(String(a || '')); b = Buffer.from(String(b || '')); return a.length === b.length && a.length > 0 && crypto.timingSafeEqual(a, b); };
-const sign = exp => crypto.createHmac('sha256', SECRET).update(String(exp)).digest('hex');
 const ipOf = req => String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
-const https = req => String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim() === 'https';
-function authed(req) {
-  if (!ON) return false;
-  const m = new RegExp('(?:^|;\\s*)' + COOKIE + '=([a-z0-9]+)\\.([a-f0-9]{64})').exec(String(req.headers.cookie || ''));
-  return !!m && parseInt(m[1], 36) > Date.now() && same(sign(m[1]), m[2]);
-}
-const cookie = (req, value, maxAge) => `${COOKIE}=${value}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${maxAge}${https(req) ? '; Secure' : ''}`;
 const tries = new Map();
+/* wrong passwords and codes: at most `max` per key every 15 minutes */
+function limited(key, max) { const now = Date.now(), list = (tries.get(key) || []).filter(t => now - t < 15 * 60 * 1000); tries.set(key, list); return list.length >= max; }
+function strike(...keys) { if (tries.size > 8000) tries.clear(); for (const k of keys) { const l = tries.get(k) || []; l.push(Date.now()); tries.set(k, l); } }
 function body(req, limit, cb) {
   let size = 0; const chunks = []; let dead = false;
   req.on('data', c => { size += c.length; if (size > limit) { dead = true; req.destroy(); } else chunks.push(c); });
@@ -131,30 +122,123 @@ function range(url) {
 function handle(req, res, p, url) {
   if (!p.startsWith('/api/admin/')) return false;
   const act = p.slice('/api/admin/'.length), post = req.method === 'POST';
-  const guard = fn => { try { fn(); } catch (e) { if (!e.user) console.error('[admin] ' + act + ': ' + e.stack); json(res, e.user ? 400 : 500, { error: e.user ? e.message : 'That did not work. Please try again.' }); } };
   if (req.method !== 'GET' && !post) return json(res, 405, { error: 'Method not allowed' }), true;
   if (post) {   // same-site only: the custom header cannot be sent by a plain cross-site form, and the Origin must be ours
     const origin = String(req.headers.origin || '');
     if (req.headers['x-refill-admin'] !== '1' || (origin && origin.replace(/^https?:\/\//, '') !== String(req.headers.host || ''))) return json(res, 403, { error: 'Forbidden' }), true;
   }
 
-  if (act === 'session') return json(res, 200, { configured: ON, signedIn: authed(req) }), true;
-  if (act === 'login' && post) {
-    const ip = ipOf(req), now = Date.now(), list = (tries.get(ip) || []).filter(t => now - t < 15 * 60 * 1000);
-    if (tries.size > 5000) tries.clear();
-    if (list.length >= 8) return json(res, 429, { error: 'Too many tries. Wait 15 minutes and try again.' }), true;
-    body(req, 2048, b => {
-      if (!ON) return json(res, 503, { error: 'The admin panel is not set up yet: add ADMIN_KEY to the site settings on Hostinger.' });
-      const ok = same(crypto.createHash('sha256').update(String((b && b.key) || '')).digest('hex'), crypto.createHash('sha256').update(KEY).digest('hex'));
-      if (!ok) { list.push(now); tries.set(ip, list); console.warn('[admin] wrong key from ' + ip); return json(res, 401, { error: 'That key is not right.' }); }
-      const exp = (now + DAYS * 864e5).toString(36);
-      store.log('sign-in', ['Signed in to the admin panel']);
-      json(res, 200, { ok: true }, { 'Set-Cookie': cookie(req, exp + '.' + sign(exp), DAYS * 86400) });
-    });
+  const sess = accounts.fromRequest(req), me = sess && sess.user;
+  const guard = fn => { try { store.as(me ? me.name : ''); fn(); } catch (e) { oops(e); } };
+  const oops = e => { if (!e.user) console.error('[admin] ' + act + ': ' + e.stack); if (!res.headersSent) json(res, e.user ? (e.status || 400) : 500, { error: e.user ? e.message : 'That did not work. Please try again.' }); };
+  const run = promise => { promise.catch(oops); return true; };   // for the steps that hash a password
+  const str = (v, n) => String(v == null ? '' : v).slice(0, n);
+  const ip = ipOf(req);
+  const slow = () => json(res, 429, { error: 'Too many tries. Wait 15 minutes and try again.' });
+  const signIn = (u, keep, extra) => json(res, 200, { ok: true, user: accounts.session(u), ...extra }, { 'Set-Cookie': accounts.cookieFor(req, u, keep) });
+
+  if (act === 'session') return json(res, 200, { setup: accounts.count() === 0, canSetup: accounts.canSetup(), signedIn: !!me, user: me ? accounts.session(me) : null }), true;
+
+  /* the first account */
+  if (act === 'setup' && post) {
+    if (limited('ip:' + ip, 10)) return slow(), true;
+    body(req, 4096, b => run((async () => {
+      b = b || {};
+      try { const out = await accounts.setup({ name: str(b.name, 80), email: str(b.email, 200), password: str(b.password, 300), code: str(b.code, 200) });
+        store.as(out.user.name); store.log('people', [`${out.user.name} created the owner account (${out.user.email})`]);
+        signIn(out.user, true, { recovery: out.recovery });
+      } catch (e) { if (e.user && /setup code/.test(e.message)) { strike('ip:' + ip); console.warn('[admin] wrong setup code from ' + ip); } throw e; }
+    })()));
     return true;
   }
-  if (act === 'logout' && post) return json(res, 200, { ok: true }, { 'Set-Cookie': cookie(req, 'x', 0) }), true;
-  if (!authed(req)) return json(res, 401, { error: 'Please sign in again.' }), true;
+  if (act === 'login' && post) {
+    body(req, 4096, b => run((async () => {
+      b = b || {}; const email = str(b.email, 200).trim().toLowerCase();
+      if (!accounts.count()) return json(res, 409, { error: 'No account exists yet. Reload the page to create the owner account.' });
+      if (limited('ip:' + ip, 12) || limited('em:' + email, 8)) return slow();
+      const u = await accounts.verify(email, str(b.password, 300));
+      if (!u) { strike('ip:' + ip, 'em:' + email); console.warn('[admin] failed sign-in from ' + ip); return json(res, 401, { error: 'That email and password do not match.' }); }
+      store.as(u.name); store.log('sign-in', [`${u.name} signed in`]);
+      signIn(u, b.keep !== false);
+    })()));
+    return true;
+  }
+  /* forgotten password: email + recovery code + a new password */
+  if (act === 'recover' && post) {
+    body(req, 4096, b => run((async () => {
+      b = b || {}; const email = str(b.email, 200).trim().toLowerCase();
+      if (limited('ip:' + ip, 12) || limited('rc:' + email, 6)) return slow();
+      const out = await accounts.recover(email, str(b.code, 200), str(b.password, 300));
+      if (!out) { strike('ip:' + ip, 'rc:' + email); console.warn('[admin] failed recovery from ' + ip); return json(res, 401, { error: 'That email and recovery code do not match.' }); }
+      store.as(out.user.name); store.log('people', [`${out.user.name} reset their password with the recovery code`]);
+      signIn(out.user, true, { recovery: out.recovery });
+    })()));
+    return true;
+  }
+  if (act === 'logout' && post) return json(res, 200, { ok: true }, { 'Set-Cookie': accounts.clearCookie(req) }), true;
+  if (!me) return json(res, 401, { error: 'Please sign in again.' }), true;
+
+  /* your own account */
+  if (act === 'account' && !post) return json(res, 200, { user: accounts.view(me, me), hasRecovery: accounts.hasRecovery(me), roles: accounts.ROLES }), true;
+  if (act === 'account' && post) {
+    body(req, 4096, b => run((async () => {
+      b = b || {}; const action = str(b.action, 20);
+      /* anything that could lock the real owner out asks for the current password again */
+      const confirm = async () => {
+        if (limited('pw:' + me.id, 8)) throw Object.assign(store.fail('Too many tries. Wait 15 minutes and try again.'), { status: 429 });
+        if (!await accounts.opens(me, str(b.current, 300))) { strike('pw:' + me.id); throw store.fail('Your current password is not right.'); }
+      };
+      store.as(me.name);
+      if (action === 'profile') {
+        if (b.email != null && str(b.email, 200).trim().toLowerCase() !== me.email) await confirm();
+        const lines = accounts.update(me, { name: b.name, email: b.email });
+        if (lines.length) store.log('people', lines);
+        return signIn(me, sess.keep);
+      }
+      if (action === 'password') {
+        if (!me.mustChange) await confirm();
+        await accounts.setPassword(me, str(b.password, 300));
+        store.log('people', [`${me.name} changed their password`]);
+        return signIn(me, sess.keep);   // every other device is signed out; this one gets a fresh session
+      }
+      if (action === 'recovery') {
+        if (me.role !== 'owner') throw store.fail('Only an owner has a recovery code.');
+        await confirm(); const code = await accounts.newRecovery(me);
+        store.log('people', [`${me.name} made a new recovery code`]);
+        return json(res, 200, { recovery: code });
+      }
+      if (action === 'signout-all') { accounts.signOutEverywhere(me); store.log('people', [`${me.name} signed out of every device`]); return signIn(me, sess.keep); }
+      throw store.fail('That did not work. Please try again.');
+    })()));
+    return true;
+  }
+  if (me.mustChange) return json(res, 403, { error: 'Choose your own password first.', mustChange: true }), true;
+
+  /* what this person may open */
+  const NEED = { overview: 'today', report: 'reports', export: 'reports', orders: 'orders', menu: 'menu', image: 'menu', cards: 'cards', settings: 'settings', backup: 'backup', team: 'team' };
+  if (!NEED[act]) return json(res, 404, { error: 'Not found' }), true;
+  if (!accounts.can(me, NEED[act])) return json(res, 403, { error: 'Your account cannot open this part of the panel.' }), true;
+
+  /* people (owners only) */
+  if (act === 'team' && !post) return json(res, 200, { users: accounts.list(me), roles: accounts.ROLES }), true;
+  if (act === 'team' && post) {
+    body(req, 4096, b => run((async () => {
+      b = b || {}; const action = str(b.action, 20); store.as(me.name);
+      if (action === 'add') {
+        const u = await accounts.add({ name: str(b.name, 80), email: str(b.email, 200), password: str(b.password, 300), role: str(b.role, 20) }, true);
+        store.log('people', [`Added ${u.name} (${u.email}) as ${u.role}`]);
+        return json(res, 200, { users: accounts.list(me) });
+      }
+      const u = accounts.byId(b.id); if (!u) throw store.fail('That account no longer exists.');
+      if (action === 'update') { const lines = accounts.update(u, { name: b.name, email: b.email, role: b.role }); if (lines.length) store.log('people', lines); }
+      else if (action === 'reset') { if (u.id === me.id) throw store.fail('Change your own password under “Your account”.'); await accounts.setPassword(u, str(b.password, 300), { temporary: true }); store.log('people', [`Password reset for ${u.name}`]); }
+      else if (action === 'remove') { if (u.id === me.id) throw store.fail('You cannot remove your own account.'); accounts.remove(u); store.log('people', [`Removed ${u.name} (${u.email})`]); }
+      else throw store.fail('That did not work. Please try again.');
+      if (u.id === me.id && accounts.byId(me.id)) return signIn(me, sess.keep, { users: accounts.list(me) });
+      json(res, 200, { users: accounts.list(me) });
+    })()));
+    return true;
+  }
 
   if (act === 'overview') return guard(() => json(res, 200, overview())), true;
   if (act === 'report') return guard(() => { const [from, to] = range(url); json(res, 200, report(from, to)); }), true;
@@ -170,6 +254,7 @@ function handle(req, res, p, url) {
     json(res, 200, { from, to, counts, total: list.length, orders: list.slice(0, 400).map(adminOrder) });
   }), true;
   if (act === 'orders' && post) { body(req, 2048, b => guard(() => {
+    if (b && b.status === 'refunded' && !accounts.can(me, 'refund')) throw store.fail('Only a manager or an owner can mark an order refunded.');
     const o = b && orders.adminSet(b.id, String(b.status || ''));
     if (!o) throw store.fail('That order cannot be changed that way.');
     if (b.status === 'refunded') store.log('order', [`Order ${o.no ? '#' + o.no : o.id} (${o.total} EGP) marked refunded`]);
@@ -207,4 +292,4 @@ function handle(req, res, p, url) {
   return json(res, 404, { error: 'Not found' }), true;
 }
 const connect = (o, w) => { orders = o; wallet = w; };
-module.exports = { handle, connect, enabled: () => ON, _test: { report, totals } };
+module.exports = { handle, connect, enabled: () => true, _test: { report, totals } };

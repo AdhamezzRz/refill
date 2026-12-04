@@ -1,5 +1,5 @@
 /* REFILL · admin panel: the shell, Today, Orders, Reports, Refill Card and Settings. The menu editor is admin-menu.js.
-   Talks to /api/admin/* (see admin.js on the server). The sign-in is an HttpOnly cookie, so nothing secret lives in this page. */
+   Talks to /api/admin/* (see admin.js on the server). People sign in with an email and password (admin-account.js); the session is an HttpOnly cookie, so nothing secret lives in this page. */
 (function () {
   'use strict';
   const $ = (s, r) => (r || document).querySelector(s), $$ = (s, r) => [...(r || document).querySelectorAll(s)];
@@ -14,8 +14,9 @@
       r = await fetch('/api/admin/' + path, data === undefined ? { cache: 'no-store' } :
         { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Refill-Admin': '1' }, body: JSON.stringify(data) });
     } catch (e) { throw new Error('No connection. Check the internet and try again.'); }
-    if (r.status === 401 && path !== 'login') { gate(); throw new Error('Please sign in again.'); }
     let j = null; try { j = await r.json(); } catch (e) { /* not JSON */ }
+    if (r.status === 401 && !['login', 'setup', 'recover'].includes(path)) { RA.gate('login', 'Please sign in again.'); throw new Error('Please sign in again.'); }
+    if (r.status === 403 && j && j.mustChange) { RA.gate('change'); throw new Error(j.error); }
     if (!r.ok) throw new Error((j && j.error) || 'That did not work. Please try again.');
     return j;
   }
@@ -77,24 +78,26 @@
   const pill = st => `<span class="pill pill--${(STATUS[st] || ['', 'mute'])[1]}">${(STATUS[st] || [st])[0]}</span>`;
   const loading = () => { view.innerHTML = '<div class="skel"></div><div class="skel" style="margin-top:16px;height:260px"></div>'; };
 
-  /* ---------- sign in / out ---------- */
-  function gate(msg) { $('.js-app').hidden = true; $('.js-pub').hidden = true; $('.js-gate').hidden = false; if (msg) $('.js-gate-lede').textContent = msg; setTimeout(() => $('#admin-key').focus(), 50); }
-  $('.js-login').addEventListener('submit', async e => {
-    e.preventDefault(); const err = $('.js-login-err'), btn = $('.js-login button'); err.textContent = ''; btn.disabled = true;
-    try { await api('login', { key: e.target.key.value.trim() }); e.target.reset(); $('.js-gate').hidden = true; $('.js-app').hidden = false; route(); }
-    catch (x) { err.textContent = x.message; } finally { btn.disabled = false; }
+  /* ---------- sign out (the sign-in screens are in admin-account.js) ---------- */
+  document.addEventListener('click', async e => {
+    if (!e.target.closest('.js-logout')) return;
+    if (RA.dirty() && !await ask('Sign out?', 'You have menu changes that are not published. They will be lost.', 'Sign out', true)) return;
+    try { await api('logout', {}); } catch (x) { /* signed out anyway */ } location.reload();
   });
-  $('.js-logout').onclick = async () => { if (RA.dirty() && !await ask('Sign out?', 'You have menu changes that are not published. They will be lost.', 'Sign out', true)) return; try { await api('logout', {}); } catch (e) { /* signed out anyway */ } location.reload(); };
+  RA.can = what => !!RA.me && RA.me.can.includes(what);
 
   /* ---------- router ---------- */
   let timer = null, current = '';
-  const NAMES = ['today', 'orders', 'menu', 'reports', 'cards', 'settings'];
+  const NAMES = ['today', 'orders', 'menu', 'reports', 'cards', 'settings'], TITLE = { account: 'Your account' };
   async function route() {
-    const name = NAMES.includes(location.hash.slice(1).split('/')[0]) ? location.hash.slice(1).split('/')[0] : 'today';
+    if (!RA.me) return;
+    const open = NAMES.filter(n => RA.can(n)).concat('account'), want = location.hash.slice(1).split('/')[0];
+    const name = open.includes(want) ? want : open[0];
     clearInterval(timer); timer = null; current = name;
     if (!$('.js-drawer').hidden) closeDrawer(); closeModal();
     $$('.js-nav a').forEach(a => a.classList.toggle('is-on', a.dataset.view === name));
-    document.title = 'REFILL · ' + $(`.js-nav a[data-view="${name}"] span`).textContent;
+    $$('.js-me').forEach(a => a.classList.toggle('is-on', name === 'account'));
+    document.title = 'REFILL · ' + (TITLE[name] || $(`.js-nav a[data-view="${name}"] span`).textContent);
     window.scrollTo(0, 0);
     try { await RA.views[name](location.hash.slice(1).split('/')[1] || ''); } catch (e) { if (!$('.js-gate').hidden) return; view.innerHTML = `<div class="card empty"><b>This page did not load</b>${esc(e.message)}<p style="margin-top:14px"><button class="btn btn--ghost js-retry" type="button">Try again</button></p></div>`; $('.js-retry').onclick = route; }
   }
@@ -166,7 +169,7 @@
   /* ---------- Orders ---------- */
   const O = { preset: 'today', status: 'all', q: '' };
   RA.views.orders = async function () {
-    loading(); if (!RA.today) RA.today = (await api('overview')).today;
+    loading(); if (!RA.today) RA.today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
     let list = [];
     const paint = async keep => {
       const [from, to] = rangeOf(O), d = await api(`orders?from=${from}&to=${to}&status=${O.status}&q=${encodeURIComponent(O.q)}`); if (current !== 'orders') return;
@@ -178,7 +181,7 @@
           <td class="r"><b class="num">${egp(o.total)}</b><small>EGP</small></td><td>${pill(o.status)}</td></tr>`).join('')}</tbody></table></div>${d.total > list.length ? `<p class="hint" style="padding:12px 20px">Showing the newest ${list.length} of ${d.total}. Narrow the dates or search to see the rest.</p>` : ''}`
         : `<p class="empty"><b>No orders here</b>${O.q ? 'Nothing matches that search.' : 'Nothing for ' + esc(rangeText(from, to)) + ' with this filter.'}</p>`;
       if (keep && $('.js-olist')) { $('.js-olist').innerHTML = body; $$('.js-ochips button').forEach(b => { $('b', b).textContent = d.counts[b.dataset.s]; }); return; }
-      view.innerHTML = `<header class="head"><div><h1>Orders</h1><p>Orders paid on the website. Tap one for the details.</p></div><div class="head__r">${rangeUi(O)}<a class="btn btn--ghost btn--sm" href="/api/admin/export?type=orders&from=${from}&to=${to}">Download CSV</a></div></header>
+      view.innerHTML = `<header class="head"><div><h1>Orders</h1><p>Orders paid on the website. Tap one for the details.</p></div><div class="head__r">${rangeUi(O)}${RA.can('reports') ? `<a class="btn btn--ghost btn--sm" href="/api/admin/export?type=orders&from=${from}&to=${to}">Download CSV</a>` : ''}</div></header>
         <div class="mtools"><div class="seg js-ochips">${chips.map(c => `<button type="button" data-s="${c[0]}" class="${O.status === c[0] ? 'is-on' : ''}">${c[1]}<b>${d.counts[c[0]]}</b></button>`).join('')}</div><span class="gap"></span>
           <label class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input class="input js-oq" type="search" placeholder="Name, phone, order number, item" value="${esc(O.q)}" aria-label="Search orders"></label></div>
         <section class="card js-olist">${body}</section>`;
@@ -202,7 +205,7 @@
           ${o.payment && o.payment.card ? `<dt>Paid with</dt><dd>${esc(o.payment.card)}</dd>` : ''}${o.payment && o.payment.transactionId ? `<dt>Kashier transaction</dt><dd>${esc(o.payment.transactionId)}</dd>` : ''}</dl>
         ${o.note ? `<div class="note"><b>Note from the customer:</b> ${esc(o.note)}</div>` : ''}<hr>
         <ul class="lines">${o.items.map(l => `<li><span>${l.qty} × ${esc(l.label)}<small class="ar" lang="ar">${esc(l.ar || '')}</small></span><b class="num">${egp(l.unit * l.qty)}</b></li>`).join('')}<li><b>Total</b><b class="num">${egp(o.total)} EGP</b></li></ul>
-        ${['paid', 'ready', 'collected'].includes(o.status) ? '<hr><div><button class="btn btn--bad btn--sm" data-to="refunded" type="button">Mark as refunded</button><p class="hint" style="margin-top:8px">This takes the order out of your sales figures. It does not send money back: do the refund itself in the Kashier dashboard.</p></div>' : ''}</div>
+        ${['paid', 'ready', 'collected'].includes(o.status) && RA.can('refund') ? '<hr><div><button class="btn btn--bad btn--sm" data-to="refunded" type="button">Mark as refunded</button><p class="hint" style="margin-top:8px">This takes the order out of your sales figures. It does not send money back: do the refund itself in the Kashier dashboard.</p></div>' : ''}</div>
       ${acts.length ? `<div class="drawer__f">${acts.map(a => `<button class="btn ${a[2] ? 'btn--ghost' : ''}" data-to="${a[0]}" type="button">${a[1]}</button>`).join('')}</div>` : ''}`);
     p.onclick = async e => {
       if (e.target.closest('.js-x')) return closeDrawer();
@@ -215,7 +218,7 @@
   /* ---------- Reports ---------- */
   const R = { preset: '7', all: false };
   RA.views.reports = async function () {
-    loading(); if (!RA.today) RA.today = (await api('overview')).today;
+    loading(); if (!RA.today) RA.today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
     const paint = async () => {
       const [from, to] = rangeOf(R), d = await api(`report?from=${from}&to=${to}`); if (current !== 'reports') return;
       const n = d.now, b = d.before, vs = d.days === 1 ? 'the day before' : 'the ' + d.days + ' days before';
@@ -292,7 +295,7 @@
       const d = await api('settings'); if (current !== 'settings') return;
       const s = d.settings, st = d.status, sw = (name, on, label) => `<label class="sw"><input type="checkbox" data-set="${name}"${on ? ' checked' : ''}><i></i><span>${label}</span></label>`;
       const ok = (v, yes, no) => `<span class="pill pill--${v ? 'good' : 'warn'}">${v ? yes : no}</span>`;
-      const TYPE = { menu: 'Menu', settings: 'Settings', order: 'Order', card: 'Refill Card', 'sign-in': 'Sign-in' };
+      const TYPE = { menu: 'Menu', settings: 'Settings', order: 'Order', card: 'Refill Card', 'sign-in': 'Sign-in', people: 'People' };
       view.innerHTML = `<header class="head"><div><h1>Settings</h1><p>Changes here are saved straight away.</p></div></header>
         <section class="card"><div class="card__h"><h2>The café</h2></div><div class="card__b">
           <div class="set"><div><b>The café is open</b><p>Off: the website says “Opening soon” and takes no orders. On: it shows your hours and, during them, takes orders.</p></div><div>${sw('launched', s.launched, s.launched ? 'Open' : 'Opening soon')}</div></div>
@@ -307,12 +310,12 @@
           <dt>Website address</dt><dd>${st.site ? esc(st.site) : '<span class="pill pill--warn">SITE_URL not set</span>'}</dd>
           <dt>Apple Wallet</dt><dd>${ok(st.wallet, 'Connected', 'Not connected')}</dd><dt>Bar screen key</dt><dd>${ok(st.staffKey, 'Set', 'Not set')}</dd></dl></div></section>
         <section class="card"><div class="card__h"><h2>Your data</h2></div><div class="card__b">
-          <div class="set"><div><b>Backup</b><p>One file with the menu, settings, every order and every Refill Card. Download one now and then, and before big menu changes. It contains customer names and phone numbers, so keep it private.</p></div><div><a class="btn btn--ghost btn--sm" href="/api/admin/backup">Download backup</a></div></div>
+          <div class="set"><div><b>Backup</b><p>One file with the menu, settings, every order and every Refill Card. Download one now and then, and before big menu changes. It contains customer names and phone numbers, so keep it private.</p></div><div>${RA.can('backup') ? '<a class="btn btn--ghost btn--sm" href="/api/admin/backup">Download backup</a>' : '<span class="hint">Owners only</span>'}</div></div>
           <div class="set"><div><b>Stored on the server</b><p>${st.orders} orders and ${st.cards} Refill Cards, in <code>${esc(st.dataDir)}</code>. The server last restarted ${esc(cairoStamp(st.startedAt))}.</p>
             ${st.writable ? '' : '<p class="note note--warn" style="margin-top:10px"><b>The server cannot write to this folder.</b> Changes will not be saved. Check the folder permissions on Hostinger.</p>'}
             ${st.customDataDir ? '' : '<p class="note" style="margin-top:10px"><b>Check once after your next deploy:</b> if menu changes or orders are missing afterwards, the host is replacing this folder on each deploy. In that case add a <code>DATA_DIR</code> setting on Hostinger pointing to a folder outside the website, and restore from a backup.</p>'}</div><div>${ok(st.writable, 'Saving works', 'Cannot save')}</div></div>
         </div></section>
-        <section class="card"><div class="card__h"><h2>Activity</h2><span class="hint">The last ${d.log.length} changes made in this panel</span></div><div class="card__b">${d.log.length ? `<ul class="log">${d.log.map(l => `<li><time>${esc(cairoStamp(l.at))}</time><div><p><b>${TYPE[l.type] || esc(l.type)}</b></p>${l.lines.slice(0, l.lines.length > 5 ? 4 : 5).map(x => `<p>${esc(x)}</p>`).join('')}${l.lines.length > 5 ? `<details><summary>and ${l.lines.length - 4} more</summary>${l.lines.slice(4).map(x => `<p>${esc(x)}</p>`).join('')}</details>` : ''}</div></li>`).join('')}</ul>` : '<p class="hint">Nothing yet.</p>'}</div></section>`;
+        <section class="card"><div class="card__h"><h2>Activity</h2><span class="hint">The last ${d.log.length} changes made in this panel</span></div><div class="card__b">${d.log.length ? `<ul class="log">${d.log.map(l => `<li><time>${esc(cairoStamp(l.at))}</time><div><p><b>${TYPE[l.type] || esc(l.type)}</b>${l.by ? ` <span class="hint">· ${esc(l.by)}</span>` : ''}</p>${l.lines.slice(0, l.lines.length > 5 ? 4 : 5).map(x => `<p>${esc(x)}</p>`).join('')}${l.lines.length > 5 ? `<details><summary>and ${l.lines.length - 4} more</summary>${l.lines.slice(4).map(x => `<p>${esc(x)}</p>`).join('')}</details>` : ''}</div></li>`).join('')}</ul>` : '<p class="hint">Nothing yet.</p>'}</div></section>`;
       const save = async (data, msg) => { try { await api('settings', data); toast(msg); } catch (x) { oops(x); } await paint(); };
       view.onchange = e => { const i = e.target.closest('[data-set]'); if (!i) return; const n = i.dataset.set, on = i.checked;
         save({ [n]: on }, n === 'launched' ? (on ? 'The website now shows the café as open.' : 'The website now says “Opening soon”.') : n === 'paused' ? (on ? 'Online ordering is paused.' : 'Online ordering is back on.') : 'Saved.'); };
@@ -325,10 +328,20 @@
 
   /* ---------- start ---------- */
   window.addEventListener('beforeunload', e => { if (RA.dirty()) { e.preventDefault(); e.returnValue = ''; } });
+  /* who is signed in decides which sections exist */
+  RA.enter = function (s) {
+    if (s.setup) return RA.gate('setup', '', s);
+    if (!s.signedIn || !s.user) return RA.gate('login');
+    RA.me = s.user;
+    if (s.user.mustChange) return RA.gate('change');
+    const ROLE = { owner: 'Owner', manager: 'Manager', staff: 'Staff' };
+    $$('.js-nav a').forEach(a => { a.hidden = !RA.can(a.dataset.view); });
+    $$('.js-me-name').forEach(e => { e.textContent = s.user.name; }); $$('.js-me-role').forEach(e => { e.textContent = ROLE[s.user.role] || s.user.role; });
+    $$('.js-me-initials').forEach(e => { e.textContent = s.user.name.split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase(); });
+    $('.js-gate').hidden = true; $('.js-app').hidden = false; route();
+  };
   RA.start = async function () {
-    let s; try { s = await api('session'); } catch (e) { return gate(e.message); }
-    if (!s.configured) { gate('The admin panel is not switched on yet. Add an ADMIN_KEY setting (10 characters or more) on Hostinger, redeploy, then come back.'); $('.js-login button').disabled = true; $('#admin-key').disabled = true; return; }
-    if (!s.signedIn) return gate();
-    $('.js-app').hidden = false; route();
+    let s; try { s = await api('session'); } catch (e) { return RA.gate('login', e.message); }
+    RA.enter(s);
   };
 })();

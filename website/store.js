@@ -236,8 +236,10 @@ function image(file) {   // file: "u-abc123" or "u-abc123-s"
 
 /* ---------- activity log ---------- */
 let audit = read('audit.json', []);
+let actor = '';   // who is making the change: set by admin.js just before it acts
+const as = name => { actor = String(name || '').slice(0, 60); };
 function log(type, lines) {
-  audit.unshift({ at: new Date().toISOString(), type, lines: lines.slice(0, 60) });
+  audit.unshift({ at: new Date().toISOString(), type, by: actor, lines: lines.slice(0, 60) });
   audit = audit.slice(0, 400);
   try { write('audit.json', audit); } catch (e) { console.error('[store] could not write the activity log: ' + e.message); }
 }
@@ -248,5 +250,5 @@ module.exports = {
   menu: () => doc.menu, rev: () => doc.rev, savedAt: () => doc.savedAt, base: () => base, isDefault: () => doc.rev === 0,
   item: id => index.get(String(id || '')) || null, items: () => [...index.values()],
   saveMenu, versions, restoreMenu, diff, normalize, publicJs,
-  settings, saveSettings, saveImage, image, log, audit: () => audit, writable,
+  settings, saveSettings, saveImage, image, log, as, audit: () => audit, writable,
 };

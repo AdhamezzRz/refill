@@ -12,19 +12,8 @@
 </head>
 <body>
 
-<!-- sign in -->
-<main class="gate js-gate" hidden>
-  <form class="gate__card js-login" autocomplete="off">
-    <svg class="gate__cup" viewBox="0 0 100 100" aria-hidden="true"><path d="M16 4h68" /><path d="M16.7 27h66.6v28.5a33.3 33.3 0 0 1-66.6 0Z" /></svg>
-    <p class="gate__brand">REFILL</p>
-    <h1>Admin</h1>
-    <p class="gate__lede js-gate-lede">Menu, prices, orders and sales. Enter the admin key to continue.</p>
-    <label class="vh" for="admin-key">Admin key</label>
-    <input class="input" id="admin-key" name="key" type="password" autocomplete="current-password" placeholder="Admin key" required>
-    <button class="btn btn--wide" type="submit">Sign in</button>
-    <p class="gate__err js-login-err" role="alert"></p>
-  </form>
-</main>
+<!-- sign in, first account, forgotten password: filled in by admin-account.js -->
+<main class="gate js-gate" hidden><div class="gate__card js-gate-card"></div></main>
 
 <!-- the panel -->
 <div class="app js-app" hidden>
@@ -44,10 +33,14 @@
     <div class="side__foot">
       <a href="/bar" target="_blank" rel="noopener">Bar screen ↗</a>
       <a href="/menu" target="_blank" rel="noopener">Live menu ↗</a>
+      <a class="me js-me" href="#account"><i class="js-me-initials"></i><span><b class="js-me-name"></b><small class="js-me-role"></small></span></a>
       <button class="js-logout" type="button">Sign out</button>
     </div>
   </aside>
-  <main class="main"><div class="view js-view" tabindex="-1"></div></main>
+  <main class="main">
+    <header class="topbar"><a class="topbar__brand" href="#today">REFILL<small>Admin</small></a><a class="me js-me" href="#account" aria-label="Your account"><i class="js-me-initials"></i></a></header>
+    <div class="view js-view" tabindex="-1"></div>
+  </main>
 </div>
 
 <!-- menu: unpublished changes -->
@@ -62,6 +55,7 @@
 <div class="tip js-tip" hidden></div>
 
 <script src="/js/admin.js"></script>
+<script src="/js/admin-account.js"></script>
 <script src="/js/admin-menu.js"></script>
 </body>
 </html>
