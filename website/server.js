@@ -1,7 +1,7 @@
 /* REFILL website server. Zero dependencies: plain Node http, so there is nothing to install or build.
    Hostinger Web App settings: root directory "website", preset "Other", entry file "server.js". */
 'use strict';
-const http = require('http'), fs = require('fs'), path = require('path'), zlib = require('zlib');
+const http = require('http'), fs = require('fs'), path = require('path'), zlib = require('zlib'), crypto = require('crypto');
 
 /* ---- secrets: website/.env (never committed). On Hostinger, set these as environment variables instead. ---- */
 try {
@@ -50,13 +50,25 @@ const HEADERS = {
   'Content-Security-Policy': "default-src 'self'; img-src 'self' data:; media-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; font-src 'self'; frame-ancestors 'self'; base-uri 'self'; form-action 'self'",
 };
 
+/* Browsers and the CDN keep scripts and styles for days. So every page names them with a fingerprint of their contents
+   (/js/admin.js?v=3fa9c1d2e0): when a file changes its address changes, and nobody is left running an old script on a new page. */
+const sha = buf => crypto.createHash('sha1').update(buf).digest('hex');
+function stamp(html) {
+  return html.replace(/\b(src|href)="(\/(?:js|css|vendor)\/[\w.-]+\.(?:js|css))"/g, (all, attr, url) => {
+    if (url === '/js/menu-data.js') return all;   // made by the server on each request
+    try { return `${attr}="${url}?v=${sha(fs.readFileSync(path.join(PUB, url))).slice(0, 10)}"`; } catch (e) { return all; }
+  });
+}
+
 function load(fp) {
   const st = fs.statSync(fp);
   if (!st.isFile()) throw Object.assign(new Error('not a file'), { code: 'ENOENT' });
   let e = cache.get(fp);
   if (e && e.mtimeMs === st.mtimeMs) return e;
-  const raw = fs.readFileSync(fp), ext = path.extname(fp);
-  e = { mtimeMs: st.mtimeMs, raw, etag: `"${st.size.toString(16)}-${Math.round(st.mtimeMs).toString(16)}"` };
+  const ext = path.extname(fp), html = ext === '.html';
+  const raw = html ? Buffer.from(stamp(fs.readFileSync(fp, 'utf8'))) : fs.readFileSync(fp);
+  // a page's tag follows its contents, fingerprints included, so a new script is never hidden behind a "not modified"
+  e = { mtimeMs: st.mtimeMs, raw, etag: html ? `"p-${sha(raw).slice(0, 16)}"` : `"${st.size.toString(16)}-${Math.round(st.mtimeMs).toString(16)}"` };
   if (COMPRESS.has(ext) && raw.length > 600) {
     e.br = zlib.brotliCompressSync(raw, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 9 } });
     e.gz = zlib.gzipSync(raw, { level: 8 });
