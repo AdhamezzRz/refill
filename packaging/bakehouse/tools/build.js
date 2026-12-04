@@ -110,7 +110,7 @@ function sheetPaper() {
 
 /* option B: closed lid, and the paper of scallops */
 function sheetIdeaB() {
-  const S = SIZES.small, L = SIZES.large, s = .36, y = 58, x1 = 22, x2 = 156, X = 296, hb = A.holeBox(S);
+  const S = SIZES.small, L = SIZES.large, s = .36, y = 58, x1 = 22, x2 = 156, X = 296, c = A.closedLid(S);
   return sheet(head('CROISSANT BOX · OPTION B · CLOSED LID', 'The same box with no window. One piece of board, one colour of ink, nothing cut out of the lid.', 1) +
     cap(x1 + S.FW * s / 2, y - 9, 'PLASTER') + tx(x1 + S.FW * s / 2, y - 4.6, 'brown ink on the bare board', { size: 2.3, fill: GREY, anchor: 'middle' }) +
     cap(x2 + S.FW * s / 2, y - 9, 'BROWN') + tx(x2 + S.FW * s / 2, y - 4.6, 'brown flood, artwork left as bare board', { size: 2.3, fill: GREY, anchor: 'middle' }) +
@@ -118,12 +118,12 @@ function sheetIdeaB() {
     `<svg x="${x1}" y="${y}" width="${r2((S.FW + 4) * s)}" height="${r2((S.FH + 4) * s)}" viewBox="-2 -2 ${S.FW + 4} ${S.FH + 4}">${A.dieLines(S, .8 / s, true)}</svg>` +
     `<svg x="${x2}" y="${y}" width="${r2((S.FW + 4) * s)}" height="${r2((S.FH + 4) * s)}" viewBox="-2 -2 ${S.FW + 4} ${S.FH + 4}">${A.dieLines(S, .8 / s, true)}</svg>` +
     tx(x1, 240, 'THE IDEA', { size: 2.6, w: 700, ls: .2 }) +
-    lines(x1, 247.5, ['The lid is closed. Where option A has a window, the REFILL cup is printed solid: a full cup,', 'with the same scale beside it: FULL, HALF, REFILL.',
+    lines(x1, 247.5, ['The lid is closed and carries the logo: the REFILL cup printed solid, with the name under it.', 'No window, no scale.',
       'Walls, underside and inside print are the same as option A: lift the lid and it still says EMPTY? Time for a refill.'], { size: 3, fill: INK, lh: 5.6 }) +
     tx(X, 46, 'SPECIFICATION', { size: 2.6, w: 700, ls: .2 }) +
     rows(X, 54, [['Box', 'Same one-piece tray and sizes as option A:', `${S.W} × ${S.D} × ${S.H} mm and ${L.W} × ${L.D} × ${L.H} mm.`],
       ['Lid', 'Printed only. No window, no film patch.', 'One less step for the box maker.'],
-      ['Cup', `Solid ink, ${r2(hb.w).toFixed(1)} × ${r2(hb.h).toFixed(1)} mm on the small box,`, 'in the place of the window of option A.'],
+      ['Logo', `Cup: solid ink, ${c.cupW.toFixed(1)} × ${c.cupH.toFixed(1)} mm on the small box.`, `Name: ${c.ww.toFixed(1)} mm wide, centred under it.`],
       ['Print outside', '1 colour: REFILL brown, Pantone 469 C', '(HEX #653D26). No lamination, no gloss.'],
       ['Print inside', 'The inside file of option A, unchanged.'],
       ['Board, inks', 'As option A.']], 27) +

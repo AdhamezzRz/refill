@@ -52,6 +52,9 @@ const lidMark = S => { const h = 0.62 * S.D, s = h / MARK_H; return { h, s, cx: 
 const holeLocal = S => { const m = lidMark(S); return `<path transform="translate(${r2(m.x0)} ${r2(m.y0)}) scale(${r2(m.s * 1000) / 1000})" d="${HOLE}"/>`; };
 const holeBox = S => { const m = lidMark(S); return { x: m.x0 + 13.35 * m.s, y: m.y0 + 23.65 * m.s, w: HOLE_W * m.s, h: (92.15 - 23.65) * m.s }; };
 
+// the closed lid's logo: cup height, name width and height, the gap between them, and where the cup starts
+const closedLid = S => { const h = 0.44 * S.D, ww = 0.44 * S.W, wh = ww * WORD_H / WORD_W, gap = 0.085 * S.D; return { h, ww, wh, gap, top: (S.D - h - gap - wh) / 2, cupW: HOLE_W * h / MARK_H, cupH: 68.5 * h / MARK_H }; };
+
 function die(S) {
   const { W, D, H, T, F, G } = S, x1 = H, x2 = H + W, yB = H, yK = H + D, yL = 2 * H + D, yT = 2 * H + 2 * D, R = 9, N = 9;
   const tabR = y => `L${x2} ${y + 1}L${x2 + G} ${y + 6}L${x2 + G} ${y + H - 6}L${x2} ${y + H - 1}L${x2} ${y + H}`, tabL = y => `L${x1} ${y + H - 1}L${x1 - G} ${y + H - 6}L${x1 - G} ${y + 6}L${x1} ${y + 1}L${x1} ${y}`;
@@ -70,8 +73,10 @@ function outsidePanels(S, way, paper = '#fff', closed = false) {
   const { W, D, H } = S, flood = way === 'brown', ink = flood ? paper : BROWN, k = W / 190;
   // lid: the cup. Its rim is printed, its body is cut out. Beside it, a gauge.
   const m = lidMark(S), hb = holeBox(S), gx = hb.x + hb.w + 4.5 * k, tick = (y, label, bold) => `<path d="M${r2(gx)} ${r2(y)}h${r2(5 * k)}" stroke="${ink}" stroke-width="${r2(0.4 * k)}"/>` + tx(gx + 7 * k, y + 0.75 * k, label, { size: 2.1 * k, w: bold ? 700 : 500, ls: .22, fill: ink });
-  // closed lid (option B): the same cup, printed solid instead of cut out. A full cup.
-  const lid = (closed ? holeLocal(S).replace('<path', `<path fill="${ink}"`) : '') + `<rect x="${r2(m.x0 + 16 * m.s)}" y="${r2(m.y0 + 0.65 * m.s)}" width="${r2(68 * m.s)}" height="${r2(STROKE * m.s)}" fill="${ink}"/>` +
+  // closed lid (option B): no window and no scale. The cup printed solid, and the name under it.
+  const c = closedLid(S), cs = c.h / MARK_H;
+  const lid = closed ? `<g transform="translate(${r2(W / 2 - 50 * cs)} ${r2(c.top - MARK_TOP * cs)}) scale(${r2(cs * 1000) / 1000})" fill="${ink}"><rect x="16" y=".65" width="68" height="${STROKE}"/><path d="${HOLE}"/></g>` + word(W / 2, c.top + c.h + c.gap + c.wh / 2, c.ww, ink)
+    : `<rect x="${r2(m.x0 + 16 * m.s)}" y="${r2(m.y0 + 0.65 * m.s)}" width="${r2(68 * m.s)}" height="${r2(STROKE * m.s)}" fill="${ink}"/>` +
     tick(hb.y + 3 * k, 'FULL') + tick(hb.y + hb.h / 2, 'HALF') + tick(hb.y + hb.h - 3 * k, 'REFILL', true);
   // front wall: the name
   const front = word(W / 2, H * 0.48, W * 0.44, ink) + tx(W / 2, H * 0.48 + W * 0.44 * WORD_H / WORD_W / 2 + 8.5 * k, 'SPECIALTY COFFEE  ·  BAKEHOUSE', { size: 2.15 * k, w: 600, ls: .3, anchor: 'middle', fill: ink });
@@ -161,4 +166,4 @@ function sticker(d = 45, bleed = 0, paper = '#fff') {
     `<circle cx="${r2(c - rt - 0.7)}" cy="${c}" r=".5" fill="${paper}"/><circle cx="${r2(c + rt + 0.7)}" cy="${c}" r=".5" fill="${paper}"/>`;
 }
 
-module.exports = { BROWN, GREY, CYAN, MAGENTA, r2, tx, esc, word, mark, panel, qr, SIZES, lidMark, holeLocal, holeBox, die, dieLines, outsidePanels, insidePanels, boxOutside, boxInside, WORD_W, WORD_H, butterPaper, butterPaperB, paperCup, CELL, SCALE, sticker, HOLE, CUP, RIM, STROKE, MARK_H, REPO, ORDER_URL };
+module.exports = { BROWN, GREY, CYAN, MAGENTA, r2, tx, esc, word, mark, panel, qr, SIZES, lidMark, holeLocal, holeBox, die, dieLines, outsidePanels, insidePanels, boxOutside, boxInside, WORD_W, WORD_H, butterPaper, butterPaperB, paperCup, CELL, SCALE, closedLid, sticker, HOLE, CUP, RIM, STROKE, MARK_H, REPO, ORDER_URL };
