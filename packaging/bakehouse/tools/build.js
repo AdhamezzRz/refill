@@ -1,10 +1,12 @@
 // REFILL · bakehouse packaging: croissant box (two sizes, two colourways), butter paper and seal sticker.
+// Option A: the cup is a window cut out of the lid; paper of cups. Option B: a closed lid drawn in layers; paper of scallops.
 //   node packaging/bakehouse/tools/build.js            everything
 //   node packaging/bakehouse/tools/build.js sheets     only the PDFs
 //   node packaging/bakehouse/tools/build.js mock [name …]   only the mockups (or just the named ones)
 // → out/REFILL-bakehouse-packaging-production.pdf   4 sheets for the printer (A3, outlines only, no fonts)
 //   out/print/…                                      every piece at 1:1, ready to print (outlines only)
-//   out/REFILL-bakehouse-mockup-….jpg                mockups
+//   out/REFILL-bakehouse-option-b-production.pdf     2 sheets for option B
+//   out/REFILL-bakehouse-mockup-….jpg                mockups (b-… are option B)
 // Sizes and copy live in art.js. Change them there and run this again.
 const { chromium } = require('playwright');
 const fs = require('fs'), path = require('path'), { execFileSync } = require('child_process');
@@ -15,7 +17,7 @@ fs.mkdirSync(WORK, { recursive: true }); fs.mkdirSync(PRINT, { recursive: true }
 const b64 = M.b64, F = n => b64(path.join(A.REPO, 'website/public/assets/fonts', n), 'font/woff2');
 const FONTS = `@font-face{font-family:M;src:url(${F('montserrat-latin.woff2')}) format('woff2');font-weight:200 700}
 @font-face{font-family:A;src:url(${F('alexandria-arabic.woff2')}) format('woff2');font-weight:300 600}`;
-const INK = '#4a3a31', PW = 420, PH = 297, SHEETS = 4;
+const INK = '#4a3a31', PW = 420, PH = 297; let SHEETS = 4;
 
 /* ---------- sheets for the printer (A3 landscape, one SVG each, in mm) ---------- */
 const tx = (x, y, s, o = {}) => o.rot ? `<g transform="rotate(${o.rot} ${x} ${y})">${A.tx(x, y, s, o)}</g>` : A.tx(x, y, s, o);
@@ -106,6 +108,53 @@ function sheetPaper() {
     foot('REFILL · butter paper and seal sticker', 'Print files: refill-butter-paper-repeat-150x260.pdf / .svg · refill-butter-paper-sheet-300x300.pdf · refill-seal-sticker-45mm.pdf'));
 }
 
+/* option B: closed lid, and the paper of scallops */
+function sheetIdeaB() {
+  const S = SIZES.small, L = SIZES.large, s = .36, y = 58, x1 = 22, x2 = 156, X = 296, k = L.W / S.W;
+  return sheet(head('CROISSANT BOX · OPTION B · CLOSED LID', 'The same box with no window. One piece of board, one colour of ink, nothing cut out of the lid.', 1) +
+    cap(x1 + S.FW * s / 2, y - 9, 'PLASTER') + tx(x1 + S.FW * s / 2, y - 4.6, 'brown ink on the bare board', { size: 2.3, fill: GREY, anchor: 'middle' }) +
+    cap(x2 + S.FW * s / 2, y - 9, 'BROWN') + tx(x2 + S.FW * s / 2, y - 4.6, 'brown flood, artwork left as bare board', { size: 2.3, fill: GREY, anchor: 'middle' }) +
+    flat(S, x1, y, s, A.boxOutside(S, 'plaster', '#fff', true), false) + flat(S, x2, y, s, A.boxOutside(S, 'brown', '#fff', true), false) +
+    `<svg x="${x1}" y="${y}" width="${r2((S.FW + 4) * s)}" height="${r2((S.FH + 4) * s)}" viewBox="-2 -2 ${S.FW + 4} ${S.FH + 4}">${A.dieLines(S, .8 / s, true)}</svg>` +
+    `<svg x="${x2}" y="${y}" width="${r2((S.FW + 4) * s)}" height="${r2((S.FH + 4) * s)}" viewBox="-2 -2 ${S.FW + 4} ${S.FH + 4}">${A.dieLines(S, .8 / s, true)}</svg>` +
+    tx(x1, 240, 'THE IDEA', { size: 2.6, w: 700, ls: .2 }) +
+    lines(x1, 247.5, ['The lid is closed. The REFILL cup sits in the middle of it, and its outline repeats outwards,', 'layer after layer, like the layers of a croissant, until it runs off the edges.',
+      'Walls, underside and inside print are the same as option A: lift the lid and it still says EMPTY? Time for a refill.'], { size: 3, fill: INK, lh: 5.6 }) +
+    tx(X, 46, 'SPECIFICATION', { size: 2.6, w: 700, ls: .2 }) +
+    rows(X, 54, [['Box', 'Same one-piece tray and sizes as option A:', `${S.W} × ${S.D} × ${S.H} mm and ${L.W} × ${L.D} × ${L.H} mm.`],
+      ['Lid', 'Printed only. No window, no film patch.', 'One less step for the box maker.'],
+      ['Lines', 'Small box: 0.26 to 0.62 mm thick, 5.2 mm', `apart. Large box: the same, ${k.toFixed(2)} times larger.`],
+      ['Print outside', '1 colour: REFILL brown, Pantone 469 C', '(HEX #653D26). No lamination, no gloss.'],
+      ['Print inside', 'The inside file of option A, unchanged.'],
+      ['Board, inks', 'As option A.']], 27) +
+    `<path d="M${X} 140H${PW - 16}" stroke="rgba(101,61,38,.3)" stroke-width=".2"/>` + tx(X, 148, 'BEFORE YOU PRINT', { size: 2.6, w: 700, ls: .2 }) +
+    lines(X, 155.5, ['1. The thinnest lines are 0.26 mm. On the brown version', '    they are reversed out of the flood: ask the printer to', '    confirm they hold, or we thicken them.',
+      '2. The lines stop at the creases around the lid. Allow', '    for a little movement there when you check the proof.',
+      '3. Sizes, die and Arabic proofreading: as option A.'], { size: 2.4, fill: INK, lh: 4.7 }) +
+    tx(X, 196, 'PRINT FILES (1:1)', { size: 2.6, w: 700, ls: .2 }) +
+    lines(X, 203.5, ['refill-box-small-closed-outside-plaster.pdf', 'refill-box-small-closed-outside-brown.pdf', 'refill-box-small-closed-die.pdf / .svg',
+      'refill-box-large-closed-outside-plaster.pdf', 'refill-box-large-closed-outside-brown.pdf', 'refill-box-large-closed-die.pdf / .svg', 'Inside: refill-box-small-inside.pdf, refill-box-large-inside.pdf'], { size: 2.4, fill: INK, lh: 4.7 }) +
+    foot('REFILL · croissant box · option B · closed lid', 'Sheet 2: butter paper, option B'));
+}
+function sheetPaperB() {
+  const C = A.SCALE, tw = C.r * 2 * C.cols, th = C.r * C.rows, s1 = .9, x1 = 30, y = 58, s2 = .44, x2 = 190, s3 = .3, x3 = 336;
+  const fr = (x, yy, w, h) => `<rect x="${x}" y="${yy}" width="${r2(w)}" height="${r2(h)}" fill="none" stroke="rgba(101,61,38,.5)" stroke-width=".15"/>`;
+  const put = (x, yy, w, h, s, inner) => `<svg x="${x}" y="${yy}" width="${r2(w * s)}" height="${r2(h * s)}" viewBox="0 0 ${w} ${h}">${inner}</svg>` + fr(x, yy, w * s, h * s);
+  return sheet(head('BUTTER PAPER · OPTION B · LAYERS', 'A second pattern for the greaseproof sheet that lines the box and wraps the bakes. One colour.', 2) +
+    cap(x1 + tw * s1 / 2, y - 12, 'ONE REPEAT · SEAMLESS · 90%') + put(x1, y, tw, th, s1, A.butterPaperB(tw, th)) + dimH(x1, x1 + tw * s1, y - 4, `${tw} mm`) + dimV(x1 - 5, y, y + th * s1, `${th} mm`) +
+    cap(x2 + 150 * s2, y - 12, 'CUT SHEET 300 × 300 mm · WHITE GREASEPROOF') + put(x2, y, 300, 300, s2, A.butterPaperB(300, 300)) + dimH(x2, x2 + 300 * s2, y - 4, '300 mm') +
+    cap(x3 + 110 * s3, y - 12, 'ON NATURAL KRAFT') + put(x3, y, 220, 440, s3, A.butterPaperB(220, 440, BROWN, '#c8a47a')) +
+    tx(x1, 218, 'THE PATTERN', { size: 2.6, w: 700, ls: .2 }) +
+    lines(x1, 225, ['Scallops that overlap like roof tiles. Each one is the', 'round bottom of the REFILL cup, drawn in three layers.', 'One in ten is solid and carries the mark.'], { size: 2.6, fill: INK, lh: 4.9 }) +
+    tx(x2, 218, 'SPECIFICATION', { size: 2.6, w: 700, ls: .2 }) +
+    rows(x2, 225, [['Paper', 'Greaseproof (butter) paper, food-grade, 35 to 40 gsm.', 'White, or unbleached natural kraft.'],
+      ['Print', '1 colour, REFILL brown, Pantone 469 C. Food-contact safe ink.'],
+      ['Repeat', `${tw} × ${th} mm, seamless in both directions. Scallops of ${C.r} mm radius.`],
+      ['Lines', '0.5 mm on the outer edge of each scallop, 0.36 mm inside.'],
+      ['Sheets', '300 × 300 mm lines the small box and wraps one croissant.', '400 × 300 mm lines the large box. Any size cuts from the repeat.']], 22) +
+    foot('REFILL · butter paper · option B · layers', `Print files: refill-butter-paper-layers-repeat-${tw}x${th}.pdf / .svg · refill-butter-paper-layers-sheet-300x300.pdf`));
+}
+
 /* ---------- mockups (2160 × 2700) ---------- */
 const SCENE = b64(path.join(A.REPO, 'packaging/sugar-stick/src/scene.jpg'), 'image/jpeg');
 const S = SIZES.small, L = SIZES.large;
@@ -118,7 +167,7 @@ const one = U => M.bite('croissant', { U, cx: 112, cy: 73, w: 152, rot: -36, z: 
 const pair = U => M.bite('painchoc', { U, cx: 147, cy: 49, w: 86, rot: 24, z: 14 }) + M.bite('croissant', { U, cx: 80, cy: 80, w: 136, rot: -10, z: 24 });
 const SCENES = {
   // the family, from the side
-  hero() {
+  hero(B = false) {
     const U = 6, rz = -27, cx = 1080, cy = 1350, k = 2, tw = 1792 * k, th = 1090 * k;
     M.light([-0.55, -0.22, 0.8], [0.52, 0.24]);
     // the stone, as one flat plane: the clear part of the photo laid out mirror to mirror so the seams do not show
@@ -126,9 +175,9 @@ const SCENES = {
     const loose = (n, x, y, w) => M.blob({ U, cx: x + 14, cy: y + 4, w: w * .85, h: w * .42, rot: -25, op: .5 }) + M.stand(n, { U, cx: x, cy: y, w, tilt: 50, face: -rz });
     const inside = (rot, items) => items.map(([n, x, y, w]) => M.stand(n, { U, cx: x, cy: y, w, tilt: 26, face: -rz - rot, base: 4 })).join('');
     const out = `<div class="bg" style="background:linear-gradient(#e6d8c4,#d9c8b0)"></div>` + M.cam(tiles +
-      M.sheet({ U, x: 420, y: 1010, w: 300, h: 300, rot: 9, ox: 20, oy: 8, z: -7 }) +
-      M.box(L, 'plaster', { U, x: 400, y: -470, rot: -17, liner: 'white', contents: inside(-17, [['painchoc', 200, 76, 96], ['croissant', 118, 96, 140]]) }) +
-      M.box(S, 'brown', { U, x: 930, y: 1290, rot: -5, liner: 'white', contents: inside(-5, [['croissant', 100, 70, 134]]) }) +
+      M.sheet({ U, x: 420, y: 1010, w: 300, h: 300, rot: 9, ox: 20, oy: 8, z: -7, layers: B }) +
+      M.box(L, 'plaster', { U, x: 400, y: -470, rot: -17, liner: 'white', closed: B, layers: B, contents: B ? '' : inside(-17, [['painchoc', 200, 76, 96], ['croissant', 118, 96, 140]]) }) +
+      M.box(S, 'brown', { U, x: 930, y: 1290, rot: -5, liner: 'white', closed: B, layers: B, contents: B ? '' : inside(-5, [['croissant', 100, 70, 134]]) }) +
       loose('croissant', 62, 318, 130) + M.seal({ U, cx: 62, cy: 406, rot: 20, z: .2 }) + M.crumbs({ U, cx: 110, cy: 372, spread: 26, n: 22, seed: 8, z: .2 }),
       5200, `translateY(200px) rotateX(57deg) rotateZ(${rz}deg)`) + `<div class="lay" style="background:linear-gradient(#e2d3bd 0%,rgba(226,211,189,.85) 10%,rgba(226,211,189,0) 30%)"></div>` + VIG;
     M.light([-0.5, -0.36, 0.79], [0.42, 0.25]);
@@ -152,6 +201,25 @@ const SCENES = {
     const U = 6.5;
     return table() + M.cam(M.box(S, 'brown', { U, x: 640, y: 1500, rot: -7, lid: 118, contents: M.crumbs({ U, cx: 150, cy: 30, spread: 34, n: 34, seed: 3, z: .6 }) + M.crumbs({ U, cx: 40, cy: 112, spread: 20, n: 14, seed: 12, z: .6 }) }), 800 * U) +
       `<div class="lay">${M.crumbs({ U, cx: 70, cy: 250, spread: 20, n: 14, seed: 21 })}</div>` + VIG;
+  },
+  // option B: closed lid, paper of scallops
+  'b-hero'() { return SCENES.hero(true); },
+  'b-top'() {
+    const U = 6.5;
+    return table() + M.sheet({ U, x: 780, y: 1140, w: 300, h: 300, rot: 8, ox: 20, oy: 8, layers: true }) +
+      M.cam(M.box(S, 'brown', { U, x: 560, y: 1420, rot: -7, closed: true }), 800 * U) +
+      `<div class="lay">${M.seal({ U, cx: 292, cy: 372, rot: -18 })}${M.crumbs({ U, cx: 60, cy: 330, spread: 26, n: 26, seed: 5 })}</div>` + VIG;
+  },
+  'b-open'() {
+    const U = 6.5;
+    return table() + M.cam(M.box(S, 'plaster', { U, x: 640, y: 1500, rot: -7, lid: 118, liner: 'white', closed: true, layers: true, contents: pair(U) }), 800 * U) +
+      `<div class="lay">${M.crumbs({ U, cx: 62, cy: 300, spread: 22, n: 18, seed: 9 })}</div>` + VIG;
+  },
+  'b-paper'() {
+    const U = 6.5;
+    return stone() + `<div class="lay">` + M.sheet({ U, x: 930, y: -420, w: 300, h: 300, rot: 15, kraft: true, ox: 60, oy: 26, layers: true }) + M.sheet({ U, x: 150, y: 700, w: 300, h: 300, rot: -6, layers: true }) +
+      M.bite('croissant', { U, cx: 150, cy: 242, w: 162, rot: -12 }) + M.bite('painchoc', { U, cx: 250, cy: 62, w: 124, rot: 24 }) +
+      M.crumbs({ U, cx: 226, cy: 286, spread: 34, n: 46, seed: 4 }) + M.seal({ U, cx: 62, cy: 356, rot: -14 }) + M.seal({ U, cx: 76, cy: 52, rot: 8 }) + `</div>` + VIG;
   },
   // the butter paper on its own
   paper() {
@@ -185,6 +253,7 @@ const svgPage = (w, h, vb, inner) => `<svg xmlns="http://www.w3.org/2000/svg" wi
   }
   if (!what || what === 'sheets') {
     await pdf(OUT, 'REFILL-bakehouse-packaging-production', PW, PH, [sheetIdea(), sheetDie(S, 2), sheetDie(L, 3), sheetPaper()]);
+    SHEETS = 2; await pdf(OUT, 'REFILL-bakehouse-option-b-production', PW, PH, [sheetIdeaB(), sheetPaperB()]); SHEETS = 4;
     for (const B of [S, L]) {
       const w = B.FW + 12, h = B.FH + 12, vb = `-6 -6 ${w} ${h}`;
       await pdf(PRINT, `refill-box-${B.key}-outside-plaster`, w, h, [svgPage(w, h, vb, A.boxOutside(B, 'plaster'))]);
@@ -192,12 +261,20 @@ const svgPage = (w, h, vb, inner) => `<svg xmlns="http://www.w3.org/2000/svg" wi
       await pdf(PRINT, `refill-box-${B.key}-inside`, w, h, [svgPage(w, h, vb, A.boxInside(B))]);
       const [die] = await pdf(PRINT, `refill-box-${B.key}-die`, w, h, [svgPage(w, h, vb, A.dieLines(B))]);
       fs.copyFileSync(die, path.join(PRINT, `refill-box-${B.key}-die.svg`));
+      await pdf(PRINT, `refill-box-${B.key}-closed-outside-plaster`, w, h, [svgPage(w, h, vb, A.boxOutside(B, 'plaster', '#fff', true))]);
+      await pdf(PRINT, `refill-box-${B.key}-closed-outside-brown`, w, h, [svgPage(w, h, vb, A.boxOutside(B, 'brown', '#fff', true))]);
+      const [dieB] = await pdf(PRINT, `refill-box-${B.key}-closed-die`, w, h, [svgPage(w, h, vb, A.dieLines(B, 1, true))]);
+      fs.copyFileSync(dieB, path.join(PRINT, `refill-box-${B.key}-closed-die.svg`));
     }
     const C = A.CELL, tw = C.w * C.cols, th = C.h * C.rows;
     const [tile] = await pdf(PRINT, `refill-butter-paper-repeat-${tw}x${th}`, tw, th, [svgPage(tw, th, `0 0 ${tw} ${th}`, A.butterPaper(tw, th))]);
     fs.copyFileSync(tile, path.join(PRINT, `refill-butter-paper-repeat-${tw}x${th}.svg`));
     await pdf(PRINT, 'refill-butter-paper-sheet-300x300', 300, 300, [svgPage(300, 300, '0 0 300 300', A.butterPaper(300, 300))]);
     await pdf(PRINT, 'refill-seal-sticker-45mm', 49, 49, [svgPage(49, 49, '-2 -2 49 49', A.sticker(45, 2))]);
+    const Q = A.SCALE, qw = Q.r * 2 * Q.cols, qh = Q.r * Q.rows;
+    const [tileB] = await pdf(PRINT, `refill-butter-paper-layers-repeat-${qw}x${qh}`, qw, qh, [svgPage(qw, qh, `0 0 ${qw} ${qh}`, A.butterPaperB(qw, qh))]);
+    fs.copyFileSync(tileB, path.join(PRINT, `refill-butter-paper-layers-repeat-${qw}x${qh}.svg`));
+    await pdf(PRINT, 'refill-butter-paper-layers-sheet-300x300', 300, 300, [svgPage(300, 300, '0 0 300 300', A.butterPaperB(300, 300))]);
     console.log('sheets and print files done');
   }
   if (!what || what === 'mock') {

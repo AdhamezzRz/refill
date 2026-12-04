@@ -33,9 +33,9 @@ function hull(p) {
 
 /* the box. o: U px per mm · x, y px of its back-left corner on the table · rot deg · lid deg open (0 shut) · contents html (U) · dark 0..1 inside */
 function box(S, way, o = {}) {
-  const { U, x = 0, y = 0, rot = 0, lid = 0, contents = '', film = false } = o, tuck = o.tuck != null ? o.tuck : (lid ? 62 : 89), flap = o.flap != null ? o.flap : (lid ? 84 : 89), z = o.z || 0, liner = o.liner || '';
+  const { U, x = 0, y = 0, rot = 0, lid = 0, contents = '', film = false } = o, tuck = o.tuck != null ? o.tuck : (lid ? 62 : 89), flap = o.flap != null ? o.flap : (lid ? 84 : 89), z = o.z || 0, liner = o.liner || '', closed = !!o.closed, layers = !!o.layers;
   const { W, D, H, T, F } = S, px = n => r2(n * U) + 'px', id = 'b' + (++uid);
-  const out = A.outsidePanels(S, way, BOARD), ins = A.insidePanels(S), ground = out.ground, flood = way === 'brown';
+  const out = A.outsidePanels(S, way, BOARD, closed), ins = A.insidePanels(S), ground = out.ground, flood = way === 'brown';
   const rad = rot * Math.PI / 180, cs = Math.cos(rad), sn = Math.sin(rad);
   const lit = n => Math.max(0, (n[0] * cs - n[1] * sn) * LIGHT[0] + (n[0] * sn + n[1] * cs) * LIGHT[1] + n[2] * LIGHT[2] + .3) / (LIGHT[2] + .3);   // wrapped a little, so no face goes flat black
   const shade = (n, extra = 0) => { const b = lit(n), a = Math.min(.8, Math.max(0, (1 - b) * .4) + extra); return a > .004 ? `<rect width="100%" height="100%" fill="${extra > .3 ? DARK : SHADE}" opacity="${r2(a)}"/>` : b > 1 ? `<rect width="100%" height="100%" fill="#fff" opacity="${r2(Math.min(.2, (b - 1) * .5))}"/>` : ''; };
@@ -46,7 +46,7 @@ function box(S, way, o = {}) {
 
   // walls: outside face, and the same panel seen from inside
   const lp = liner === 'kraft' ? '#c8a47a' : '#fbf8f1', lh = [.86, .74, .9, .8]; let wi = 0;
-  const lining = (w, i) => { const h = r2(H * lh[i]); return `<svg x="0" y="${r2(H - h)}" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${A.butterPaper(w, h, BROWN, lp, 40 * i + 7, 13 * i)}</svg><rect y="${r2(H - h - .5)}" width="${w}" height=".5" fill="${DARK}" opacity=".12"/>`; };
+  const lining = (w, i) => { const h = r2(H * lh[i]); return `<svg x="0" y="${r2(H - h)}" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${A.butterPaper(w, h, BROWN, lp, 40 * i + 7, 13 * i, layers)}</svg><rect y="${r2(H - h - .5)}" width="${w}" height=".5" fill="${DARK}" opacity=".12"/>`; };
   const wall = (ox, oy, w, rz, art, n) => {
     const t = `left:${px(ox)};top:${px(oy - H)};width:${px(w)};height:${px(H)};transform:rotateZ(${rz}deg) rotateX(-90deg)`;
     return `<div class="f" style="${t}">${face(w, H, ground, art, shade(n))}</div>` +
@@ -56,9 +56,9 @@ function box(S, way, o = {}) {
 
   // floor: the inside print, and the shadow the walls (or the shut lid) throw on it
   const sl = [SH[0] * cs + SH[1] * sn, -SH[0] * sn + SH[1] * cs], dx = r2(H * sl[0]), dy = r2(H * sl[1]);
-  const hole = A.holeLocal(S), m = A.lidMark(S);
+  const hole = closed ? '' : A.holeLocal(S), m = A.lidMark(S);
   const litArea = shut ? `<g transform="translate(${dx} ${dy})">${hole.replace('<path', '<path fill="#000"')}</g>` : `<rect x="${dx}" y="${dy}" width="${W}" height="${D}" fill="#000"/>`;
-  const floor = `<div class="f" style="left:0;top:0;transform:translateZ(.4px)">${face(W, D, BOARD, liner ? A.butterPaper(W, D, BROWN, lp, 11, 5) : ins.base,
+  const floor = `<div class="f" style="left:0;top:0;transform:translateZ(.4px)">${face(W, D, BOARD, liner ? A.butterPaper(W, D, BROWN, lp, 11, 5, layers) : ins.base,
     `<defs><mask id="${id}f"><rect width="${W}" height="${D}" fill="#fff"/><g filter="url(#soft2)">${litArea}</g></mask></defs><rect width="${W}" height="${D}" fill="${DARK}" opacity="${shut ? .42 : .34}" mask="url(#${id}f)"/>` + shade([0, 0, 1], inDark * .6))}</div>`;
 
   // lid, hinged on the back wall. The cup is a real hole.
@@ -107,7 +107,7 @@ function stand(name, { U, cx, cy, w, tilt = 50, face = 0, base = .5 }) {
 }
 
 /* a sheet of the butter paper lying on the table */
-function sheet({ U, x, y, w, h, rot = 0, kraft = false, ox = 0, oy = 0, fold = 0, crease = true, z = 0 }) {
+function sheet({ U, x, y, w, h, rot = 0, kraft = false, ox = 0, oy = 0, fold = 0, crease = true, z = 0, layers = false }) {
   const paper = kraft ? '#c8a47a' : '#fbf8f1', id = 's' + (++uid);
   const fo = fold ? `<path d="M${w - fold} ${h}L${w} ${h - fold}L${w} ${h}Z" fill="rgba(60,35,15,.0)"/>` : '';
   const shape = fold ? `M0 0H${w}V${h - fold}L${w - fold} ${h}H0Z` : `M0 0H${w}V${h}H0Z`;
@@ -116,7 +116,7 @@ function sheet({ U, x, y, w, h, rot = 0, kraft = false, ox = 0, oy = 0, fold = 0
 <linearGradient id="${id}h" x1="0" x2="1"><stop offset="0" stop-color="#000" stop-opacity=".0"/><stop offset=".497" stop-color="#000" stop-opacity=".06"/><stop offset=".5" stop-color="#fff" stop-opacity=".5"/><stop offset=".52" stop-color="#fff" stop-opacity="0"/></linearGradient>
 <linearGradient id="${id}v" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity="0"/><stop offset=".497" stop-color="#000" stop-opacity=".05"/><stop offset=".5" stop-color="#fff" stop-opacity=".45"/><stop offset=".52" stop-color="#fff" stop-opacity="0"/></linearGradient>
 <linearGradient id="${id}k" x1="1" y1="1" x2="0" y2="0"><stop offset="0" stop-color="${kraft ? '#d9bb95' : '#fff'}"/><stop offset="1" stop-color="${kraft ? '#b8936a' : '#e9e2d3'}"/></linearGradient></defs>
-<g clip-path="url(#${id})" opacity="${kraft ? 1 : .975}">${A.butterPaper(w, h, BROWN, paper, ox, oy)}${crease ? `<rect width="${w}" height="${h}" filter="url(#crease)" opacity=".5" style="mix-blend-mode:multiply"/><rect width="${w}" height="${h}" fill="url(#${id}h)"/><rect width="${w}" height="${h}" fill="url(#${id}v)"/>` : ''}<rect width="${w}" height="${h}" filter="url(#grain)" opacity=".5" style="mix-blend-mode:multiply"/></g>
+<g clip-path="url(#${id})" opacity="${kraft ? 1 : .975}">${A.butterPaper(w, h, BROWN, paper, ox, oy, layers)}${crease ? `<rect width="${w}" height="${h}" filter="url(#crease)" opacity=".5" style="mix-blend-mode:multiply"/><rect width="${w}" height="${h}" fill="url(#${id}h)"/><rect width="${w}" height="${h}" fill="url(#${id}v)"/>` : ''}<rect width="${w}" height="${h}" filter="url(#grain)" opacity=".5" style="mix-blend-mode:multiply"/></g>
 ${fold ? `<path d="M${w - fold} ${h}L${w} ${h - fold}L${r2(w - fold * .92)} ${r2(h - fold * .92)}Z" fill="url(#${id}k)"/><path d="M${w - fold} ${h}L${w} ${h - fold}" stroke="rgba(60,35,15,.25)" stroke-width=".25"/>` : ''}${fo}</svg></div>`;
 }
 

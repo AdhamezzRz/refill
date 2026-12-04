@@ -62,15 +62,27 @@ function die(S) {
   const m = lidMark(S), hole = `<path transform="translate(${r2(x1 + m.x0)} ${r2(yL + m.y0)}) scale(${r2(m.s * 1000) / 1000})" d="${HOLE}"/>`;
   return { cut, crease, hole };
 }
-const dieLines = (S, k = 1) => { const d = die(S); return `<g fill="none" stroke-linejoin="round"><path d="${d.cut}" stroke="${MAGENTA}" stroke-width="${0.25 * k}"/><g stroke="${MAGENTA}" stroke-width="${0.25 * k}" vector-effect="non-scaling-stroke">${d.hole.replace('<path', `<path stroke-width="${r2(0.25 * k / lidMark(S).s)}"`)}</g><path d="${d.crease}" stroke="${CYAN}" stroke-width="${0.25 * k}" stroke-dasharray="${2 * k} ${1.2 * k}"/></g>`; };
+const dieLines = (S, k = 1, closed = false) => { const d = die(S); return `<g fill="none" stroke-linejoin="round"><path d="${d.cut}" stroke="${MAGENTA}" stroke-width="${0.25 * k}"/><g stroke="${MAGENTA}" stroke-width="${0.25 * k}" vector-effect="non-scaling-stroke">${closed ? '' : d.hole.replace('<path', `<path stroke-width="${r2(0.25 * k / lidMark(S).s)}"`)}</g><path d="${d.crease}" stroke="${CYAN}" stroke-width="${0.25 * k}" stroke-dasharray="${2 * k} ${1.2 * k}"/></g>`; };
+
+/* Option B, the closed lid: no window. The cup sits in the middle and its outline repeats outwards,
+   layer after layer, until it runs off the lid. The lines thin as they go. */
+function lidLayers(S, ink) {
+  const { W, D } = S, k = W / 190, h = 0.36 * D, s = h / MARK_H, top = (D - h) / 2, x0 = W / 2 - 50 * s, y0 = top - MARK_TOP * s;
+  const far = Math.hypot(W / 2, D / 2) / s, gap = 5.2 * k / s, first = 6.4 * k / s, n = Math.ceil((far - first) / gap);
+  // the mark's outer shape (rim to the bottom of the cup), pushed out by d
+  const ring = d => { const a = r2(36.65 + d), t = r2(0.65 - d); d = r2(d); return `M13.35 ${t}H86.65A${d} ${d} 0 0 1 ${r2(50 + a)} .65V55.5A${a} ${a} 0 0 1 ${r2(50 - a)} 55.5V.65A${d} ${d} 0 0 1 13.35 ${t}Z`; };
+  let rings = '';
+  for (let i = 0; i <= n; i++) rings += `<path d="${ring(first + i * gap)}" stroke-width="${r2((0.62 - 0.36 * Math.min(1, i / 9)) * k / s)}"/>`;
+  return `<svg x="0" y="0" width="${W}" height="${D}" viewBox="0 0 ${W} ${D}" overflow="hidden"><g transform="translate(${r2(x0)} ${r2(y0)}) scale(${r2(s * 1000) / 1000})" fill="none" stroke="${ink}">${rings}</g></svg>` + mark(W / 2, top, h, ink);
+}
 
 /* Each panel is drawn upright in its own frame (width × height in mm), then placed on the flat sheet.
    way = 'plaster' (brown ink on the bare board) or 'brown' (brown flood, artwork left as bare board) */
-function outsidePanels(S, way, paper = '#fff') {
+function outsidePanels(S, way, paper = '#fff', closed = false) {
   const { W, D, H } = S, flood = way === 'brown', ink = flood ? paper : BROWN, k = W / 190;
   // lid: the cup. Its rim is printed, its body is cut out. Beside it, a gauge.
   const m = lidMark(S), hb = holeBox(S), gx = hb.x + hb.w + 4.5 * k, tick = (y, label, bold) => `<path d="M${r2(gx)} ${r2(y)}h${r2(5 * k)}" stroke="${ink}" stroke-width="${r2(0.4 * k)}"/>` + tx(gx + 7 * k, y + 0.75 * k, label, { size: 2.1 * k, w: bold ? 700 : 500, ls: .22, fill: ink });
-  const lid = `<rect x="${r2(m.x0 + 16 * m.s)}" y="${r2(m.y0 + 0.65 * m.s)}" width="${r2(68 * m.s)}" height="${r2(STROKE * m.s)}" fill="${ink}"/>` +
+  const lid = closed ? lidLayers(S, ink) : `<rect x="${r2(m.x0 + 16 * m.s)}" y="${r2(m.y0 + 0.65 * m.s)}" width="${r2(68 * m.s)}" height="${r2(STROKE * m.s)}" fill="${ink}"/>` +
     tick(hb.y + 3 * k, 'FULL') + tick(hb.y + hb.h / 2, 'HALF') + tick(hb.y + hb.h - 3 * k, 'REFILL', true);
   // front wall: the name
   const front = word(W / 2, H * 0.48, W * 0.44, ink) + tx(W / 2, H * 0.48 + W * 0.44 * WORD_H / WORD_W / 2 + 8.5 * k, 'SPECIALTY COFFEE  ·  BAKEHOUSE', { size: 2.15 * k, w: 600, ls: .3, anchor: 'middle', fill: ink });
@@ -99,8 +111,8 @@ function insidePanels(S) {
   return { base, lid };
 }
 /* the flat sheet, outside face up */
-function boxOutside(S, way, paper = '#fff') {
-  const { W, D, H, F } = S, yL = 2 * H + D, a = outsidePanels(S, way, paper);
+function boxOutside(S, way, paper = '#fff', closed = false) {
+  const { W, D, H, F } = S, yL = 2 * H + D, a = outsidePanels(S, way, paper, closed);
   let s = `<rect x="-6" y="-6" width="${S.FW + 12}" height="${S.FH + 12}" fill="${paper}"/>`;
   if (way === 'brown') s += `<g fill="${BROWN}"><rect x="${H - 2}" y="-3" width="${W + 4}" height="${S.FH + 6}"/><rect x="-3" y="${H - 1}" width="${S.FW + 6}" height="${D + 2}"/><rect x="${H - F - 3}" y="${yL}" width="${W + 2 * F + 6}" height="${D}"/></g>`;
   return s + panel(H, yL, W, D, 0, a.lid) + panel(H, 0, W, H, 0, a.front) + panel(H, H + D, W, H, 180, a.back) + panel(0, H, H, D, -90, a.left) + panel(H + W, H, H, D, 90, a.right) + panel(H, H, W, D, 0, a.base);
@@ -122,13 +134,30 @@ function paperCup(cx, cy, level, ink) {
   const fill = level <= 0 ? '' : ft > 55.5 ? `<path d="M${r2(50 - dx)} ${ft}H${r2(50 + dx)}A33.3 33.3 0 0 1 ${r2(50 - dx)} ${ft}Z" fill="${ink}"/>` : `<path d="M16.7 ${ft}H83.3V55.5A33.3 33.3 0 0 1 16.7 55.5Z" fill="${ink}"/>`;
   return `<g transform="translate(${r2(x)} ${r2(y)}) scale(${r2(s * 1000) / 1000})">${fill}<g fill="none" stroke="${ink}" stroke-width="${STROKE}"><path d="${RIM}"/><path d="${CUP}"/></g></g>`;
 }
-function butterPaper(w, h, ink = BROWN, paper = '#fff', ox = 0, oy = 0) {
+function butterPaper(w, h, ink = BROWN, paper = '#fff', ox = 0, oy = 0, layers = false) {
+  if (layers) return butterPaperB(w, h, ink, paper, ox, oy);
   let s = `<rect width="${w}" height="${h}" fill="${paper}"/>`;
   for (let r = Math.floor(oy / CELL.h) - 1; (r - 1) * CELL.h - oy < h; r++) for (let c = Math.floor(ox / CELL.w) - 1; (c - 1) * CELL.w - ox < w; c++) {
     const odd = ((r % 2) + 2) % 2, cx = (c + 0.5 + odd * 0.5) * CELL.w - ox, cy = (r + 0.5) * CELL.h - oy;
     const key = `${((c % CELL.cols) + CELL.cols) % CELL.cols},${((r % CELL.rows) + CELL.rows) % CELL.rows}`, wd = WORDS[key];
     if (wd) { const ar = /[؀-ۿ]/.test(wd[0]); s += tx(cx, cy - (ar ? 0.4 : 0.6), wd[0], { size: ar ? 3 : 2.1, w: ar ? 500 : 700, ls: ar ? 0 : .24, anchor: 'middle', fill: ink, ar }) + tx(cx, cy + (ar ? 4.4 : 3.2), wd[1], { size: ar ? 3 : 2.1, w: ar ? 500 : 700, ls: ar ? 0 : .24, anchor: 'middle', fill: ink, ar }); }
     else s += paperCup(cx, cy, ((((c + r) % 5) + 5) % 5), ink);
+  }
+  return s;
+}
+
+/* Butter paper, option B: layers. Scallops that overlap like roof tiles, each one the round bottom of the cup drawn
+   in three layers. A few are solid and carry the mark. Tiles of 30 × 15 mm; the pattern repeats every 150 × 150 mm. */
+const SCALE = { r: 15, cols: 5, rows: 10 };
+const SOLID = new Set(['0,0', '2,2', '4,4', '1,6', '3,8']);   // spread evenly: no two solid scallops touch
+function butterPaperB(w, h, ink = BROWN, paper = '#fff', ox = 0, oy = 0) {
+  const R = SCALE.r; let s = `<rect width="${w}" height="${h}" fill="${paper}"/>`;
+  // lower rows first: each row hangs over the one below it
+  for (let r = Math.ceil((h + oy) / R) + 1; r * R - oy > -2 * R; r--) for (let c = Math.floor(ox / (2 * R)) - 1; (c - 1) * 2 * R - ox < w; c++) {
+    const odd = ((r % 2) + 2) % 2, cx = r2((c + odd * 0.5) * 2 * R - ox), cy = r2(r * R - oy);
+    const key = `${((c % SCALE.cols) + SCALE.cols) % SCALE.cols},${((r % SCALE.rows) + SCALE.rows) % SCALE.rows}`;
+    if (SOLID.has(key)) s += `<circle cx="${cx}" cy="${cy}" r="${R}" fill="${ink}" stroke="${ink}" stroke-width=".5"/>` + mark(cx, cy - 3.2, 9.4, paper);
+    else s += `<g fill="none" stroke="${ink}"><circle cx="${cx}" cy="${cy}" r="${R}" fill="${paper}" stroke-width=".5"/><circle cx="${cx}" cy="${cy}" r="${r2(R * .7)}" stroke-width=".36"/><circle cx="${cx}" cy="${cy}" r="${r2(R * .4)}" stroke-width=".36"/></g><circle cx="${cx}" cy="${cy}" r="${r2(R * .1)}" fill="${ink}"/>`;
   }
   return s;
 }
@@ -143,4 +172,4 @@ function sticker(d = 45, bleed = 0, paper = '#fff') {
     `<circle cx="${r2(c - rt - 0.7)}" cy="${c}" r=".5" fill="${paper}"/><circle cx="${r2(c + rt + 0.7)}" cy="${c}" r=".5" fill="${paper}"/>`;
 }
 
-module.exports = { BROWN, GREY, CYAN, MAGENTA, r2, tx, esc, word, mark, panel, qr, SIZES, lidMark, holeLocal, holeBox, die, dieLines, outsidePanels, insidePanels, boxOutside, boxInside, WORD_W, WORD_H, butterPaper, paperCup, CELL, sticker, HOLE, CUP, RIM, STROKE, MARK_H, REPO, ORDER_URL };
+module.exports = { BROWN, GREY, CYAN, MAGENTA, r2, tx, esc, word, mark, panel, qr, SIZES, lidMark, holeLocal, holeBox, die, dieLines, outsidePanels, insidePanels, boxOutside, boxInside, WORD_W, WORD_H, butterPaper, butterPaperB, paperCup, CELL, SCALE, lidLayers, sticker, HOLE, CUP, RIM, STROKE, MARK_H, REPO, ORDER_URL };
