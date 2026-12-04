@@ -1,5 +1,5 @@
 // REFILL · bakehouse packaging: croissant box (two sizes, two colourways), butter paper and seal sticker.
-// Option A: the cup is a window cut out of the lid; paper of cups. Option B: a closed lid drawn in layers; paper of scallops.
+// Option A: the cup is a window cut out of the lid; paper of cups. Option B: a closed lid with the cup printed solid; paper of scallops.
 //   node packaging/bakehouse/tools/build.js            everything
 //   node packaging/bakehouse/tools/build.js sheets     only the PDFs
 //   node packaging/bakehouse/tools/build.js mock [name …]   only the mockups (or just the named ones)
@@ -110,7 +110,7 @@ function sheetPaper() {
 
 /* option B: closed lid, and the paper of scallops */
 function sheetIdeaB() {
-  const S = SIZES.small, L = SIZES.large, s = .36, y = 58, x1 = 22, x2 = 156, X = 296, k = L.W / S.W;
+  const S = SIZES.small, L = SIZES.large, s = .36, y = 58, x1 = 22, x2 = 156, X = 296, hb = A.holeBox(S);
   return sheet(head('CROISSANT BOX · OPTION B · CLOSED LID', 'The same box with no window. One piece of board, one colour of ink, nothing cut out of the lid.', 1) +
     cap(x1 + S.FW * s / 2, y - 9, 'PLASTER') + tx(x1 + S.FW * s / 2, y - 4.6, 'brown ink on the bare board', { size: 2.3, fill: GREY, anchor: 'middle' }) +
     cap(x2 + S.FW * s / 2, y - 9, 'BROWN') + tx(x2 + S.FW * s / 2, y - 4.6, 'brown flood, artwork left as bare board', { size: 2.3, fill: GREY, anchor: 'middle' }) +
@@ -118,19 +118,18 @@ function sheetIdeaB() {
     `<svg x="${x1}" y="${y}" width="${r2((S.FW + 4) * s)}" height="${r2((S.FH + 4) * s)}" viewBox="-2 -2 ${S.FW + 4} ${S.FH + 4}">${A.dieLines(S, .8 / s, true)}</svg>` +
     `<svg x="${x2}" y="${y}" width="${r2((S.FW + 4) * s)}" height="${r2((S.FH + 4) * s)}" viewBox="-2 -2 ${S.FW + 4} ${S.FH + 4}">${A.dieLines(S, .8 / s, true)}</svg>` +
     tx(x1, 240, 'THE IDEA', { size: 2.6, w: 700, ls: .2 }) +
-    lines(x1, 247.5, ['The lid is closed. The REFILL cup sits in the middle of it, and its outline repeats outwards,', 'layer after layer, like the layers of a croissant, until it runs off the edges.',
+    lines(x1, 247.5, ['The lid is closed. Where option A has a window, the REFILL cup is printed solid: a full cup,', 'with the same scale beside it: FULL, HALF, REFILL.',
       'Walls, underside and inside print are the same as option A: lift the lid and it still says EMPTY? Time for a refill.'], { size: 3, fill: INK, lh: 5.6 }) +
     tx(X, 46, 'SPECIFICATION', { size: 2.6, w: 700, ls: .2 }) +
     rows(X, 54, [['Box', 'Same one-piece tray and sizes as option A:', `${S.W} × ${S.D} × ${S.H} mm and ${L.W} × ${L.D} × ${L.H} mm.`],
       ['Lid', 'Printed only. No window, no film patch.', 'One less step for the box maker.'],
-      ['Lines', 'Small box: 0.26 to 0.62 mm thick, 5.2 mm', `apart. Large box: the same, ${k.toFixed(2)} times larger.`],
+      ['Cup', `Solid ink, ${r2(hb.w).toFixed(1)} × ${r2(hb.h).toFixed(1)} mm on the small box,`, 'in the place of the window of option A.'],
       ['Print outside', '1 colour: REFILL brown, Pantone 469 C', '(HEX #653D26). No lamination, no gloss.'],
       ['Print inside', 'The inside file of option A, unchanged.'],
       ['Board, inks', 'As option A.']], 27) +
     `<path d="M${X} 140H${PW - 16}" stroke="rgba(101,61,38,.3)" stroke-width=".2"/>` + tx(X, 148, 'BEFORE YOU PRINT', { size: 2.6, w: 700, ls: .2 }) +
-    lines(X, 155.5, ['1. The thinnest lines are 0.26 mm. On the brown version', '    they are reversed out of the flood: ask the printer to', '    confirm they hold, or we thicken them.',
-      '2. The lines stop at the creases around the lid. Allow', '    for a little movement there when you check the proof.',
-      '3. Sizes, die and Arabic proofreading: as option A.'], { size: 2.4, fill: INK, lh: 4.7 }) +
+    lines(X, 155.5, ['1. The cup is a solid area of ink. Ask for even', '    coverage with no banding, and check it on the proof.',
+      '2. Sizes, die and Arabic proofreading: as option A.'], { size: 2.4, fill: INK, lh: 4.7 }) +
     tx(X, 196, 'PRINT FILES (1:1)', { size: 2.6, w: 700, ls: .2 }) +
     lines(X, 203.5, ['refill-box-small-closed-outside-plaster.pdf', 'refill-box-small-closed-outside-brown.pdf', 'refill-box-small-closed-die.pdf / .svg',
       'refill-box-large-closed-outside-plaster.pdf', 'refill-box-large-closed-outside-brown.pdf', 'refill-box-large-closed-die.pdf / .svg', 'Inside: refill-box-small-inside.pdf, refill-box-large-inside.pdf'], { size: 2.4, fill: INK, lh: 4.7 }) +
@@ -175,9 +174,9 @@ const SCENES = {
     const loose = (n, x, y, w) => M.blob({ U, cx: x + 14, cy: y + 4, w: w * .85, h: w * .42, rot: -25, op: .5 }) + M.stand(n, { U, cx: x, cy: y, w, tilt: 50, face: -rz });
     const inside = (rot, items) => items.map(([n, x, y, w]) => M.stand(n, { U, cx: x, cy: y, w, tilt: 26, face: -rz - rot, base: 4 })).join('');
     const out = `<div class="bg" style="background:linear-gradient(#e6d8c4,#d9c8b0)"></div>` + M.cam(tiles +
-      M.sheet({ U, x: 420, y: 1010, w: 300, h: 300, rot: 9, ox: 20, oy: 8, z: -7, layers: B }) +
-      M.box(L, 'plaster', { U, x: 400, y: -470, rot: -17, liner: 'white', closed: B, layers: B, contents: B ? '' : inside(-17, [['painchoc', 200, 76, 96], ['croissant', 118, 96, 140]]) }) +
-      M.box(S, 'brown', { U, x: 930, y: 1290, rot: -5, liner: 'white', closed: B, layers: B, contents: B ? '' : inside(-5, [['croissant', 100, 70, 134]]) }) +
+      M.sheet({ U, x: 420, y: 1010, w: 300, h: 300, rot: 9, ox: 20, oy: 8, z: -7 }) +
+      M.box(L, 'plaster', { U, x: 400, y: -470, rot: -17, liner: 'white', closed: B, contents: B ? '' : inside(-17, [['painchoc', 200, 76, 96], ['croissant', 118, 96, 140]]) }) +
+      M.box(S, 'brown', { U, x: 930, y: 1290, rot: -5, liner: 'white', closed: B, contents: B ? '' : inside(-5, [['croissant', 100, 70, 134]]) }) +
       loose('croissant', 62, 318, 130) + M.seal({ U, cx: 62, cy: 406, rot: 20, z: .2 }) + M.crumbs({ U, cx: 110, cy: 372, spread: 26, n: 22, seed: 8, z: .2 }),
       5200, `translateY(200px) rotateX(57deg) rotateZ(${rz}deg)`) + `<div class="lay" style="background:linear-gradient(#e2d3bd 0%,rgba(226,211,189,.85) 10%,rgba(226,211,189,0) 30%)"></div>` + VIG;
     M.light([-0.5, -0.36, 0.79], [0.42, 0.25]);
@@ -202,17 +201,17 @@ const SCENES = {
     return table() + M.cam(M.box(S, 'brown', { U, x: 640, y: 1500, rot: -7, lid: 118, contents: M.crumbs({ U, cx: 150, cy: 30, spread: 34, n: 34, seed: 3, z: .6 }) + M.crumbs({ U, cx: 40, cy: 112, spread: 20, n: 14, seed: 12, z: .6 }) }), 800 * U) +
       `<div class="lay">${M.crumbs({ U, cx: 70, cy: 250, spread: 20, n: 14, seed: 21 })}</div>` + VIG;
   },
-  // option B: closed lid, paper of scallops
+  // option B: closed lid (shown on the paper of cups); b-paper is the paper of scallops
   'b-hero'() { return SCENES.hero(true); },
   'b-top'() {
     const U = 6.5;
-    return table() + M.sheet({ U, x: 780, y: 1140, w: 300, h: 300, rot: 8, ox: 20, oy: 8, layers: true }) +
+    return table() + M.sheet({ U, x: 780, y: 1140, w: 300, h: 300, rot: 8, ox: 20, oy: 8 }) +
       M.cam(M.box(S, 'brown', { U, x: 560, y: 1420, rot: -7, closed: true }), 800 * U) +
       `<div class="lay">${M.seal({ U, cx: 292, cy: 372, rot: -18 })}${M.crumbs({ U, cx: 60, cy: 330, spread: 26, n: 26, seed: 5 })}</div>` + VIG;
   },
   'b-open'() {
     const U = 6.5;
-    return table() + M.cam(M.box(S, 'plaster', { U, x: 640, y: 1500, rot: -7, lid: 118, liner: 'white', closed: true, layers: true, contents: pair(U) }), 800 * U) +
+    return table() + M.cam(M.box(S, 'plaster', { U, x: 640, y: 1500, rot: -7, lid: 118, liner: 'white', closed: true, contents: pair(U) }), 800 * U) +
       `<div class="lay">${M.crumbs({ U, cx: 62, cy: 300, spread: 22, n: 18, seed: 9 })}</div>` + VIG;
   },
   'b-paper'() {
