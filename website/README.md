@@ -234,8 +234,9 @@ Links with nothing set are hidden, so nothing on the site is a dead link. Openin
 
 **Ratings:** the `/rate` page sends `{score, table, note}` to `/api/rate`. Each one is written to the
 server log as a `[rating]` line (Hostinger: Runtime logs) and forwarded to the webhook if set.
-Hostinger wipes app files on every deploy, so ratings are deliberately not stored on disk. Set the
-webhook to keep them.
+Hostinger replaces the app folder on every deploy. Everything the site saves (accounts, orders, cards,
+menu edits) therefore lives in the data folder outside it (see `DATA_DIR`); ratings are not stored at
+all, so set the webhook to keep them.
 
 ## Before launch, check
 
