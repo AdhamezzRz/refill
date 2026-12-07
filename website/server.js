@@ -55,7 +55,6 @@ const HEADERS = {
 const sha = buf => crypto.createHash('sha1').update(buf).digest('hex');
 function stamp(html) {
   return html.replace(/\b(src|href)="(\/(?:js|css|vendor)\/[\w.-]+\.(?:js|css))"/g, (all, attr, url) => {
-    if (url === '/js/menu-data.js') return all;   // made by the server on each request
     try { return `${attr}="${url}?v=${sha(fs.readFileSync(path.join(PUB, url))).slice(0, 10)}"`; } catch (e) { return all; }
   });
 }
@@ -153,7 +152,7 @@ const server = http.createServer((req, res) => {
   if (p === '/api/time') { res.writeHead(200, { ...HEADERS, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); return res.end(JSON.stringify({ now: Date.now() })); }
   if (p === '/screen/1' || p === '/screen/2' || p === '/screen') return send(req, res, path.join(PUB, 'screen.html'));
   if (p === '/config.js') { res.writeHead(200, { ...HEADERS, 'Content-Type': TYPES['.js'], 'Cache-Control': 'no-cache' }); return res.end('window.REFILL=' + JSON.stringify({ ...publicCfg(), ...orders.publicConfig(), wallet: wallet.enabled() }) + ';'); }
-  if (p === '/js/menu-data.js') {   // the live menu (edited at /admin), in the shape the site has always read
+  if (p === '/menu-data.js' || p === '/js/menu-data.js') {   // the live menu (edited at /admin). The second address is the old one.
     const m = store.publicJs(), h = { ...HEADERS, 'Content-Type': TYPES['.js'], 'Cache-Control': 'no-cache', ETag: m.etag };
     if (req.headers['if-none-match'] === m.etag) { res.writeHead(304, h); return res.end(); }
     res.writeHead(200, h); return res.end(req.method === 'HEAD' ? undefined : m.body);

@@ -1,12 +1,12 @@
 // REFILL · the menu as a printable PDF (A4, 2 pages) and as data for the Excel file.
 //   node menu/tools/build.js && python3 menu/tools/build_xlsx.py
 // → menu/out/REFILL-Menu.pdf, menu/out/menu.json (read by build_xlsx.py → menu/out/REFILL-Menu.xlsx)
-// Everything comes from website/public/js/menu-data.js, the same file the website and the in-store screens use.
+// Everything comes from website/menu-data.js, the same file the website and the in-store screens use.
 const { chromium } = require('playwright');
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const ROOT = path.resolve(__dirname, '..'), OUT = path.join(ROOT, 'out'), WEB = path.resolve(ROOT, '../website/public');
 fs.mkdirSync(OUT, { recursive: true });
-const box = { window: {} }; vm.runInNewContext(fs.readFileSync(path.join(WEB, 'js/menu-data.js'), 'utf8'), box);
+const box = { window: {} }; vm.runInNewContext(fs.readFileSync(path.join(WEB, '../menu-data.js'), 'utf8'), box);
 const M = box.window.MENU, VAT = +M.vat || 0;
 // items marked hidden stay in the file (and in /admin) but are not on the menu
 M.sections.forEach(s => { s.groups.forEach(g => { g.items = g.items.filter(it => !it.hidden); }); s.groups = s.groups.filter(g => g.items.length); });

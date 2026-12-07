@@ -3,7 +3,7 @@
    Hot / Iced switch: flip it and every drink is re-poured (photos swap to the iced version, the rest steps back).
    Flavour chips swap the photo. "Can't decide?" spins the bar like the reel: tap Stop, that's your order.
    Desktop: the item you point at is served in the Refill cup on the right. Phone: tap for a detail sheet.
-   Everything comes from /js/menu-data.js. */
+   Everything comes from /menu-data.js (the live menu). */
 (function () {
   'use strict';
   var R = window.R, $ = R.$, $$ = R.$$, M = window.MENU;

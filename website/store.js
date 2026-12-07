@@ -1,14 +1,41 @@
 /* REFILL · the live data the owner changes from /admin: the menu, the settings, uploaded photos, the activity log.
    Zero dependencies. Everything is a JSON file in the data folder (DATA_DIR, or website/data).
 
-   The menu starts as public/js/menu-data.js (the file in the repository). The first time the owner publishes a change,
-   the whole menu is saved to data/menu.json and that copy is what the website, the screens and the checkout use.
-   The site still asks for /js/menu-data.js: the server answers with the live menu (see publicJs). */
+   The menu starts as menu-data.js (the file in the repository, next to this one). The first time the owner publishes
+   a change, the whole menu is saved to menu.json in the data folder and that copy is what the website, the screens and
+   the checkout use. The pages ask for /menu-data.js and the server answers with the live menu (see publicJs).
+   menu-data.js is NOT inside public/ on purpose: the host serves files in public/ itself, without asking this server,
+   so a copy there would show the repository menu (hidden items included) and never the one edited at /admin.
+
+   The data folder is outside the app folder, because a deploy replaces the app folder and everything saved in it:
+   DATA_DIR when it is set, otherwise refill-data in the home folder of the account that runs the site. */
 'use strict';
-const fs = require('fs'), path = require('path'), vm = require('vm'), crypto = require('crypto');
+const fs = require('fs'), path = require('path'), vm = require('vm'), crypto = require('crypto'), os = require('os');
 
 const ROOT = __dirname;
-const DATA = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : path.join(ROOT, 'data');
+function dataFolder() {
+  if (process.env.DATA_DIR) return { dir: path.resolve(process.env.DATA_DIR), kept: true };
+  const inside = path.join(ROOT, 'data');
+  try {
+    const home = os.homedir(), dir = path.join(home, 'refill-data');
+    if (home && path.isAbsolute(home) && path.resolve(home) !== path.parse(home).root && !path.resolve(dir).startsWith(ROOT + path.sep)) {
+      fs.mkdirSync(dir, { recursive: true }); fs.accessSync(dir, fs.constants.W_OK);
+      // the first start after the move: bring along what was saved inside the app folder
+      if (!fs.readdirSync(dir).length && fs.existsSync(inside)) fs.cpSync(inside, dir, { recursive: true });
+      return { dir, kept: true };
+    }
+  } catch (e) { console.warn('[store] no data folder outside the app (' + e.message + '): saving inside it, where a deploy can erase it'); }
+  return { dir: inside, kept: false };
+}
+const { dir: DATA, kept: KEPT } = dataFolder();
+/* when this data folder was first used: if it changes after a deploy, the host erased the folder */
+let SINCE = null;
+try {
+  fs.mkdirSync(DATA, { recursive: true });
+  const f = path.join(DATA, 'since.txt');
+  if (!fs.existsSync(f)) fs.writeFileSync(f, new Date().toISOString());
+  SINCE = fs.readFileSync(f, 'utf8').trim().slice(0, 30);
+} catch (e) { /* read-only: writable() reports it */ }
 const UPLOADS = path.join(DATA, 'uploads');
 const read = (f, d) => { try { return JSON.parse(fs.readFileSync(path.join(DATA, f), 'utf8')); } catch (e) { return d; } };
 function write(f, v) {
@@ -20,7 +47,7 @@ const clone = o => JSON.parse(JSON.stringify(o));
 const fail = msg => Object.assign(new Error(msg), { user: true });
 
 /* ---------- the menu ---------- */
-const BASE_FILE = path.join(ROOT, 'public', 'js', 'menu-data.js');
+const BASE_FILE = path.join(ROOT, 'menu-data.js');
 function loadBase() {
   const box = { window: {} };
   vm.runInNewContext(fs.readFileSync(BASE_FILE, 'utf8'), box, { timeout: 500 });
@@ -249,7 +276,7 @@ function log(type, lines) {
 function writable() { try { fs.mkdirSync(DATA, { recursive: true }); fs.accessSync(DATA, fs.constants.W_OK); return true; } catch (e) { return false; } }
 
 module.exports = {
-  DATA, read, write, fail, unitPrice, priceText, vat, withVat,
+  DATA, KEPT, SINCE, read, write, fail, unitPrice, priceText, vat, withVat,
   menu: () => doc.menu, rev: () => doc.rev, savedAt: () => doc.savedAt, base: () => base, isDefault: () => doc.rev === 0,
   item: id => index.get(String(id || '')) || null, items: () => [...index.values()],
   saveMenu, versions, restoreMenu, diff, normalize, publicJs,

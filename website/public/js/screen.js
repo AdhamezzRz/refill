@@ -5,7 +5,7 @@
     36–62 s   page B   (screen 1: not coffee · screen 2: kitchen)
     62–72 s   takeover across both screens: order ahead, skip the line
    Both screens read the same clock (the server's), so the takeovers line up across the pair.
-   Prices and names come from /js/menu-data.js, so the screens update with the menu. ?capture=1 is used to export the MP4s. */
+   Prices and names come from /menu-data.js (the live menu), so the screens update with the menu. ?capture=1 is used to export the MP4s. */
 (function () {
   'use strict';
   var M = window.MENU, $ = function (s, r) { return (r || document).querySelector(s); };

@@ -137,7 +137,7 @@ function handle(req, res, p, url) {
   const slow = () => json(res, 429, { error: 'Too many tries. Wait 15 minutes and try again.' });
   const signIn = (u, keep, extra) => json(res, 200, { ok: true, user: accounts.session(u), ...extra }, { 'Set-Cookie': accounts.cookieFor(req, u, keep) });
 
-  if (act === 'session') return json(res, 200, { setup: accounts.count() === 0, canSetup: accounts.canSetup(), signedIn: !!me, user: me ? accounts.session(me) : null }), true;
+  if (act === 'session') return json(res, 200, { setup: accounts.count() === 0, canSetup: accounts.canSetup(), signedIn: !!me, user: me ? accounts.session(me) : null, store: { kept: store.KEPT, since: store.SINCE } }), true;
 
   /* the first account */
   if (act === 'setup' && post) {
@@ -282,7 +282,7 @@ function handle(req, res, p, url) {
     json(res, 200, { ok: true });
   })); return true; }
 
-  if (act === 'settings' && !post) return json(res, 200, { settings: store.settings(), status: { ...orders.status(), wallet: wallet.enabled(), writable: store.writable(), dataDir: store.DATA, customDataDir: !!process.env.DATA_DIR,
+  if (act === 'settings' && !post) return json(res, 200, { settings: store.settings(), status: { ...orders.status(), wallet: wallet.enabled(), writable: store.writable(), dataDir: store.DATA, customDataDir: !!process.env.DATA_DIR, kept: store.KEPT, since: store.SINCE,
     startedAt: new Date(Date.now() - process.uptime() * 1000).toISOString(), orders: orders.all().length, cards: wallet.adminCards().length }, log: store.audit().slice(0, 120) }), true;
   if (act === 'settings' && post) { body(req, 4096, b => guard(() => json(res, 200, { settings: store.saveSettings(b || {}) }))); return true; }
   if (act === 'backup') return guard(() => {

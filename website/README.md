@@ -57,7 +57,8 @@ card), numbered categories, and a sticky bar that keeps the section and category
 Every item has a clear, well-known name (`name`, e.g. "Flat White", "Caffè Latte") and its Arabic
 name under it (`ar`, "فلات وايت").
 
-Everything comes from one file: **`public/js/menu-data.js`**. The items are from the café's menu
+Everything comes from one file: **`menu-data.js`** (in `website/`, not in `public/`: Hostinger serves
+files in `public/` itself, so the pages ask the server for `/menu-data.js` and get the live menu). The items are from the café's menu
 sheet; the short descriptions were written for the site, so check them with the bar and the kitchen.
 
 - `serve: ['hot', 'iced']` prints Hot / Iced and drives the switch. `img` is the hot photo, `iced` the
@@ -92,14 +93,14 @@ bar sees the order on `/bar` with a chime.
 
 - **Switched on automatically** when `KASHIER_MID` and `KASHIER_API_KEY` are set **and** the menu has
   prices. Until then the menu shows no bag and no add buttons.
-- **Prices:** add `price: 95` to an item in `public/js/menu-data.js`; `price: { hot: 100, iced: 115 }`
+- **Prices:** add `price: 95` to an item in `menu-data.js`; `price: { hot: 100, iced: 115 }`
   for drinks that cost more iced; a third value on an option for flavours with their own price,
   e.g. `['Almond', 'croissant-almond', 95]`. The server always recalculates the total from this file,
   so a price can't be changed from the browser.
 - **Safety:** the order hash and both Kashier signatures (the customer's return and the server webhook)
   are checked with the Payment API Key, and were verified against Kashier's own documented examples.
   An order is only marked paid when a signature matches and the amount equals the order total.
-- **Orders** are saved in `website/data/orders.json` on the server (not in git). Every step is also
+- **Orders** are saved in `orders.json` in the data folder on the server (see `DATA_DIR`; not in git). Every step is also
   written to the runtime log as `[order] …`.
 - **Test vs live:** `KASHIER_MODE=test` uses Kashier test cards (e.g. 5123450000000008, expiry 06/25 for
   an approved payment, CVV 100) and shows "Test mode" everywhere. Test and live have **different** API
@@ -116,7 +117,7 @@ git ignores):
 | `SITE_URL` | the site's public address, e.g. `https://refillcoffee.com` |
 | `STAFF_KEY` | passphrase for the bar screen `/bar` (at least 6 characters) |
 | `ADMIN_KEY` | optional (at least 10 characters). A second setup code for the first admin account, and a way to reset an owner's password if the recovery code is lost. |
-| `DATA_DIR` | optional. Folder for saved data (menu, orders, settings, uploaded photos). Default `website/data`. Point it outside the app folder if a redeploy clears that folder. |
+| `DATA_DIR` | optional. Folder for saved data (accounts, menu, orders, settings, cards, uploaded photos). Default: `refill-data` in the home folder of the account that runs the site, outside the app folder, because **a deploy on Hostinger replaces the app folder and everything in it**. `/admin` → Settings shows the folder in use and since when. |
 | `ORDERS_BEFORE_OPENING` | `true` to accept live orders before opening day and outside opening hours, e.g. for one real test order. Remove it afterwards. |
 
 ## Admin panel (`/admin`)
@@ -143,7 +144,7 @@ People sign in with an email address and a password (`accounts.js`).
 - **Refill Card**: look up a card, add or remove a stamp, give the free drink.
 - **Settings**: open the café, opening hours, pause online ordering, backup download, activity log.
 
-The published menu lives in `data/menu.json` and overrides `public/js/menu-data.js`, which stays the
+The published menu lives in `data/menu.json` and overrides `menu-data.js`, which stays the
 starting menu. The site, the ordering and `/screen/1` and `/screen/2` read the published menu. The
 menu PDF, the Excel sheet and the MP4 screen videos are built from the starting menu and do not follow
 changes made in the panel.
@@ -187,7 +188,7 @@ official badge artwork from the Add to Apple Wallet guidelines (Apple developer 
   bakehouse), then the two TVs join into **one picture** for the Refill Card (six cups fill across both
   screens), then page B (not coffee / kitchen), then a second joined moment: **order ahead** with a QR code.
 - **Live and in sync:** both screens take their time from the server (`/api/time`), so the joined moments
-  line up. Names and prices come from `public/js/menu-data.js`: change a price there and the screens
+  line up. Names and prices come from `menu-data.js`: change a price there and the screens
   update the next morning (they reload at 04:00) or immediately on a reload.
 - **Clips:** `public/assets/screens/*.mp4` with a `.jpg` poster each (8 slow-motion Higgsfield clips:
   latte art, iced Spanish latte, matcha, hot chocolate, fudge cake, San Sebastián, croissant, French toast).
@@ -238,7 +239,7 @@ webhook to keep them.
 
 ## Before launch, check
 
-- The menu in `public/js/menu-data.js`: house names, descriptions, Hot / Iced availability, and prices.
+- The menu in `menu-data.js`: house names, descriptions, Hot / Iced availability, and prices.
 - Exact address and the maps link; opening date; hours.
 - The images are AI visualisations made from the designer's 3D render (the bar in four lights,
   three time-lapse clips) and AI product photos. Swap in real photography once the café is open.
