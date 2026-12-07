@@ -214,6 +214,10 @@ official badge artwork from the Add to Apple Wallet guidelines (Apple developer 
   later, hidden behind the next joined moment; nobody touches the TVs. The same happens after an update
   of the site. A TV that is offline at that moment keeps showing the menu it has and catches up when
   the internet is back.
+- **Pop-ups:** while a menu page is up, every clip gets a round price sticker, and a few seconds in a
+  product photo pops out over the picture on a card with its name and price while its line in the
+  list lights up. Each loop shows the next four items of the page, so every item with a photo and a
+  price gets its turn (sold-out and coming-soon items are skipped).
 - **Extras:** each menu page ends with one line of the extras offered with something on that page
   ("Extras · Extra shot +15 · Extra sauce +15"). Extras switched off in `/admin` leave the line.
 - **Clips:** `public/assets/screens/*.mp4` with a `.jpg` poster each (8 slow-motion Higgsfield clips:

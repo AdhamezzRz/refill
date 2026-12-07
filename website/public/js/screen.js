@@ -4,6 +4,8 @@
     26–36 s   takeover across both screens: the Refill Card, six cups filling
     36–62 s   page B   (screen 1: not coffee · screen 2: kitchen)
     62–72 s   takeover across both screens: order ahead, skip the line
+   While a page is up, a product photo pops out over the clip every few seconds (a card with its name and a price sticker)
+   and its line in the list lights up, so every item gets its moment. Each loop shows the next four of the page.
    Both screens read the same clock (the server's), so the takeovers line up across the pair.
    Prices, names and extras come from /menu-data.js (the live menu). When the menu is published at /admin, both screens
    load the new one at the same moment, hidden behind the next takeover. ?capture=1 is used to export the MP4s. */
@@ -19,8 +21,8 @@
   var esc = function (s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;'); };
 
   /* ---------- menu data ---------- */
-  var byId = {}, secs = {};
-  M.sections.forEach(function (s) { secs[s.id] = s; s.groups.forEach(function (g) { g.items.forEach(function (it) { byId[it.id] = it; }); }); });
+  var byId = {}, secs = {}, grpOf = {};
+  M.sections.forEach(function (s) { secs[s.id] = s; s.groups.forEach(function (g) { g.items.forEach(function (it) { byId[it.id] = it; grpOf[it.id] = g; }); }); });
   function price(it, temp, opt) {
     if (it.options && it.options[opt || 0] && it.options[opt || 0][2] != null) return +it.options[opt || 0][2];
     var p = it.price; if (p == null) return null;
@@ -66,11 +68,14 @@
     var it = byId[c.id], p = it.options ? range(it) : price(it, c.t);
     var label = (c.t === 'iced' && it.serve && it.serve.length > 1 ? 'Iced ' : '') + it.name;
     var d = document.createElement('div');
-    d.innerHTML = '<p class="hero__name">' + esc(label) + '</p><div class="hero__meta"><b>' +
-      [it.options ? it.options.length + ' fillings' : (c.t ? (c.t === 'hot' ? 'Hot' : 'Iced') : ''), p != null ? (it.options ? 'from ' + String(p).split('–')[0] : p) + ' EGP' : ''].filter(Boolean).join(' · ') +
+    /* the price is a round sticker above the name */
+    d.innerHTML = (p != null ? '<div class="stick js-stick">' + (it.options ? '<small>from</small>' : '') + '<b>' + String(p).split('–')[0] + '</b><span>EGP</span></div>' : '') +
+      '<p class="hero__name">' + esc(label) + '</p><div class="hero__meta"><b>' +
+      esc(it.options ? it.options.length + ' fillings' : c.t ? (c.t === 'hot' ? 'Served hot' : 'Over ice') : grpOf[it.id].title) +
       '</b><span class="ar">' + esc(it.ar) + '</span></div>';
     $('.js-title').appendChild(d); return d;
   });
+  var stickEls = titleEls.map(function (d) { return d.querySelector('.js-stick'); });
   $('.js-tag').innerHTML = '<i></i>' + (SCREEN === 1 ? 'Now pouring' : 'Fresh today');
 
   /* ---------- build: the two menu pages ---------- */
@@ -91,7 +96,7 @@
         if (it.options) cells = (two ? '<span class="row__p is-na"></span>' : '') + '<span class="row__p row__p--r">' + (range(it) || '') + '</span>';
         else if (two) cells = ['hot', 'iced'].map(function (k) { var v = it.serve.indexOf(k) > -1 ? price(it, k) : null; return '<span class="row__p' + (v == null ? ' is-na' : '') + '">' + (v == null ? '—' : v) + '</span>'; }).join('');
         else cells = '<span class="row__p">' + (price(it, (it.serve || [null])[0]) || '') + '</span>';
-        out += '<div class="row' + (it.options ? ' row--opts' + (it.options.length > 3 ? ' row--many' : '') : '') + '"><span class="row__n">' + esc(it.name) +
+        out += '<div class="row' + (it.options ? ' row--opts' + (it.options.length > 3 ? ' row--many' : '') : '') + '" data-id="' + esc(it.id) + '"><span class="row__n">' + esc(it.name) +
           (it.options ? '<small>' + it.options.map(function (o) { return esc(o[0]); }).join(' · ') + '</small>' : '') +
           '</span><span class="ar">' + esc(it.ar) + '</span><span class="row__dots"></span>' + cells + '</div>';
       });
@@ -104,12 +109,46 @@
     if (xs.length) html += '<div class="xs"><b>Extras</b><span class="ar">إضافات</span>' + xs.map(function (x) {
       return '<span class="xs__i">' + esc(x.name) + '<i>' + (x.price ? '+' + x.price : 'free') + '</i></span>';
     }).join('') + '</div>';
-    var el = document.createElement('div'); el.className = 'page'; el.innerHTML = html; $('.js-list').appendChild(el);
+    var el = document.createElement('div'); el.className = 'page'; el.innerHTML = '<div class="spot"></div>' + html; $('.js-list').appendChild(el);
     var xsEl = el.querySelector('.xs');
     var need = rows * ROW + groups * HEAD + (groups - 1) * 26 + (xsEl ? xsEl.offsetHeight + 22 : 0);
     var heroH = Math.max(540, Math.min(810, 1920 - 96 - 140 - 44 - need));
-    return { el: el, sec: s, heroH: heroH, rows: [].slice.call(el.querySelectorAll('.grp__h, .row, .xs')) };
+    return { el: el, sec: s, heroH: heroH, rows: [].slice.call(el.querySelectorAll('.grp__h, .row, .xs')), spot: el.querySelector('.spot'), pool: popPool(s, el) };
   });
+
+  /* ---------- build: the pop-ups. Every item of a page that has a photo and a price, in a fixed shuffled order ---------- */
+  function popPool(s, pageEl) {
+    var out = [], clip = {}; CLIPS.forEach(function (c) { clip[c.id] = 1; });
+    s.groups.forEach(function (g) {
+      g.items.forEach(function (it) {
+        var tags = it.tags || []; if (clip[it.id] || tags.indexOf('soon') > -1 || tags.indexOf('out') > -1) return;
+        var temp = it.img ? (it.serve && it.serve.indexOf('hot') > -1 ? 'hot' : (it.serve || [null])[0]) : it.iced ? 'iced' : (it.serve || [null])[0];
+        var img = it.options ? it.options[0][1] : (temp === 'iced' ? it.iced || it.img : it.img || it.iced);
+        var p = it.options ? range(it) : price(it, temp);
+        if (!img || p == null) return;
+        var both = it.serve && it.serve.length > 1;
+        var kick = tags.indexOf('new') > -1 ? 'New' : it.options ? it.options.length + (it.serve ? ' flavours' : ' fillings') : both ? 'Hot or iced' : temp === 'iced' ? 'Over ice' : temp === 'hot' ? 'Served hot' : g.title;
+        out.push({ id: it.id, name: it.name, ar: it.ar, img: '/assets/menu/' + img + '.webp', from: !!it.options && String(p).indexOf('–') > -1, price: String(p).split('–')[0], kick: kick, row: pageEl.querySelector('.row[data-id="' + it.id + '"]') });
+      });
+    });
+    for (var i = out.length - 1, seed = 20261207 + s.id.length; i > 0; i--) {   // the same order on every device
+      seed = (seed * 1664525 + 1013904223) % 4294967296; var j = Math.floor(seed / 4294967296 * (i + 1)), x = out[i]; out[i] = out[j]; out[j] = x;
+    }
+    out.forEach(function (o) { var im = new Image(); im.src = o.img; });   // ready before they are needed
+    return out;
+  }
+  var pop = document.createElement('div'); pop.className = 'pop';
+  pop.innerHTML = '<svg class="pop__burst" viewBox="-150 -150 300 300">' + [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map(function (i) {
+    var a = i * Math.PI / 6, r1 = i % 2 ? 112 : 104, r2 = i % 2 ? 128 : 140;
+    return '<path d="M' + (Math.cos(a) * r1).toFixed(1) + ' ' + (Math.sin(a) * r1).toFixed(1) + 'L' + (Math.cos(a) * r2).toFixed(1) + ' ' + (Math.sin(a) * r2).toFixed(1) + '"/>';
+  }).join('') + '</svg><img class="pop__img" alt=""><div class="pop__t"><p class="pop__k"></p><p class="pop__n"></p><p class="pop__ar ar"></p></div><div class="pop__p"><small>from</small><b></b><span>EGP</span></div>';
+  $('.js-hero').appendChild(pop);
+  var popImg = pop.querySelector('.pop__img'), popBurst = pop.querySelector('.pop__burst'), popPrice = pop.querySelector('.pop__p'), popNow = null;
+  function fillPop(o) {
+    if (popNow === o) return; popNow = o;
+    popImg.src = o.img; pop.querySelector('.pop__k').textContent = o.kick; pop.querySelector('.pop__n').textContent = o.name; pop.querySelector('.pop__ar').textContent = o.ar;
+    popPrice.querySelector('small').style.display = o.from ? '' : 'none'; popPrice.querySelector('b').textContent = o.price;
+  }
 
   /* ---------- build: takeovers (2160 px wide; each screen shows its half) ---------- */
   function cupSvg(id) {
@@ -157,6 +196,7 @@
   var ease = function (x) { x = clamp(x, 0, 1); return 1 - Math.pow(1 - x, 3); };
   var inOut = function (x) { x = clamp(x, 0, 1); return x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
   var win = function (t, a, d) { return ease((t - a) / d); };
+  var back = function (x, k) { x = clamp(x, 0, 1); k = k == null ? 1.9 : k; return 1 + (k + 1) * Math.pow(x - 1, 3) + k * Math.pow(x - 1, 2); };   // overshoots, then settles: the "pop"
 
   /* ---------- render(t) ---------- */
   var secEl = $('.js-sec'), hero = $('.js-hero'), list = $('.js-list'), lastPage = -1;
@@ -168,6 +208,7 @@
     list.style.top = (140 + pages[i].heroH + 44) + 'px';
   }
   function render(t) {
+    var loopN = Math.floor(t / LOOP), T = t;
     t = ((t % LOOP) + LOOP) % LOOP;
     var page = t < 31 ? 0 : t < 67 ? 1 : 0, pStart = page === 0 ? (t >= 67 ? 72 : 0) : 36;
     if (t >= 67) pStart = 72;   // page A comes back under the end of the second takeover
@@ -212,7 +253,29 @@
       var te = k === slot ? win(within, 0.4, 0.9) * (1 - win(within, SLOT - 0.5, 0.4)) : 0;
       if (k === 0 && slot === 0) te = win(lt, 0.9, 0.9) * (1 - win(within, SLOT - 0.5, 0.4));
       tl.style.opacity = te; tl.style.transform = 'translateY(' + ((1 - te) * 24).toFixed(1) + 'px)';
+      var st = stickEls[ci];   // the price sticker pops a moment after the name
+      if (st && te > 0) { var se = k === slot ? back((within - (k === 0 && slot === 0 ? 1.5 : 1.0)) / 0.6, 2.4) : 0; st.style.transform = 'rotate(' + (-9 + (1 - se) * -40).toFixed(1) + 'deg) scale(' + Math.max(0, se).toFixed(3) + ')'; }
     });
+
+    /* pop-ups: from 2 s to 6 s of every clip, a product photo springs out over the picture and its line lights up */
+    var pg = pages[page], item = lt >= 0 && lt < 26 && pg.pool.length ? pg.pool[(((loopN * 4 + slot) % pg.pool.length) + pg.pool.length) % pg.pool.length] : null;
+    var pa = within - 2.0, pout = clamp((within - 5.75) / 0.4, 0, 1);
+    if (!item || pa <= 0 || pout >= 1) { pop.style.opacity = 0; pg.spot.style.opacity = 0; }
+    else {
+      fillPop(item);
+      var e1 = back(pa / 0.65), e2 = back((pa - 0.16) / 0.7, 2.6), e3 = back((pa - 0.4) / 0.55, 3), fade = clamp(pa / 0.25, 0, 1) * (1 - pout);
+      pop.style.opacity = fade;
+      pop.style.transform = 'translateY(' + ((1 - e1) * 70 + pout * 30).toFixed(1) + 'px) rotate(' + ((1 - e1) * 5).toFixed(2) + 'deg) scale(' + (0.6 + 0.4 * e1 - pout * 0.12).toFixed(3) + ')';
+      popImg.style.transform = 'translateY(' + (Math.sin(T * 1.7) * 5).toFixed(1) + 'px) rotate(' + ((1 - e2) * -22 + Math.sin(T * 1.1) * 1.4).toFixed(2) + 'deg) scale(' + Math.max(0, e2).toFixed(3) + ')';
+      popPrice.style.transform = 'rotate(' + (10 + (1 - e3) * 60).toFixed(1) + 'deg) scale(' + Math.max(0, e3).toFixed(3) + ')';
+      var bz = clamp((pa - 0.12) / 0.6, 0, 1);
+      popBurst.style.opacity = bz <= 0 || bz >= 1 ? 0 : (1 - bz) * 0.9; popBurst.style.transform = 'rotate(' + (bz * 18).toFixed(1) + 'deg) scale(' + (0.55 + ease(bz) * 0.7).toFixed(3) + ')';
+      if (item.row) {
+        var sp = pg.spot, se2 = ease((pa - 0.25) / 0.6);
+        sp.style.top = (item.row.offsetTop + 1) + 'px'; sp.style.height = item.row.offsetHeight + 'px';
+        sp.style.opacity = se2 * (1 - pout); sp.style.transform = 'scaleX(' + (0.15 + 0.85 * se2).toFixed(3) + ')';
+      } else pg.spot.style.opacity = 0;
+    }
 
     /* takeovers: a pour-down reveal in, and out */
     [[tk1, 26], [tk2, 62]].forEach(function (x, n) {

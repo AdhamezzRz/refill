@@ -34,6 +34,30 @@ body { font-family: 'Montserrat', sans-serif; color: var(--cream); -webkit-font-
 .hero__meta b { font: 700 22px/1 'Montserrat'; letter-spacing: .28em; color: var(--caramel); text-transform: uppercase; }
 .hero__meta .ar { font-size: 30px; color: var(--cream); }
 
+/* price sticker above the clip's name */
+.stick { position: relative; display: grid; place-content: center; justify-items: center; width: 150px; height: 150px; margin: 0 0 18px 4px; border-radius: 50%; background: var(--caramel); color: var(--deep); box-shadow: 0 16px 34px rgba(0, 0, 0, .42); transform: scale(0); transform-origin: 50% 60%; }
+.stick::before { content: ""; position: absolute; inset: 8px; border-radius: 50%; border: 2px dashed rgba(31, 19, 11, .4); }
+.stick small { font: 700 12px/1 'Montserrat'; letter-spacing: .24em; text-transform: uppercase; margin-bottom: 3px; }
+.stick b { font: 700 52px/1 'Montserrat'; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.stick span { margin-top: 5px; font: 700 13px/1 'Montserrat'; letter-spacing: .3em; margin-right: -.3em; }
+
+/* pop-up: a product photo springs out over the clip, on a card with its name and a price sticker */
+.pop { position: absolute; right: 60px; top: 96px; display: flex; align-items: center; min-width: 440px; max-width: 590px; min-height: 150px; padding: 24px 92px 24px 188px; border-radius: 42px;
+  background: linear-gradient(160deg, #fbf5ea, var(--cream) 60%, #e9dcc8); color: var(--deep); box-shadow: 0 34px 70px rgba(0, 0, 0, .55), inset 0 2px 0 rgba(255, 255, 255, .7); opacity: 0; transform-origin: 80% 60%; will-change: transform, opacity; }
+.pop__img { position: absolute; left: -34px; bottom: -8px; width: 226px; height: 226px; object-fit: contain; filter: drop-shadow(0 20px 16px rgba(31, 19, 11, .42)); transform-origin: 50% 88%; }
+.pop__burst { position: absolute; left: -71px; bottom: -43px; width: 300px; height: 300px; fill: none; stroke: #e7c493; stroke-width: 7; stroke-linecap: round; opacity: 0; }
+.pop__k { font: 700 13px/1 'Montserrat'; letter-spacing: .28em; text-transform: uppercase; color: #8a6a4f; }
+.pop__n { margin-top: 10px; font: 600 32px/1.08 'Montserrat'; letter-spacing: -.015em; }
+.pop__ar { margin-top: 7px; font-size: 21px; line-height: 1.2; color: #8a6a4f; text-align: left; }
+.pop__p { position: absolute; right: -24px; top: -34px; display: grid; place-content: center; justify-items: center; width: 118px; height: 118px; border-radius: 50%; background: var(--brown); color: var(--cream); border: 4px solid #fbf5ea; box-shadow: 0 14px 26px rgba(0, 0, 0, .4); transform: scale(0); }
+.pop__p small { font: 700 10px/1 'Montserrat'; letter-spacing: .22em; text-transform: uppercase; margin-bottom: 2px; }
+.pop__p b { font: 700 38px/1 'Montserrat'; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.pop__p span { margin-top: 3px; font: 700 11px/1 'Montserrat'; letter-spacing: .28em; margin-right: -.28em; }
+
+/* the list line of the item that is popping up */
+.spot { position: absolute; left: -24px; right: -24px; top: 0; height: 46px; border-radius: 14px; opacity: 0; transform-origin: 0 50%;
+  background: linear-gradient(90deg, rgba(199, 173, 145, .30), rgba(199, 173, 145, .10) 70%, rgba(199, 173, 145, .04)); box-shadow: inset 5px 0 0 var(--caramel); }
+
 /* menu list */
 .list { position: absolute; left: 64px; right: 64px; top: 1000px; bottom: 96px; }
 .page { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: space-between; }
