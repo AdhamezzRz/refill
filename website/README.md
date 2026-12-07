@@ -205,7 +205,7 @@ official badge artwork from the Add to Apple Wallet guidelines (Apple developer 
 ## In-store menu screens (two 43" portrait TVs)
 
 - **Screen 1 (drinks):** `https://therefillcafe.com/screen/1` · **Screen 2 (bakehouse & kitchen):** `/screen/2`.
-- One **72-second loop**: page A with motion clips on top and the menu with prices underneath (coffee /
+- One **72-second loop**: page A with the stage on top and the menu with prices underneath (coffee /
   bakehouse), then the two TVs join into **one picture** for the Refill Card (six cups fill across both
   screens), then page B (not coffee / kitchen), then a second joined moment: **order ahead** with a QR code.
 - **Live and in sync:** both screens take their time from the server (`/api/time`), so the joined moments
@@ -214,15 +214,21 @@ official badge artwork from the Add to Apple Wallet guidelines (Apple developer 
   later, hidden behind the next joined moment; nobody touches the TVs. The same happens after an update
   of the site. A TV that is offline at that moment keeps showing the menu it has and catches up when
   the internet is back.
-- **Pop-ups:** while a menu page is up, every clip gets a round price sticker, and a few seconds in a
-  product photo pops out over the picture on a card with its name and price while its line in the
-  list lights up. Each loop shows the next four items of the page, so every item with a photo and a
-  price gets its turn (sold-out and coming-soon items are skipped).
+- **The stage:** the top of each menu page has no frame. One item at a time steps onto it: its photo
+  floats in, the light behind it takes the colour of the item itself (read from its photo: matcha turns
+  the stage green, berries plum, coffee and pastry warm brown), its name, Arabic name and description
+  are written beside it, a price seal is stamped, and its line in the list lights up. After 6.5 s it
+  leaves and the next one arrives on the other side in a different arrangement: a ring of turning text,
+  an arch, a halo, or a short film playing inside an arch. Each loop shows the next four items of the
+  page (one of them a film, where the page has any), so every item with a price and a photo gets its
+  turn. Items with a hot and an iced photo, or one photo per flavour, show the next one each time round.
+  Sold-out and coming-soon items are skipped.
 - **Extras:** each menu page ends with one line of the extras offered with something on that page
   ("Extras · Extra shot +15 · Extra sauce +15"). Extras switched off in `/admin` leave the line.
-- **Clips:** `public/assets/screens/*.mp4` with a `.jpg` poster each (8 slow-motion Higgsfield clips:
+- **Films:** `public/assets/screens/*.mp4` with a `.jpg` still each (8 slow-motion Higgsfield clips:
   latte art, iced Spanish latte, matcha, hot chocolate, fudge cake, San Sebastián, croissant, French toast).
-  The mapping clip → menu item is at the top of `public/js/screen.js`.
+  The mapping film → menu item is at the top of `public/js/screen.js`. A browser that will not play
+  video shows the still in the arch.
 - **Any resolution:** the layout is drawn at 1080 × 1920 and scaled to the TV, so it is sharp on 4K panels.
 - **Rotation:** if a TV is mounted upright but still outputs a landscape picture, the page turns itself a
   quarter turn clockwise. Add `?rotate=270` if it comes out upside down, or `?rotate=0` to switch turning off.
