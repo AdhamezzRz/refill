@@ -11,11 +11,20 @@
                      Prices are WITHOUT VAT: vat (per cent) is added at checkout and printed as a note under every menu.
                      Drinks and kitchen follow the costing sheet (December 2026). The bakehouse prices are still placeholders.
             hidden:  true keeps an item in this file (and in /admin) but off the menu.
-            tags:    v = vegetarian, n = contains nuts, new = new, soon = not served yet */
+            tags:    v = vegetarian, n = contains nuts, new = new, soon = not served yet
+   extras:  [{ id, name, ar, price, groups, items, off }] — add-ons a customer can tick when ordering (an extra shot, a sauce, nuts).
+            price:   EGP added to the item, without VAT like every other price. 0 = free.
+            groups:  ids of the categories it is offered with (every item in them, new ones too). items: single item ids on top.
+            off:     true = not offered for now. All of this is edited at /admin, under Menu and prices, Extras. */
 window.MENU = {
   currency: 'EGP',
   vat: 14,
   hours: { open: 7 * 60, close: 24 * 60 },
+  extras: [
+    { id: 'extra-shot', name: 'Extra shot', ar: 'شوت إضافي', price: 15, groups: ['espresso-bar', 'sweet-side'], items: ['frappe'] },
+    { id: 'extra-sauce', name: 'Extra sauce', ar: 'صوص إضافي', price: 15, groups: ['sweet-side', 'sweet-mornings'], items: ['frappe', 'hot-chocolate'] },
+    { id: 'nuts', name: 'Nuts', ar: 'مكسرات', price: 15, groups: ['sweet-mornings', 'cakes'], items: [] }
+  ],
   sections: [
     {
       id: 'coffee', title: 'Coffee', ar: 'قهوة', when: 'All day',

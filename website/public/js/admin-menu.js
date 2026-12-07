@@ -1,6 +1,7 @@
 /* REFILL · admin panel: the menu and price editor.
    Everything you change here is a draft on this device until you press Publish; then the website, the ordering
-   and the in-store screen links all read the new menu. Each publish keeps the version it replaced (History). */
+   and the in-store screen links all read the new menu. Each publish keeps the version it replaced (History).
+   Extras (an extra shot, a sauce, nuts) are part of the menu: their own list here, published the same way. */
 (function () {
   'use strict';
   const RA = window.RA, { $, $$, esc, api, toast, oops, modal, closeModal, drawer, closeDrawer, ask, egp, plural, cairoStamp } = RA;
@@ -41,6 +42,19 @@
     else { it.price = {}; if (cur.hot != null) it.price.hot = cur.hot; if (cur.iced != null) it.price.iced = cur.iced; }
   }
   const priceText = it => priceKeys(it).map(([k, l]) => { const v = getPrice(it, k); return v == null ? null : (priceKeys(it).length > 1 ? l + ' ' : '') + egp(v); }).filter(Boolean).join(' / ') || 'no price';
+  /* ---------- extras: add-ons a customer ticks when ordering ---------- */
+  const xp = x => x.price == null ? 'no price' : x.price ? '+' + egp(x.price) : 'free';
+  const parseX = v => { const s = String(v).trim().replace(',', '.'); if (s === '') return null; const n = Math.round(parseFloat(s) * 100) / 100; return Number.isFinite(n) && n >= 0 && n <= 100000 ? n : null; };
+  const origX = id => (M.orig.extras || []).find(x => x.id === id) || null;
+  const fitsX = (x, it, g) => x.groups.includes(g.id) || x.items.includes(it.id);
+  function whereX(x) {   // "Espresso bar, The sweet side, Frappé" and how many items that is
+    const names = [], ids = new Set();
+    M.menu.sections.forEach(s => s.groups.forEach(g => {
+      if (x.groups.includes(g.id)) { names.push(g.title); g.items.forEach(it => ids.add(it.id)); }
+      else g.items.forEach(it => { if (x.items.includes(it.id)) { names.push(it.name); ids.add(it.id); } });
+    }));
+    return { n: ids.size, text: names.slice(0, 4).join(', ') + (names.length > 4 ? ` and ${names.length - 4} more` : '') };
+  }
   function origPrice(it, key, label) {
     const o = origOf(it.id); if (!o) return undefined;
     if (key.startsWith('opt:')) { const p = (o.options || []).find(x => x[0] === label); return p ? (p[2] != null ? p[2] : null) : undefined; }
@@ -61,6 +75,18 @@
       if (text(o) !== text(it)) out.push(`${it.name}: details edited`);
     }
     for (const [id, { it }] of A) if (!B.has(id)) out.push(`Removed ${it.name}`);
+    const XA = new Map((a.extras || []).map(x => [x.id, x])), XB = new Map((b.extras || []).map(x => [x.id, x]));
+    for (const [id, x] of XB) {
+      const o = XA.get(id);
+      if (!o) { out.push(`Added the extra ${x.name} (${xp(x)})`); continue; }
+      if (o.price !== x.price) out.push(`${x.name} (extra): price ${xp(o)} → ${xp(x)}`);
+      if (!!o.off !== !!x.off) out.push(`${x.name} (extra): ${x.off ? 'switched off' : 'offered again'}`);
+      if (o.name !== x.name || o.ar !== x.ar) out.push(`${o.name} (extra): renamed`);
+      const where = e => JSON.stringify([[...e.groups].sort(), [...e.items].sort()]);
+      if (where(o) !== where(x)) out.push(`${x.name} (extra): offered with different items`);
+    }
+    for (const [id, x] of XA) if (!XB.has(id)) out.push(`Removed the extra ${x.name}`);
+    if (!out.length && JSON.stringify((a.extras || []).map(x => x.id)) !== JSON.stringify((b.extras || []).map(x => x.id))) out.push('Order of extras changed');
     const cats = m => m.sections.map(s => s.groups.map(g => [g.id, g.title, g.ar, g.desc || ''].join('|')).join(',')).join(';');
     if (cats(a) !== cats(b)) out.push('Categories changed');
     const order = m => m.sections.map(s => s.groups.map(g => g.items.map(i => i.id).join(',')).join('|')).join(';');
@@ -69,7 +95,7 @@
     if (sec(a) !== sec(b)) out.push('Section text edited');
     return out;
   }
-  function adopt(d) { M.rev = d.rev; M.menu = clone(d.menu); M.orig = clone(d.menu); M.origStr = JSON.stringify(M.menu); M.versions = d.versions || M.versions; M.savedAt = d.savedAt; M.isDefault = d.rev === 0; M.loaded = true; }
+  function adopt(d) { if (!Array.isArray(d.menu.extras)) d.menu.extras = []; M.rev = d.rev; M.menu = clone(d.menu); M.orig = clone(d.menu); M.origStr = JSON.stringify(M.menu); M.versions = d.versions || M.versions; M.savedAt = d.savedAt; M.isDefault = d.rev === 0; M.loaded = true; }
 
   /* ---------- publish bar ---------- */
   function pub() {
@@ -131,14 +157,30 @@
     });
     return html || `<div class="card empty"><b>Nothing matches “${esc(M.q)}”</b>Try the English or the Arabic name.</div>`;
   }
+  function xrow(x, i, n) {
+    const o = origX(x.id), changed = !o || JSON.stringify(o) !== JSON.stringify(x), w = whereX(x), pc = o && o.price !== x.price;
+    return `<div class="it ex${changed ? ' is-changed' : ''}${x.off ? ' is-off' : ''}" data-x="${esc(x.id)}">
+      <div class="it__name"><b>${esc(x.name)}</b><span class="ar" lang="ar">${esc(x.ar)}</span>
+        <div class="it__flags">${o ? '' : '<span class="pill pill--good pill--plain">New, not published</span>'}${w.n ? '' : '<span class="pill pill--warn pill--plain">Not offered with anything yet</span>'}</div>
+        ${w.n ? `<small class="ex__w">With ${esc(w.text)} · ${plural(w.n, 'item')}</small>` : ''}</div>
+      <div class="it__prices"><label class="pr${pc || x.price == null ? ' is-changed' : ''}"><span>Adds</span><div><input class="input" inputmode="decimal" data-xprice value="${x.price == null ? '' : x.price}" placeholder="—" aria-label="${esc(x.name)}: price added in EGP"></div><em>${pc ? `was <s>${o.price ? egp(o.price) : 'free'}</s>` : x.price === 0 ? 'free' : ''}</em></label></div>
+      <label class="sw it__sw" title="Switch off when you run out. Customers stop seeing it; it stays here."><input type="checkbox" data-xon${x.off ? '' : ' checked'}><i></i><span>${x.off ? 'Off' : 'Offered'}</span></label>
+      <div class="it__acts">${icon('up', 'xup', 'Move up', 'mv' + (i === 0 ? '" disabled="' : '')) + icon('down', 'xdown', 'Move down', 'mv' + (i === n - 1 ? '" disabled="' : ''))}<button class="btn btn--ghost btn--sm" type="button" data-act="xedit">Edit</button></div></div>`;
+  }
+  function extrasView() {
+    const xs = M.menu.extras;
+    return `<section class="card"><div class="card__h"><h2>Extras</h2><button class="btn btn--sm" type="button" data-act="xnew">Add an extra</button></div>
+      <p class="hint" style="padding:8px 20px 14px;max-width:70ch">Things a customer can add to an item when they order online: an extra shot, a sauce, nuts. The price is added to the item${M.menu.vat ? `, without VAT like the rest of the menu (${+M.menu.vat}% is added at checkout)` : ''}. Customers see extras in the order you put them in here. Nothing goes live until you publish.</p>
+      ${xs.length ? xs.map((x, i) => xrow(x, i, xs.length)).join('') : '<p class="empty"><b>No extras yet</b>Add the first one, for example an extra shot.</p>'}</section>`;
+  }
   const scopes = () => `<option value="all">Every price on the menu</option>` + M.menu.sections.map(s => `<optgroup label="${esc(s.title)}"><option value="s:${esc(s.id)}">All of ${esc(s.title)}</option>${s.groups.map(g => `<option value="g:${esc(g.id)}">${esc(g.title)}</option>`).join('')}</optgroup>`).join('');
   function paint() {
     const total = count(M.menu);
     view.innerHTML = `<header class="head"><div><h1>Menu and prices</h1><p>${total} items · ${M.isDefault ? 'not published from this panel yet' : 'last published ' + esc(cairoStamp(M.savedAt))}${M.menu && M.menu.vat ? ` · prices are without VAT, ${+M.menu.vat}% is added at checkout` : ''}</p></div>
         <div class="head__r"><button class="btn btn--ghost btn--sm" type="button" data-act="history">History</button><a class="btn btn--ghost btn--sm" href="/api/admin/export?type=menu">Download CSV</a><button class="btn btn--sm" type="button" data-act="new">Add item</button></div></header>
-      <div class="mtools"><div class="seg js-secs"><button type="button" data-sec="all" class="${M.sec === 'all' ? 'is-on' : ''}">All<b>${total}</b></button>${M.menu.sections.map(s => `<button type="button" data-sec="${esc(s.id)}" class="${M.sec === s.id ? 'is-on' : ''}">${esc(s.title)}<b>${s.groups.reduce((n, g) => n + g.items.length, 0)}</b></button>`).join('')}</div>
-        <span class="gap"></span><label class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input class="input js-mq" type="search" placeholder="Find an item" value="${esc(M.q)}" aria-label="Find an item"></label>
-        <div class="seg js-mode"><button type="button" data-mode="items" class="${M.mode === 'items' ? 'is-on' : ''}">Items</button><button type="button" data-mode="prices" class="${M.mode === 'prices' ? 'is-on' : ''}">Price list</button></div></div>
+      <div class="mtools">${M.mode === 'extras' ? '' : `<div class="seg js-secs"><button type="button" data-sec="all" class="${M.sec === 'all' ? 'is-on' : ''}">All<b>${total}</b></button>${M.menu.sections.map(s => `<button type="button" data-sec="${esc(s.id)}" class="${M.sec === s.id ? 'is-on' : ''}">${esc(s.title)}<b>${s.groups.reduce((n, g) => n + g.items.length, 0)}</b></button>`).join('')}</div>`}
+        <span class="gap"></span>${M.mode === 'extras' ? '' : `<label class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input class="input js-mq" type="search" placeholder="Find an item" value="${esc(M.q)}" aria-label="Find an item"></label>`}
+        <div class="seg js-mode"><button type="button" data-mode="items" class="${M.mode === 'items' ? 'is-on' : ''}">Items</button><button type="button" data-mode="prices" class="${M.mode === 'prices' ? 'is-on' : ''}">Price list</button><button type="button" data-mode="extras" class="${M.mode === 'extras' ? 'is-on' : ''}">Extras<b>${M.menu.extras.length}</b></button></div></div>
       ${M.mode === 'prices' ? `<section class="card"><div class="card__h"><h2>Change many prices at once</h2></div><form class="adjust js-adjust">
         <label class="field" style="flex:2 1 220px"><span>Which prices</span><select class="select" name="scope">${scopes()}</select></label>
         <label class="field"><span>Change</span><select class="select" name="dir"><option value="1">Raise by</option><option value="-1">Lower by</option></select></label>
@@ -146,15 +188,23 @@
         <label class="field"><span>In</span><select class="select" name="unit"><option value="pct">Percent (%)</option><option value="egp">EGP</option></select></label>
         <label class="field"><span>Round to</span><select class="select" name="round"><option value="5">Nearest 5</option><option value="1">Nearest 1</option><option value="10">Nearest 10</option><option value="0">Do not round</option></select></label>
         <button class="btn" type="submit">Apply</button></form><p class="hint" style="padding:0 20px 16px">Nothing goes live until you publish. Changed prices are highlighted with the old price beside them.</p></section>` : ''}
-      <div class="js-mlist${M.mode === 'prices' ? ' dense' : ''}">${list()}</div>`;
+      <div class="js-mlist${M.mode === 'prices' ? ' dense' : ''}">${M.mode === 'extras' ? extrasView() : list()}</div>`;
     pub();
   }
-  const repaintList = () => { $('.js-mlist').innerHTML = list(); pub(); };
+  const repaintList = () => { $('.js-mlist').innerHTML = M.mode === 'extras' ? extrasView() : list(); pub(); };
   function repaintRow(id) { const el = view.querySelector(`.it[data-id="${CSS.escape(id)}"]`), f = find(id); if (el && f) el.outerHTML = row(f.it, f.g, f.g.items.length, f.i); pub(); }
 
   /* ---------- events on the list ---------- */
   view.addEventListener('input', e => {
     if (!RA.is('menu')) return;
+    const xpi = e.target.closest('[data-xprice]');
+    if (xpi) {
+      const el = xpi.closest('.ex'), x = M.menu.extras.find(k => k.id === el.dataset.x); if (!x) return;
+      x.price = parseX(xpi.value);
+      const o = origX(x.id), pc = o && o.price !== x.price, box = xpi.closest('.pr');
+      box.classList.toggle('is-changed', !!pc || x.price == null); $('em', box).innerHTML = pc ? `was <s>${o.price ? egp(o.price) : 'free'}</s>` : x.price === 0 ? 'free' : '';
+      el.classList.toggle('is-changed', !o || JSON.stringify(o) !== JSON.stringify(x)); return void pub();
+    }
     const p = e.target.closest('[data-price]');
     if (p) {
       const el = p.closest('.it'), f = find(el.dataset.id); if (!f) return;
@@ -167,6 +217,7 @@
   });
   view.addEventListener('change', e => {
     if (!RA.is('menu')) return;
+    const xo = e.target.closest('[data-xon]'); if (xo) { const x = M.menu.extras.find(k => k.id === xo.closest('.ex').dataset.x); if (e.target.checked) delete x.off; else x.off = true; return repaintList(); }
     const s = e.target.closest('[data-stock]'); if (s) { const f = find(s.closest('.it').dataset.id); if (e.target.checked) delete f.it.soldOut; else f.it.soldOut = true; repaintRow(f.it.id); }
     const p = e.target.closest('[data-price]'); if (p) { const f = find(p.closest('.it').dataset.id); if (f && priceKeys(f.it).length !== p.closest('.it__prices').children.length) repaintRow(f.it.id); }
   });
@@ -188,8 +239,16 @@
   view.addEventListener('click', e => {
     if (!RA.is('menu')) return;
     const sec = e.target.closest('[data-sec]'); if (sec) { M.sec = sec.dataset.sec; M.q = ''; return paint(); }
-    const mode = e.target.closest('[data-mode]'); if (mode) { M.mode = mode.dataset.mode; if (M.mode === 'prices') M.sec = 'all'; else if (M.sec === 'all') M.sec = M.menu.sections[0].id; return paint(); }
+    const mode = e.target.closest('[data-mode]'); if (mode) { M.mode = mode.dataset.mode; if (M.mode === 'prices') M.sec = 'all'; else if (M.sec === 'all') M.sec = M.menu.sections[0].id; M.q = M.mode === 'extras' ? '' : M.q; return paint(); }
     const b = e.target.closest('[data-act]'); if (!b || b.disabled) return;
+    if (b.dataset.act === 'xnew') return editExtra(null);
+    const xEl = b.closest('.ex');
+    if (xEl) {
+      const xs = M.menu.extras, xi = xs.findIndex(k => k.id === xEl.dataset.x); if (xi < 0) return;
+      if (b.dataset.act === 'xedit') return editExtra(xs[xi]);
+      const j = xi + (b.dataset.act === 'xup' ? -1 : 1); if (j < 0 || j >= xs.length) return;
+      [xs[xi], xs[j]] = [xs[j], xs[xi]]; return repaintList();
+    }
     const act = b.dataset.act, itEl = b.closest('.it'), gEl = b.closest('.grp'), f = itEl && find(itEl.dataset.id), G = gEl && findG(gEl.dataset.g);
     if (act === 'hide') { if (f.it.hidden) delete f.it.hidden; else f.it.hidden = true; return repaintRow(f.it.id); }
     if (act === 'up' || act === 'down') { const a = f.g.items, j = f.i + (act === 'up' ? -1 : 1); if (j < 0 || j >= a.length) return; [a[f.i], a[j]] = [a[j], a[f.i]]; return repaintList(); }
@@ -202,6 +261,57 @@
     if (act === 'sedit') return editSection(M.menu.sections.find(s => s.id === b.dataset.s));
     if (act === 'history') return history();
   });
+
+  /* ---------- one extra: its name, its price and what it is offered with ---------- */
+  function editExtra(src) {
+    const x = src ? clone(src) : { id: '', name: '', ar: '', price: null, groups: [], items: [] };
+    // per category: the items that are ticked. A category with every item ticked is saved as the whole category, so new items in it get the extra too.
+    const pick = new Map(), open = new Set();
+    M.menu.sections.forEach(s => s.groups.forEach(g => {
+      const all = x.groups.includes(g.id), ids = new Set(g.items.filter(it => all || x.items.includes(it.id)).map(it => it.id));
+      pick.set(g.id, { all, ids }); if (ids.size && !all) open.add(g.id);
+    }));
+    const state = g => { const p = pick.get(g.id), n = g.items.length; return p.all || (n && p.ids.size === n) ? 'all' : p.ids.size ? 'some' : 'none'; };
+    const tree = () => M.menu.sections.map(s => `<div class="xsec"><div class="xsec__h"><b>${esc(s.title)}</b><button class="link" type="button" data-sall="${esc(s.id)}">All</button><button class="link" type="button" data-snone="${esc(s.id)}">None</button></div>
+      ${s.groups.map(g => { const st = state(g), p = pick.get(g.id); return `<div class="xgrp${st !== 'none' ? ' is-on' : ''}" data-g="${esc(g.id)}"><div class="xgrp__h"><label><input type="checkbox" data-xg${st === 'all' ? ' checked' : ''}${st === 'some' ? ' data-some' : ''}><b>${esc(g.title)}</b><small>${st === 'all' ? `all ${plural(g.items.length, 'item')}` : st === 'some' ? `${p.ids.size} of ${g.items.length}` : ''}</small></label>${g.items.length ? `<button class="link" type="button" data-xopen aria-expanded="${open.has(g.id)}">${open.has(g.id) ? 'Hide items' : 'Choose items'}</button>` : ''}</div>
+        ${open.has(g.id) ? `<div class="xitems">${g.items.map(it => `<label><input type="checkbox" data-xi="${esc(it.id)}"${p.all || p.ids.has(it.id) ? ' checked' : ''}>${esc(it.name)}${it.hidden ? ' <em>hidden</em>' : ''}</label>`).join('')}</div>` : ''}</div>`; }).join('')}</div>`).join('');
+    const b = modal(`<h2>${src ? esc(src.name) : 'New extra'}</h2><p>${src ? 'Changes go live when you publish.' : 'Something a customer can add to an item, for a price.'}</p><form class="modal__body js-f" novalidate>
+      <div class="row2"><label class="field"><span>Name</span><input class="input" name="name" maxlength="40" required value="${esc(x.name)}" placeholder="Extra shot"></label><label class="field"><span>Name in Arabic</span><input class="input ar" name="ar" lang="ar" dir="rtl" maxlength="40" value="${esc(x.ar)}" placeholder="شوت إضافي"></label></div>
+      <label class="field" style="max-width:190px"><span>Price it adds</span><span class="pr" style="width:auto"><div><input class="input" name="price" inputmode="decimal" value="${x.price == null ? '' : x.price}" placeholder="15"></div></span><small>Without VAT. Type 0 if it is free.</small></label>
+      <div class="field"><span>Offered with</span><small>Tick a whole category, or open it and tick single items. A whole category includes items you add to it later.</small><div class="xtree js-tree">${tree()}</div></div>
+      <div class="modal__f">${src ? '<button class="btn btn--bad js-del" type="button" style="margin-right:auto">Delete</button>' : ''}<button class="btn btn--ghost js-c" type="button">Cancel</button><button class="btn" type="submit">${src ? 'Done' : 'Add extra'}</button></div></form>`);
+    const T = $('.js-tree', b), redraw = () => { T.innerHTML = tree(); $$('[data-some]', T).forEach(i => { i.indeterminate = true; }); };
+    redraw(); if (!src) b.querySelector('[name="name"]').focus();
+    const G = id => { for (const s of M.menu.sections) { const g = s.groups.find(k => k.id === id); if (g) return g; } };
+    const setAll = (g, on) => { pick.set(g.id, { all: on, ids: new Set(on ? g.items.map(it => it.id) : []) }); };
+    T.onchange = e => {
+      const g = G(e.target.closest('.xgrp').dataset.g), p = pick.get(g.id), top = b.scrollTop;
+      if (e.target.matches('[data-xg]')) setAll(g, e.target.checked);
+      else { if (e.target.checked) p.ids.add(e.target.dataset.xi); else p.ids.delete(e.target.dataset.xi); p.all = p.ids.size === g.items.length; }
+      const key = e.target.matches('[data-xg]') ? `[data-g="${CSS.escape(g.id)}"] [data-xg]` : `[data-xi="${CSS.escape(e.target.dataset.xi)}"]`;
+      redraw(); b.scrollTop = top; const el = T.querySelector(key); if (el) el.focus({ preventScroll: true });
+    };
+    T.onclick = e => {
+      const o = e.target.closest('[data-xopen]'), all = e.target.closest('[data-sall]'), none = e.target.closest('[data-snone]'), top = b.scrollTop;
+      if (o) { const id = o.closest('.xgrp').dataset.g; if (open.has(id)) open.delete(id); else open.add(id); redraw(); b.scrollTop = top; const el = T.querySelector(`[data-g="${CSS.escape(id)}"] [data-xopen]`); if (el) el.focus({ preventScroll: true }); }
+      if (all || none) { M.menu.sections.find(s => s.id === (all || none).dataset[all ? 'sall' : 'snone']).groups.forEach(g => setAll(g, !!all)); redraw(); b.scrollTop = top; }
+    };
+    $('.js-c', b).onclick = closeModal;
+    if (src) $('.js-del', b).onclick = async () => {
+      if (!await ask('Delete ' + src.name + '?', 'Customers stop seeing it when you publish. Past orders keep it. If you only ran out, switch it off instead.', 'Delete', true)) return;
+      M.menu.extras.splice(M.menu.extras.indexOf(src), 1); closeModal(); repaintList();
+    };
+    $('.js-f', b).onsubmit = e => {
+      e.preventDefault(); const f = e.target, name = f.name.value.trim(), price = parseX(f.price.value);
+      if (!name) { toast('Give the extra a name.', true); return f.name.focus(); }
+      if (price == null) { toast('Type the price it adds. 0 if it is free.', true); return f.price.focus(); }
+      x.name = name; x.ar = f.ar.value.trim(); x.price = price; x.groups = []; x.items = [];
+      M.menu.sections.forEach(s => s.groups.forEach(g => { const st = state(g), p = pick.get(g.id); if (st === 'all') x.groups.push(g.id); else if (st === 'some') g.items.forEach(it => { if (p.ids.has(it.id)) x.items.push(it.id); }); }));
+      if (src) M.menu.extras[M.menu.extras.indexOf(src)] = x;
+      else { const used = new Set(M.menu.extras.map(k => k.id)), base = slug(name) || 'extra'; let id = base, n = 2; while (used.has(id)) id = base + '-' + n++; x.id = id; M.menu.extras.push(x); }
+      closeModal(); if (M.mode === 'extras') repaintList(); else paint();
+    };
+  }
 
   /* ---------- category and section text ---------- */
   function editGroup(g, s) {
@@ -256,6 +366,7 @@
         <hr><div class="field"><span>${both ? 'Prices' : 'Price'}</span><div style="display:flex;gap:10px;flex-wrap:wrap">${keys.map(([k, l]) => `<label class="pr" style="width:130px"><span>${l}</span><div><input class="input" inputmode="decimal" data-p="${k}" value="${getPrice(d, k) == null ? '' : getPrice(d, k)}" placeholder="—"></div></label>`).join('')}</div></div>
         <div class="field"><span>Flavours or fillings</span>${(d.options || []).map((o, i) => `<div class="optrow" data-oi="${i}"><input class="input" data-ol maxlength="30" value="${esc(o[0])}" placeholder="Name" aria-label="Flavour name"><div class="pr" style="width:auto"><div><input class="input" inputmode="decimal" data-op value="${o[2] == null ? '' : o[2]}" placeholder="same" aria-label="Flavour price"></div></div><button class="photo__img" type="button" data-ph="opt:${i}" title="Photo for this flavour" style="${o[1] ? `background-image:url(/assets/menu/${esc(o[1])}-s.webp)` : ''}">${o[1] ? '' : '+'}</button>${icon('x', 'orm', 'Remove this flavour')}</div>`).join('')}
           <div><button class="btn btn--ghost btn--sm" type="button" data-oadd>Add a flavour</button></div><small>Customers pick one. Leave a flavour's price empty to use the price above. Tap the square to give a flavour its own photo.</small></div>
+        <div class="field"><span>Extras</span><small>${(() => { const g = findG(group), xs = g && d.id ? M.menu.extras.filter(x => fitsX(x, d, g.g)) : g ? M.menu.extras.filter(x => x.groups.includes(g.g.id)) : []; return xs.length ? 'Customers can add: ' + xs.map(x => esc(x.name) + ' (' + xp(x) + ')' + (x.off ? ', switched off' : '')).join(' · ') + '.' : 'No extras are offered with this item.'; })()} You change this under Menu and prices, Extras.</small></div>
         <hr>${photo('img', d.img, d.serve && d.serve.length === 2 ? 'Photo (hot)' : 'Photo', 'Square. A cut-out on a transparent background (PNG) matches the rest of the menu.')}
         ${d.serve && d.serve.includes('iced') ? photo('iced', d.iced, 'Photo (iced)', 'Shown when the menu is switched to Iced.') : ''}
         <hr><div class="field"><span>Labels</span><div class="chk">${TAGS.map(([k, l]) => `<label><input type="checkbox" data-tag="${k}"${(d.tags || []).includes(k) ? ' checked' : ''}>${l}</label>`).join('')}</div></div>
@@ -333,6 +444,7 @@
   RA.views.menu = async function (arg) {
     if (!M.loaded) { view.innerHTML = '<div class="skel"></div><div class="skel" style="margin-top:16px;height:320px"></div>'; adopt(await api('menu')); }
     if (arg === 'prices') { M.mode = 'prices'; M.sec = 'all'; }
+    if (arg === 'extras') M.mode = 'extras';
     paint();
   };
   window.addEventListener('hashchange', () => setTimeout(pub, 0));

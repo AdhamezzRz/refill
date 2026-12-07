@@ -78,6 +78,14 @@ sheet; the short descriptions were written for the site, so check them with the 
   sandwiches); switch one back on in `/admin` or by removing the flag.
 - Also: `pairs` (id of another item, shown as "Goes well with"), `tags` (`v`, `n` contains nuts, `new`,
   `soon`).
+- **Extras** (`extras` at the top of the file): add-ons a customer can tick when ordering, such as an
+  extra shot, a sauce or nuts. Each has a `price` (EGP added to the item, without VAT; `0` is free),
+  `groups` (ids of whole categories it is offered with, new items in them included), `items` (single
+  item ids on top) and `off: true` when it is not offered for now. An item with extras opens its sheet
+  when the customer taps +, so they can tick extras before it goes in the bag. The checkout takes the
+  extras' prices from the menu, never from the browser, and VAT is added to each part
+  (latte 140 → 160, extra shot 15 → 17, charged 177). The three in the file (extra shot, extra
+  sauce, nuts at 15 EGP) are a starting point; change them in `/admin`.
 
 Photos: 72 transparent cut-outs made with Higgsfield in one style (cream speckled stoneware, clear
 glasses, soft window light). Sources are in `source/menu/`; after adding one, run
@@ -149,6 +157,9 @@ People sign in with an email address and a password (`accounts.js`).
 - **Menu**: prices (single, hot and iced, per flavour), names in English and Arabic, descriptions,
   photos, categories, order, sold out, hidden. "Price list" changes many prices at once (percent or
   EGP, with rounding). Nothing is live until **Publish**; the last 25 versions are kept in History.
+  "Extras" is the list of add-ons: name, Arabic name, the price it adds, an Offered switch for when
+  you run out, and which categories or single items it is offered with. Extras show on the bar
+  screen and the order ("Caffè Latte · + Extra shot"), in the items CSV and in Reports.
 - **Reports**: sales by day, hour and weekday, best sellers, categories, hot against iced, customers.
   Online orders only: sales taken at the till are not recorded here.
 - **Refill Card**: look up a card, add or remove a stamp, give the free drink.

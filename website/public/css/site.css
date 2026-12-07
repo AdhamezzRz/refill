@@ -802,6 +802,30 @@ html[data-temp="iced"] .serve__iced { background: #4E6470; color: var(--bright);
 .sheet__add { width: 100%; margin-top: 6px; }
 .sheet__add[disabled] { opacity: .4; }
 
+/* extras: an extra shot, a sauce, nuts. Ticked in the item's sheet, listed under the line in the bag. */
+.sheet__xh { width: 100%; margin: 8px 0 -2px; font: 600 10.5px/1.4 var(--display); letter-spacing: .16em; text-transform: uppercase; color: #8A6A4F; }
+.sheet__xh em { margin-left: 8px; font: 400 12px/1 var(--display); font-style: normal; letter-spacing: 0; text-transform: none; color: var(--faint); }
+.opt--x { display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 14px 0 12px; color: var(--espresso); }
+.opt--x::before { content: ""; flex: none; width: 16px; height: 16px; border-radius: 50%; border: 1.5px solid currentColor; opacity: .45;
+  background: center / 10px 10px no-repeat; transition: opacity .3s, background-color .3s; }
+.opt--x.is-on::before { opacity: 1; background-color: var(--bright); border-color: var(--bright);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10' fill='none' stroke='%23352317' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 5.3l2 2 4-4.4'/%3E%3C/svg%3E"); }
+.opt--x small { font: 500 11.5px/1 var(--display); font-variant-numeric: tabular-nums; opacity: .7; }
+.opt--still { cursor: default; color: var(--muted); }
+.opt--still::before { display: none; }
+.opt--still:hover { border-color: var(--line); color: var(--muted); }
+.co__lines .co__x { color: var(--espresso); font-size: 13px; }
+
+/* wider screens: the sheet opens as a dialog in the middle (to pick extras before adding to the bag) */
+@media (min-width: 901px) {
+  .sheet__card { left: 50%; right: auto; bottom: auto; top: 50%; width: min(480px, calc(100% - 48px)); max-height: min(88vh, 860px); border-radius: 26px; padding-bottom: 30px;
+    transform: translate(-50%, -46%); opacity: 0; transition: transform .6s var(--ease), opacity .35s var(--ease); }
+  .sheet.is-open .sheet__card { transform: translate(-50%, -50%); opacity: 1; }
+  .sheet__grab { display: none; }
+  .sheet__body { padding-left: 34px; padding-right: 34px; }
+  .sheet .sheet__cup { width: 42%; max-width: 200px; }
+}
+
 .co { position: fixed; inset: 0; z-index: 125; }
 .co__scrim { position: absolute; inset: 0; background: rgba(20, 13, 8, .45); opacity: 0; transition: opacity .5s var(--ease); }
 .co__card {

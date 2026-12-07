@@ -54,6 +54,7 @@ function loadBase() {
   return clone(box.window.MENU);
 }
 let base = loadBase();   // normalised just below, so it compares cleanly with what the admin page saves
+let doc = null;          // the live menu: { rev, savedAt, menu }
 const TAGS = ['v', 'n', 'new', 'soon'];
 const slug = s => String(s || '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
 const str = (s, max) => String(s == null ? '' : s).replace(/[\u0000-\u001f\u007f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
@@ -111,19 +112,37 @@ function normalize(input) {
   });
   pairs.forEach(([it, id]) => { if (ids.has(id) && id !== it.id) it.pairs = id; });
   if (!ids.size) throw fail('The menu needs at least one item.');
-  return { currency: base.currency, vat: Number(base.vat) > 0 ? Number(base.vat) : 0, hours: base.hours, sections, legend: base.legend };
+  /* extras: a menu saved before extras existed (or an old version being restored) keeps the ones that are live now */
+  const from = Array.isArray(input.extras) ? input.extras : (doc && doc.menu.extras) || base.extras || [], xids = new Set();
+  const extras = from.slice(0, 40).map(x => {
+    const name = str(x && x.name, 40); if (!name) throw fail('An extra has no name.');
+    const price = Number(x.price) === 0 && x.price !== '' && x.price != null ? 0 : num(x.price);
+    if (price == null) throw fail(`The extra "${name}" needs a price. Type 0 if it is free.`);
+    let id = slug(x.id) || slug(name) || 'extra'; for (let n = 2; xids.has(id); n++) id = `${slug(x.id) || slug(name) || 'extra'}-${n}`;
+    xids.add(id);
+    const list = (v, known) => [...new Set((Array.isArray(v) ? v : []).map(k => slug(k)).filter(k => known.has(k)))];
+    const ex = { id, name, ar: str(x.ar, 40), price, groups: list(x.groups, gids), items: list(x.items, ids) };
+    if (x.off) ex.off = true;
+    return ex;
+  });
+  return { currency: base.currency, vat: Number(base.vat) > 0 ? Number(base.vat) : 0, hours: base.hours, sections, legend: base.legend, extras };
 }
 
 base = normalize(base);
-let doc = read('menu.json', null);
+doc = read('menu.json', null);
+if (doc && doc.menu && !Array.isArray(doc.menu.extras)) doc.menu.extras = base.extras;   // saved before extras existed
 if (!doc || !doc.menu || !Array.isArray(doc.menu.sections)) doc = { rev: 0, savedAt: null, menu: base };
 else { try { doc.menu = normalize(doc.menu); } catch (e) { console.warn('[store] saved menu is not valid, using the default: ' + e.message); doc = { rev: 0, savedAt: null, menu: base }; } }
-let index = new Map(), pub = null;
+let index = new Map(), xindex = new Map(), pub = null;
 function reindex() {
   index = new Map(); pub = null;
   doc.menu.sections.forEach(s => s.groups.forEach(g => g.items.forEach(it => index.set(it.id, { it, section: s, group: g }))));
+  xindex = new Map((doc.menu.extras || []).map(x => [x.id, x]));
 }
 reindex();
+/* extras: is this one offered with this item (through its category, or by name)? */
+const extraFits = (x, it, group) => x.groups.includes(group.id) || x.items.includes(it.id);
+const extrasFor = (it, group) => (doc.menu.extras || []).filter(x => !x.off && extraFits(x, it, group));
 
 /* price for one unit: an option's own price, then { hot, iced }, then a single number */
 function unitPrice(it, temp, opt) {
@@ -161,6 +180,18 @@ function diff(a, b) {
     if (text(o) !== text(it)) out.push(`${it.name}: details edited`);
   }
   for (const [id, { it }] of A) if (!B.has(id)) out.push(`Removed ${it.name}`);
+  const XA = new Map((a.extras || []).map(x => [x.id, x])), XB = new Map((b.extras || []).map(x => [x.id, x])), xp = x => x.price ? '+' + x.price : 'free';
+  for (const [id, x] of XB) {
+    const o = XA.get(id);
+    if (!o) { out.push(`Added the extra ${x.name} (${xp(x)})`); continue; }
+    if (o.price !== x.price) out.push(`${x.name} (extra): price ${xp(o)} → ${xp(x)}`);
+    if (!!o.off !== !!x.off) out.push(`${x.name} (extra): ${x.off ? 'switched off' : 'offered again'}`);
+    if (o.name !== x.name || o.ar !== x.ar) out.push(`${o.name} (extra): renamed`);
+    const where = e => JSON.stringify([[...e.groups].sort(), [...e.items].sort()]);
+    if (where(o) !== where(x)) out.push(`${x.name} (extra): offered with different items`);
+  }
+  for (const [id, x] of XA) if (!XB.has(id)) out.push(`Removed the extra ${x.name}`);
+  if (!out.length && JSON.stringify((a.extras || []).map(x => x.id)) !== JSON.stringify((b.extras || []).map(x => x.id))) out.push('Order of extras changed');
   const cats = m => m.sections.map(s => s.groups.map(g => g.id + '|' + g.title + '|' + g.ar + '|' + (g.desc || '')).join(',')).join(';');
   if (cats(a) !== cats(b)) out.push('Categories changed');
   const order = m => m.sections.map(s => s.groups.map(g => g.items.map(i => i.id).join(',')).join('|')).join(';');
@@ -203,6 +234,7 @@ function publicJs() {
     });
     s.groups = s.groups.filter(g => g.items.length);
   });
+  m.extras = (m.extras || []).filter(x => !x.off).map(x => ({ id: x.id, name: x.name, ar: x.ar, price: x.price, groups: x.groups, items: x.items }));
   const body = '/* REFILL menu, live. Edited at /admin. */\nwindow.MENU = ' + JSON.stringify(m) + ';\n';
   pub = { body, etag: '"m' + crypto.createHash('sha1').update(body).digest('hex').slice(0, 16) + '"' };
   return pub;
@@ -279,6 +311,7 @@ module.exports = {
   DATA, KEPT, SINCE, read, write, fail, unitPrice, priceText, vat, withVat,
   menu: () => doc.menu, rev: () => doc.rev, savedAt: () => doc.savedAt, base: () => base, isDefault: () => doc.rev === 0,
   item: id => index.get(String(id || '')) || null, items: () => [...index.values()],
+  extra: id => xindex.get(String(id || '')) || null, extras: () => doc.menu.extras || [], extraFits, extrasFor,
   saveMenu, versions, restoreMenu, diff, normalize, publicJs,
   settings, saveSettings, saveImage, image, log, as, audit: () => audit, writable,
 };

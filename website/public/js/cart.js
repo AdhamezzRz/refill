@@ -5,7 +5,11 @@
   'use strict';
   var R = window.R, $ = R.$, $$ = R.$$, M = window.MENU, C = window.REFILL || {};
   var esc = function (s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'); };
-  var byId = {}; M.sections.forEach(function (s) { s.groups.forEach(function (g) { g.items.forEach(function (it) { byId[it.id] = it; }); }); });
+  var byId = {}, grpOf = {}; M.sections.forEach(function (s) { s.groups.forEach(function (g) { g.items.forEach(function (it) { byId[it.id] = it; grpOf[it.id] = g.id; }); }); });
+  /* extras (an extra shot, a sauce, nuts): which ones are offered with an item, through its category or by name */
+  var EXTRAS = M.extras || [], exById = {}; EXTRAS.forEach(function (x) { exById[x.id] = x; });
+  function extrasFor(it) { return EXTRAS.filter(function (x) { return (x.groups || []).indexOf(grpOf[it.id]) > -1 || (x.items || []).indexOf(it.id) > -1; }); }
+  function pickExtras(it, ids) { ids = ids || []; return extrasFor(it).filter(function (x) { return ids.indexOf(x.id) > -1; }); }
 
   function unitPrice(it, temp, opt) {
     if (it.options && it.options[opt] && it.options[opt][2] != null) return +it.options[opt][2];
@@ -20,35 +24,42 @@
     for (var t = 0; t < temps.length; t++) for (var o = 0; o < n; o++) if (unitPrice(it, temps[t], o) != null) return true;
     return false;
   }
-  var cart = R.cart = { enabled: !!C.ordering, unitPrice: unitPrice, orderable: orderable };
+  var cart = R.cart = { enabled: !!C.ordering, unitPrice: unitPrice, orderable: orderable, extrasFor: extrasFor };
   if (!cart.enabled) return;
   document.body.classList.add('can-order');
 
   var KEY = 'refill-cart', lines = [];
   try { lines = JSON.parse(localStorage.getItem(KEY) || '[]').filter(function (l) { return byId[l.id] && l.qty > 0; }); } catch (e) { lines = []; }
+  var keyOf = function (l) { return l.id + '|' + (l.opt || 0) + '|' + l.temp + ((l.extras || []).length ? '|' + l.extras.join(',') : ''); };
+  lines.forEach(function (l) { l.extras = pickExtras(byId[l.id], l.extras).map(function (x) { return x.id; }); l.key = keyOf(l); });   // an extra taken off the menu leaves the bag
   function persist() { try { localStorage.setItem(KEY, JSON.stringify(lines)); } catch (e) { /* private mode */ } }
   function labelOf(l) {
     var it = byId[l.id], both = it.serve && it.serve.length > 1;
     return (l.temp === 'iced' && both ? 'Iced ' : '') + it.name + (it.options ? ' · ' + it.options[l.opt || 0][0] : '');
   }
+  function extrasOf(l) { return pickExtras(byId[l.id], l.extras); }
+  /* one unit without VAT (item + extras), and what it is charged: every part with VAT, rounded on its own */
+  function lineUnit(l) { return (unitPrice(byId[l.id], l.temp, l.opt || 0) || 0) + extrasOf(l).reduce(function (s, x) { return s + x.price; }, 0); }
+  function lineCharged(l) { return withVat(unitPrice(byId[l.id], l.temp, l.opt || 0) || 0) + extrasOf(l).reduce(function (s, x) { return s + withVat(x.price); }, 0); }
   /* menu prices are without VAT; the server charges each unit with VAT, rounded to a whole pound (same sum here) */
   var VAT = +M.vat || 0;
   function withVat(u) { return VAT ? Math.round(Math.round(u * 100) * (100 + VAT) / 10000) : u; }
-  function subtotal() { return lines.reduce(function (s, l) { return s + (unitPrice(byId[l.id], l.temp, l.opt || 0) || 0) * l.qty; }, 0); }
-  function total() { return lines.reduce(function (s, l) { return s + withVat(unitPrice(byId[l.id], l.temp, l.opt || 0) || 0) * l.qty; }, 0); }
+  function subtotal() { return lines.reduce(function (s, l) { return s + lineUnit(l) * l.qty; }, 0); }
+  function total() { return lines.reduce(function (s, l) { return s + lineCharged(l) * l.qty; }, 0); }
   function count() { return lines.reduce(function (s, l) { return s + l.qty; }, 0); }
   var fmt = function (n) { return (Math.round(n * 100) / 100).toLocaleString('en-US') + ' EGP'; };
 
-  cart.add = function (it, opt, temp) {
+  cart.add = function (it, opt, temp, extras) {
     if (!orderable(it)) return;
     temp = it.serve ? (it.serve.indexOf(temp) > -1 ? temp : it.serve[0]) : null; opt = opt || 0;
     if (unitPrice(it, temp, opt) == null) return;
-    var key = it.id + '|' + opt + '|' + temp, l = lines.filter(function (x) { return x.key === key; })[0];
-    if (l) l.qty = Math.min(20, l.qty + 1); else lines.push({ key: key, id: it.id, opt: opt, temp: temp, qty: 1 });
+    var nl = { id: it.id, opt: opt, temp: temp, qty: 1, extras: pickExtras(it, extras).map(function (x) { return x.id; }) }; nl.key = keyOf(nl);
+    var l = lines.filter(function (x) { return x.key === nl.key; })[0];
+    if (l) l.qty = Math.min(20, l.qty + 1); else lines.push(nl);
     persist(); paint();
     var b = $('.js-bag');
     if (window.gsap && !R.reduce) window.gsap.fromTo(b, { scale: 1.08 }, { scale: 1, duration: .6, ease: 'elastic.out(1, .5)' });
-    toast('Added ' + labelOf({ id: it.id, opt: opt, temp: temp }));
+    toast('Added ' + labelOf(nl) + (nl.extras.length ? ' + ' + (nl.extras.length === 1 ? exById[nl.extras[0]].name.toLowerCase() : nl.extras.length + ' extras') : ''));
   };
   cart.clear = function () { lines = []; persist(); paint(); };
 
@@ -70,8 +81,8 @@
     $('.js-bag-total').textContent = fmt(total());
     if (co.hidden) return;
     $('.js-co-lines').innerHTML = lines.length ? lines.map(function (l, i) {
-      var u = unitPrice(byId[l.id], l.temp, l.opt || 0);
-      return '<li><div><b>' + esc(labelOf(l)) + '</b><span>' + fmt(u) + '</span></div>' +
+      var u = lineUnit(l), ex = extrasOf(l);
+      return '<li><div><b>' + esc(labelOf(l)) + '</b>' + (ex.length ? '<span class="co__x">' + ex.map(function (x) { return '+ ' + esc(x.name); }).join(' · ') + '</span>' : '') + '<span>' + fmt(u) + '</span></div>' +
         '<div class="qty"><button type="button" data-q="-1" data-i="' + i + '" aria-label="One less">−</button><output>' + l.qty + '</output>' +
         '<button type="button" data-q="1" data-i="' + i + '" aria-label="One more">+</button></div></li>';
     }).join('') : '<li class="co__empty">Your bag is empty.</li>';
@@ -124,7 +135,7 @@
     pay.disabled = true; pay.textContent = 'Opening secure payment…';
     fetch('/api/checkout', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ items: lines.map(function (l) { return { id: l.id, opt: l.opt, temp: l.temp, qty: l.qty }; }),
+      body: JSON.stringify({ items: lines.map(function (l) { return { id: l.id, opt: l.opt, temp: l.temp, qty: l.qty, extras: l.extras || [] }; }),
         name: name, phone: phone, note: form.note.value, pickup: pickup, table: table, card: (function () { try { return JSON.parse(localStorage.getItem('refill-card') || 'null'); } catch (e) { return null; } })() })
     }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); }).then(function (x) {
       if (!x.ok || !x.j.url) throw new Error(x.j.error || 'Something went wrong. Try again.');

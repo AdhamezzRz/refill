@@ -46,6 +46,9 @@
     return (Array.isArray(p) ? p.filter(function (x) { return x != null; }).join(' / ') : p) + ' ' + M.currency;
   }
   var canOrder = function (it) { return !!(R.cart && R.cart.enabled && R.cart.orderable(it)); };
+  /* extras offered with an item (an extra shot, a sauce, nuts): picked in the item's sheet before it goes in the bag */
+  var extrasOf = function (it) { return R.cart && R.cart.extrasFor ? R.cart.extrasFor(it) : []; };
+  var xPrice = function (x) { return x.price ? '+' + x.price : 'free'; };
   function chosenTemp(it) { return it.serve ? (temp !== 'all' && it.serve.indexOf(temp) > -1 ? temp : it.serve[0]) : null; }
   function serve(it) {
     if (!it.serve) return '';
@@ -100,7 +103,7 @@
                 '<span class="item__real"><span class="ar" lang="ar" dir="rtl">' + esc(it.ar) + '</span></span>' +
               '</button>' +
               '<span class="item__side">' + (priceText(it) ? '<span class="item__p">' + priceText(it) + '</span>' : '') + serve(it) +
-                (canOrder(it) ? '<button type="button" class="add" data-add aria-label="Add ' + esc(it.name) + ' to your order"><i aria-hidden="true"></i></button>' : '') + '</span>' +
+                (canOrder(it) ? '<button type="button" class="add" data-add aria-label="Add ' + esc(it.name) + ' to your order' + (extrasOf(it).length ? ', with or without extras' : '') + '"><i aria-hidden="true"></i></button>' : '') + '</span>' +
               '<p class="item__desc">' + esc(it.desc) + '</p>' +
               opts(it) +
               (im ? '<span class="item__thumb cupf" style="--tone:' + TONE[s.id] + '"><img src="' + src(im, true) + '" alt="" loading="lazy" width="240" height="240"></span>' : '') +
@@ -214,7 +217,9 @@
     $('.js-stage-name').textContent = nameFor(it);
     $('.js-stage-real').innerHTML = '<span class="ar" lang="ar" dir="rtl">' + esc(it.ar) + '</span>';
     var pair = it.pairs && byId[it.pairs];
-    $('.js-stage-notes').textContent = it.desc + (pair ? '  Goes well with ' + pair.name + '.' : '');
+    var ex = extrasOf(it);
+    $('.js-stage-notes').textContent = it.desc + (pair ? '  Goes well with ' + pair.name + '.' : '') +
+      (ex.length ? '  Extras: ' + ex.map(function (x) { return x.name.toLowerCase() + ' ' + xPrice(x); }).join(', ') + '.' : '');
   }
   function showSection(id) {
     var s = M.sections.filter(function (x) { return x.id === id; })[0]; if (!s) return;
@@ -237,7 +242,7 @@
   root.addEventListener('click', function (e) {
     var b = e.target.closest('.item'); if (!b) return;
     var it = byId[b.getAttribute('data-id')], o = e.target.closest('.opt');
-    if (e.target.closest('[data-add]')) { R.cart.add(it, opt[it.id] || 0, chosenTemp(it)); return; }
+    if (e.target.closest('[data-add]')) { if (extrasOf(it).length) openSheet(it); else R.cart.add(it, opt[it.id] || 0, chosenTemp(it)); return; }
     if (o) { opt[it.id] = +o.getAttribute('data-opt'); paintItem(b); if (desktop.matches) { picked = b; mark(b); showItem(it); } return; }
     if (e.target.closest('a')) return;
     if (desktop.matches) { picked = b; mark(b); showItem(it); }
@@ -245,7 +250,7 @@
   });
 
   /* ---------- sheet (phones) ---------- */
-  var sheet = $('.js-sheet'), card = sheet && $('.sheet__card', sheet), lastFocus = null, sheetItem = null, sheetTemp = null;
+  var sheet = $('.js-sheet'), card = sheet && $('.sheet__card', sheet), lastFocus = null, sheetItem = null, sheetTemp = null, sheetX = {};
   function paintSheet(it) {
     var s = secOf[it.id], g = grpOf[it.id], im = imgFor(it);
     var cup = $('.js-sheet-cup'); cup.style.setProperty('--tone', TONE[s.id]); cup.classList.toggle('is-empty', !im);
@@ -257,22 +262,30 @@
     $('.js-sheet-price').textContent = priceText(it);
     $('.js-sheet-desc').textContent = it.desc;
     if (!sheetTemp || !it.serve || it.serve.indexOf(sheetTemp) < 0) sheetTemp = chosenTemp(it);
-    var order = '';
-    if (canOrder(it)) {
+    var order = '', ex = extrasOf(it), can = canOrder(it), extras = '';
+    if (ex.length) {
+      extras = '<p class="sheet__xh">Extras' + (can ? ' <em>Optional</em>' : '') + '</p><div class="opts opts--sheet opts--x" role="group" aria-label="Extras">' + ex.map(function (x) {
+        var label = esc(x.name) + '<small>' + xPrice(x) + (x.price ? ' ' + esc(M.currency) : '') + '</small>';
+        return can ? '<button type="button" class="opt opt--x' + (sheetX[x.id] ? ' is-on' : '') + '" aria-pressed="' + !!sheetX[x.id] + '" data-x="' + esc(x.id) + '">' + label + '</button>'
+          : '<span class="opt opt--x opt--still">' + label + '</span>';
+      }).join('') + '</div>';
+    }
+    if (can) {
       var u = up(it, sheetTemp, opt[it.id] || 0);
+      if (u != null) ex.forEach(function (x) { if (sheetX[x.id]) u = Math.round((u + x.price) * 100) / 100; });
       order = (it.serve && it.serve.length > 1 ? '<div class="opts opts--sheet" role="radiogroup" aria-label="Hot or iced">' + it.serve.map(function (k) {
         return '<button type="button" class="opt' + (k === sheetTemp ? ' is-on' : '') + '" role="radio" aria-checked="' + (k === sheetTemp) + '" data-stemp="' + k + '">' + (k === 'hot' ? 'Hot' : 'Iced') + '</button>';
-      }).join('') + '</div>' : '') +
+      }).join('') + '</div>' : '') + extras +
         '<button type="button" class="btn sheet__add" data-sheet-add' + (u == null ? ' disabled' : '') + '>' + (u == null ? 'Not available like this' : 'Add to order · ' + u + ' ' + M.currency) + '</button>';
     }
-    $('.js-sheet-opts').innerHTML = opts(it, 'opts--sheet') + (order ? '' : serve(it)) + order;
+    $('.js-sheet-opts').innerHTML = opts(it, 'opts--sheet') + (can ? order : serve(it) + extras);
     var pair = it.pairs && byId[it.pairs], pb = $('.js-sheet-pair');
     pb.hidden = !pair;
     if (pair) { pb.innerHTML = '<span>Goes well with <b>' + esc(pair.name) + '</b></span><span aria-hidden="true">→</span>'; pb.onclick = function () { openSheet(pair); }; }
   }
   function openSheet(it) {
     if (sheetItem !== it) sheetTemp = null;
-    sheetItem = it; paintSheet(it);
+    sheetX = {}; sheetItem = it; paintSheet(it);
     card.scrollTop = 0;
     if (!sheet.hidden) return;
     lastFocus = document.activeElement;
@@ -292,7 +305,8 @@
   if (sheet) {
     $('.js-sheet-opts').addEventListener('click', function (e) {
       if (!sheetItem) return;
-      if (e.target.closest('[data-sheet-add]')) { R.cart.add(sheetItem, opt[sheetItem.id] || 0, sheetTemp); closeSheet(); return; }
+      if (e.target.closest('[data-sheet-add]')) { R.cart.add(sheetItem, opt[sheetItem.id] || 0, sheetTemp, Object.keys(sheetX).filter(function (k) { return sheetX[k]; })); closeSheet(); return; }
+      var xb = e.target.closest('[data-x]'); if (xb) { var xid = xb.getAttribute('data-x'), top = card.scrollTop; sheetX[xid] = !sheetX[xid]; paintSheet(sheetItem); card.scrollTop = top; var again = $('[data-x="' + xid + '"]', sheet); if (again) again.focus({ preventScroll: true }); return; }
       var tb = e.target.closest('[data-stemp]'); if (tb) { sheetTemp = tb.getAttribute('data-stemp'); paintSheet(sheetItem); return; }
       var o = e.target.closest('.opt[data-opt]'); if (!o) return;
       opt[sheetItem.id] = +o.getAttribute('data-opt'); paintSheet(sheetItem); paintItem($('#i-' + sheetItem.id));

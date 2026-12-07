@@ -92,7 +92,9 @@ function limited(req, max) {
   list.push(now); hits.set(ip, list); if (hits.size > 5000) hits.clear();
   return list.length > max;
 }
-const label = l => [l.temp === 'iced' && l.both ? 'Iced ' + l.name : l.name, l.option].filter(Boolean).join(' · ');
+const label = l => [l.temp === 'iced' && l.both ? 'Iced ' + l.name : l.name, l.option, ...(l.extras || []).map(x => '+ ' + x.name)].filter(Boolean).join(' · ');
+/* what one unit is charged: the item with VAT, plus each extra with VAT, every part rounded to a whole pound */
+const charged = l => store.withVat(l.base != null ? l.base : l.unit) + (l.extras || []).reduce((s, x) => s + store.withVat(x.price), 0);
 function publicOrder(o) {
   return { id: o.id, no: o.no, status: o.status, createdAt: o.createdAt, paidAt: o.paidAt || null, readyAt: o.readyAt || null,
     name: o.name.split(' ')[0], pickup: o.pickup, table: o.table, total: o.total, subtotal: o.subtotal != null ? o.subtotal : o.total, vat: o.vat || 0, vatRate: o.vatRate || 0, currency: o.currency, mode: o.mode,
@@ -124,9 +126,16 @@ function checkout(req, res) {
       const opt = it.options ? Math.trunc(Number(l.opt) || 0) : 0;
       if (it.options && !(opt >= 0 && opt < it.options.length)) return json(res, 400, { error: 'Please pick a flavour again.' });
       const temp = it.serve ? (it.serve.includes(l.temp) ? l.temp : it.serve[0]) : null;
-      const unit = unitPrice(it, temp, opt);
-      if (unit == null || !(unit > 0)) return json(res, 400, { error: `${it.name} can't be ordered online yet.` });
-      items.push({ id: it.id, name: it.name, ar: it.ar, temp, both: !!(it.serve && it.serve.length > 1), option: it.options ? it.options[opt][0] : '', opt, qty, unit, sec: found.section.title, grp: found.group.title });
+      const base = unitPrice(it, temp, opt);
+      if (base == null || !(base > 0)) return json(res, 400, { error: `${it.name} can't be ordered online yet.` });
+      // extras: only the ones offered with this item right now, at the menu's price, in the menu's order
+      const asked = new Set((Array.isArray(l.extras) ? l.extras : []).slice(0, 20).map(String)), offered = store.extrasFor(it, found.group);
+      const extras = offered.filter(x => asked.has(x.id)).map(x => ({ id: x.id, name: x.name, ar: x.ar, price: x.price }));
+      if (extras.length !== asked.size) return json(res, 400, { error: `An extra on ${it.name} is no longer offered. Take it out of your order and add it again.` });
+      const unit = Math.round((base + extras.reduce((s, x) => s + x.price, 0)) * 100) / 100;
+      const line = { id: it.id, name: it.name, ar: it.ar, temp, both: !!(it.serve && it.serve.length > 1), option: it.options ? it.options[opt][0] : '', opt, qty, unit, sec: found.section.title, grp: found.group.title };
+      if (extras.length) { line.base = base; line.extras = extras; }
+      items.push(line);
     }
     if (!items.length) return json(res, 400, { error: 'Your order is empty.' });
 
@@ -138,7 +147,7 @@ function checkout(req, res) {
 
     // menu prices are without VAT: each unit is charged with VAT, rounded to a whole pound
     const subtotal = items.reduce((s, l) => s + l.unit * l.qty, 0), vatRate = store.vat();
-    const total = vatRate ? items.reduce((s, l) => s + store.withVat(l.unit) * l.qty, 0) : subtotal, vat = Math.round((total - subtotal) * 100) / 100;
+    const total = vatRate ? items.reduce((s, l) => s + charged(l) * l.qty, 0) : subtotal, vat = Math.round((total - subtotal) * 100) / 100;
     if (total > 20000) return json(res, 400, { error: 'For orders this big, please call us.' });
     const today = [...orders.values()].filter(o => o.day === now.day && o.status !== 'pending' && o.status !== 'failed').length;
     const id = 'RF' + Date.now().toString(36).toUpperCase() + crypto.randomBytes(2).toString('hex').toUpperCase();

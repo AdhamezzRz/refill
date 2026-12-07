@@ -43,7 +43,7 @@ function report(from, to) {
   const prev = all.filter(o => o.day >= addDays(from, -n) && o.day < from), paid = cur.filter(o => PAID.has(o.status));
   const days = new Map(); for (let i = 0; i < n; i++) days.set(addDays(from, i), { day: addDays(from, i), revenue: 0, orders: 0 });
   const hours = Array.from({ length: 24 }, (_, h) => ({ hour: h, revenue: 0, orders: 0 })), week = Array.from({ length: 7 }, (_, d) => ({ weekday: d, revenue: 0, orders: 0 }));
-  const items = new Map(), secs = new Map(), grps = new Map(), temps = { hot: 0, iced: 0 }, pickup = { asap: 0, later: 0, table: 0 };
+  const items = new Map(), secs = new Map(), grps = new Map(), extras = new Map(), temps = { hot: 0, iced: 0 }, pickup = { asap: 0, later: 0, table: 0 };
   const firstSeen = new Map(); all.filter(o => PAID.has(o.status)).forEach(o => { const k = phoneKey(o.phone); if (k && (!firstSeen.has(k) || o.day < firstSeen.get(k))) firstSeen.set(k, o.day); });
   const people = new Map(); let withCard = 0;
   for (const o of paid) {
@@ -59,6 +59,7 @@ function report(from, to) {
       it.qty += l.qty; it.revenue += l.unit * l.qty; if (l.temp) { it[l.temp] += l.qty; temps[l.temp] += l.qty; } items.set(l.id, it);
       const s = secs.get(sec) || { name: sec, qty: 0, revenue: 0 }; s.qty += l.qty; s.revenue += l.unit * l.qty; secs.set(sec, s);
       const g = grps.get(grp) || { name: grp, section: sec, qty: 0, revenue: 0 }; g.qty += l.qty; g.revenue += l.unit * l.qty; grps.set(grp, g);
+      for (const x of l.extras || []) { const e = extras.get(x.id) || { name: x.name, qty: 0, revenue: 0 }; e.qty += l.qty; e.revenue += x.price * l.qty; extras.set(x.id, e); }   // already counted in the item's sales above
     }
   }
   const round = a => a.map(x => ({ ...x, revenue: r2(x.revenue) })), byRev = (a, b) => b.revenue - a.revenue;
@@ -66,6 +67,7 @@ function report(from, to) {
   return { from, to, days: n, mode: orders.mode(), now: totals(cur), before: totals(prev), beforeFrom: addDays(from, -n), beforeTo: addDays(from, -1),
     byDay: round([...days.values()]), byHour: round(hours), byWeekday: round(week),
     items: round([...items.values()].sort((a, b) => b.qty - a.qty || b.revenue - a.revenue)), sections: round([...secs.values()].sort(byRev)), categories: round([...grps.values()].sort(byRev)),
+    extras: round([...extras.values()].sort((a, b) => b.qty - a.qty || b.revenue - a.revenue)),
     temps, pickup, customers: { total: people.size, fresh, returning: people.size - fresh, withCard },
     regulars: round([...people.values()].sort(byRev).slice(0, 10)) };
 }
@@ -98,12 +100,16 @@ function exportCsv(res, type, from, to) {
       rows.push([section.title, group.title, it.name, it.ar, o ? o[0] : '', drink && it.serve.includes('hot') ? p('hot') : '', drink && it.serve.includes('iced') ? p('iced') : '', drink ? '' : p(null),
         it.hidden ? 'Hidden' : it.soldOut ? 'Sold out' : (it.tags || []).includes('soon') ? 'Coming soon' : 'On the menu', it.desc]);
     });
+    for (const x of store.extras()) {
+      const names = store.items().filter(({ it, group }) => store.extraFits(x, it, group)).map(({ it }) => it.name);
+      rows.push(['Extras', '', x.name, x.ar, '', '', '', x.price, x.off ? 'Switched off' : 'Offered', names.length ? 'Offered with: ' + names.join(', ') : 'Not offered with anything']);
+    }
     return sendCsv(res, 'refill-menu.csv', rows);
   }
   const list = mine().filter(o => o.day >= from && o.day <= to && (PAID.has(o.status) || o.status === 'refunded')).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   if (type === 'items') {
-    const rows = [['Date', 'Time', 'Order', 'Item', 'Section', 'Category', 'Hot / iced', 'Flavour', 'Quantity', 'Unit price (EGP)', 'Line total (EGP)', 'Order status']];
-    for (const o of list) for (const l of o.items) rows.push([o.day, cairoTime(o.paidAt || o.createdAt), o.no ? '#' + o.no : o.id, l.name, l.sec || '', l.grp || '', l.temp || '', l.option || '', l.qty, l.unit, r2(l.unit * l.qty), o.status]);
+    const rows = [['Date', 'Time', 'Order', 'Item', 'Section', 'Category', 'Hot / iced', 'Flavour', 'Extras', 'Quantity', 'Unit price with extras (EGP)', 'Line total (EGP)', 'Order status']];
+    for (const o of list) for (const l of o.items) rows.push([o.day, cairoTime(o.paidAt || o.createdAt), o.no ? '#' + o.no : o.id, l.name, l.sec || '', l.grp || '', l.temp || '', l.option || '', (l.extras || []).map(x => `${x.name} (+${x.price})`).join('; '), l.qty, l.unit, r2(l.unit * l.qty), o.status]);
     return sendCsv(res, `refill-items-sold-${from}-to-${to}.csv`, rows);
   }
   const rows = [['Date', 'Time', 'Order', 'Reference', 'Status', 'Customer', 'Phone', 'Pick-up', 'Table', 'Items', 'Total (EGP)', 'Refill Card', 'Transaction', 'Note']];
