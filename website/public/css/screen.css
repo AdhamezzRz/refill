@@ -51,6 +51,13 @@ body { font-family: 'Montserrat', sans-serif; color: var(--cream); -webkit-font-
 .row--many .ar { display: none; }   /* four flavours or more: the line is full without the Arabic name */
 .row--many .row__n small { letter-spacing: .14em; }
 
+/* extras offered on this page: one line under the list */
+.xs { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px 30px; padding: 18px 0 12px; border-top: 1.5px solid var(--line); }
+.xs b { font: 700 18px/1 'Montserrat'; letter-spacing: .32em; color: var(--caramel); text-transform: uppercase; }
+.xs .ar { margin-left: -12px; font-size: 22px; color: var(--muted); }
+.xs__i { font: 500 25px/1.1 'Montserrat'; letter-spacing: -.01em; white-space: nowrap; }
+.xs__i i { margin-left: 10px; font: 600 22px/1 'Montserrat'; font-style: normal; font-variant-numeric: tabular-nums; color: var(--caramel); }
+
 /* footer */
 .ft { position: absolute; left: 64px; right: 64px; bottom: 0; height: 96px; display: flex; justify-content: space-between; align-items: center; border-top: 1.5px solid var(--line); font: 600 16px/1 'Montserrat'; letter-spacing: .24em; text-transform: uppercase; color: var(--muted); }
 .ft b { color: var(--cream); font-weight: 600; }

@@ -209,8 +209,13 @@ official badge artwork from the Add to Apple Wallet guidelines (Apple developer 
   bakehouse), then the two TVs join into **one picture** for the Refill Card (six cups fill across both
   screens), then page B (not coffee / kitchen), then a second joined moment: **order ahead** with a QR code.
 - **Live and in sync:** both screens take their time from the server (`/api/time`), so the joined moments
-  line up. Names and prices come from `menu-data.js`: change a price there and the screens
-  update the next morning (they reload at 04:00) or immediately on a reload.
+  line up. Names, prices and extras come from the live menu. Press Publish in `/admin` (a price, a
+  sold-out switch, an extra) and both TVs load the new menu **at the same moment**, about a minute
+  later, hidden behind the next joined moment; nobody touches the TVs. The same happens after an update
+  of the site. A TV that is offline at that moment keeps showing the menu it has and catches up when
+  the internet is back.
+- **Extras:** each menu page ends with one line of the extras offered with something on that page
+  ("Extras · Extra shot +15 · Extra sauce +15"). Extras switched off in `/admin` leave the line.
 - **Clips:** `public/assets/screens/*.mp4` with a `.jpg` poster each (8 slow-motion Higgsfield clips:
   latte art, iced Spanish latte, matcha, hot chocolate, fudge cake, San Sebastián, croissant, French toast).
   The mapping clip → menu item is at the top of `public/js/screen.js`.

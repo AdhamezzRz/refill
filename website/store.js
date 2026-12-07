@@ -235,10 +235,21 @@ function publicJs() {
     s.groups = s.groups.filter(g => g.items.length);
   });
   m.extras = (m.extras || []).filter(x => !x.off).map(x => ({ id: x.id, name: x.name, ar: x.ar, price: x.price, groups: x.groups, items: x.items }));
-  const body = '/* REFILL menu, live. Edited at /admin. */\nwindow.MENU = ' + JSON.stringify(m) + ';\n';
-  pub = { body, etag: '"m' + crypto.createHash('sha1').update(body).digest('hex').slice(0, 16) + '"' };
+  /* v: changes when what the public sees changes, or when a deploy changes the screen page itself. The in-store screens watch it. */
+  const json = JSON.stringify(m), v = crypto.createHash('sha1').update(json).digest('hex').slice(0, 12) + '.' + BUILD;
+  const body = '/* REFILL menu, live. Edited at /admin. */\nwindow.MENU = ' + json + ';\nwindow.MENU.v = ' + JSON.stringify(v) + ';\n';
+  pub = { body, v, etag: '"m' + crypto.createHash('sha1').update(body).digest('hex').slice(0, 16) + '"' };
+  if (v !== seen.v) seen = { v, at: Date.now() };
   return pub;
 }
+const BUILD = (() => {   // a fingerprint of the files the screens run, the same on every start of the same deploy
+  const h = crypto.createHash('sha1');
+  for (const f of ['public/screen.html', 'public/js/screen.js', 'public/css/screen.css']) { try { h.update(fs.readFileSync(path.join(ROOT, f))); } catch (e) { /* not there */ } }
+  return h.digest('hex').slice(0, 8);
+})();
+let seen = { v: '', at: Date.now() };
+/* the version the public sees now, and when it last changed (ms) */
+const version = () => { publicJs(); return { v: seen.v, at: seen.at }; };
 
 /* ---------- settings ---------- */
 let fileCfg = {};
@@ -312,6 +323,6 @@ module.exports = {
   menu: () => doc.menu, rev: () => doc.rev, savedAt: () => doc.savedAt, base: () => base, isDefault: () => doc.rev === 0,
   item: id => index.get(String(id || '')) || null, items: () => [...index.values()],
   extra: id => xindex.get(String(id || '')) || null, extras: () => doc.menu.extras || [], extraFits, extrasFor,
-  saveMenu, versions, restoreMenu, diff, normalize, publicJs,
+  saveMenu, versions, restoreMenu, diff, normalize, publicJs, version,
   settings, saveSettings, saveImage, image, log, as, audit: () => audit, writable,
 };

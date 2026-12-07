@@ -5,7 +5,8 @@
     36–62 s   page B   (screen 1: not coffee · screen 2: kitchen)
     62–72 s   takeover across both screens: order ahead, skip the line
    Both screens read the same clock (the server's), so the takeovers line up across the pair.
-   Prices and names come from /menu-data.js (the live menu), so the screens update with the menu. ?capture=1 is used to export the MP4s. */
+   Prices, names and extras come from /menu-data.js (the live menu). When the menu is published at /admin, both screens
+   load the new one at the same moment, hidden behind the next takeover. ?capture=1 is used to export the MP4s. */
 (function () {
   'use strict';
   var M = window.MENU, $ = function (s, r) { return (r || document).querySelector(s); };
@@ -88,10 +89,18 @@
       });
       return out + '</div>';
     }).join('');
+    /* extras offered with anything on this page (an extra shot, a sauce, nuts): one line under the list */
+    var xs = (M.extras || []).filter(function (x) {
+      return s.groups.some(function (g) { return g.items.length && ((x.groups || []).indexOf(g.id) > -1 || g.items.some(function (it) { return (x.items || []).indexOf(it.id) > -1; })); });
+    });
+    if (xs.length) html += '<div class="xs"><b>Extras</b><span class="ar">إضافات</span>' + xs.map(function (x) {
+      return '<span class="xs__i">' + esc(x.name) + '<i>' + (x.price ? '+' + x.price : 'free') + '</i></span>';
+    }).join('') + '</div>';
     var el = document.createElement('div'); el.className = 'page'; el.innerHTML = html; $('.js-list').appendChild(el);
-    var need = rows * ROW + groups * HEAD + (groups - 1) * 26;
+    var xsEl = el.querySelector('.xs');
+    var need = rows * ROW + groups * HEAD + (groups - 1) * 26 + (xsEl ? xsEl.offsetHeight + 22 : 0);
     var heroH = Math.max(540, Math.min(810, 1920 - 96 - 140 - 44 - need));
-    return { el: el, sec: s, heroH: heroH, rows: [].slice.call(el.querySelectorAll('.grp__h, .row')) };
+    return { el: el, sec: s, heroH: heroH, rows: [].slice.call(el.querySelectorAll('.grp__h, .row, .xs')) };
   });
 
   /* ---------- build: takeovers (2160 px wide; each screen shows its half) ---------- */
@@ -243,17 +252,43 @@
   fit(); addEventListener('resize', fit);
 
   /* ---------- one clock for both screens: the server's ---------- */
-  var offset = 0;
+  var offset = 0, best = Infinity, bestAt = 0;
+  /* ---------- a new menu (published at /admin) or a new version of the site: both screens load it together ----------
+     The server says which version is live and when it changed. Each screen works out the same moment from that:
+     the middle of the first takeover at least 45 s after the change, when both TVs are covered. */
+  var V = M.v || '', reloadAt = 0;
+  var JOINS = [31, 67];   // seconds into the loop: the middle of each takeover
+  function nextJoin(ms) {
+    var s = ms / 1000, base = Math.floor(s / LOOP) * LOOP, c = [base + JOINS[0], base + JOINS[1], base + LOOP + JOINS[0]];
+    for (var i = 0; i < c.length; i++) if (c[i] >= s) return c[i] * 1000;
+  }
+  var want = '';
+  /* a version this screen already reloaded for in the last ten minutes is left alone, so it can never reload in a circle */
+  function tried(v) { try { var p = (sessionStorage.getItem('refill-screen-v') || '').split('|'); return p[0] === v && Date.now() - +p[1] < 10 * 60 * 1000; } catch (e) { return false; } }
+  function refresh() {   // only leave this page when the new one can be reached: a TV must never land on an error page
+    fetch('/menu-data.js', { cache: 'no-store' }).then(function (r) { if (!r.ok) throw 0; try { if (want) sessionStorage.setItem('refill-screen-v', want + '|' + Date.now()); } catch (e) { /* private mode */ } location.reload(); })
+      .catch(function () { reloadAt = nextJoin(Date.now() + offset + 20000); });
+  }
   function sync() {
     var t0 = Date.now();
-    fetch('/api/time', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) { var t1 = Date.now(); offset = j.now + (t1 - t0) / 2 - t1; }).catch(function () {});
+    fetch('/api/time', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
+      var t1 = Date.now(), rtt = t1 - t0;
+      if (rtt <= best || t1 - bestAt > 10 * 60 * 1000) { best = rtt; bestAt = t1; offset = j.now + rtt / 2 - t1; }   // keep the steadiest reading, so the picture never jumps
+      if (!j.v) return;
+      if (!V) V = j.v;
+      else if (j.v !== V && !reloadAt && !tried(j.v)) { want = j.v; var now = t1 + offset, at = nextJoin((j.at || now) + 45000); reloadAt = at > now + 1500 ? at : nextJoin(now + 3000); }
+    }).catch(function () {});
   }
-  sync(); setInterval(sync, 10 * 60 * 1000);
-  (function loop() { render((Date.now() + offset) / 1000); requestAnimationFrame(loop); })();
+  sync(); setInterval(sync, 20 * 1000);
+  (function loop() {
+    var now = Date.now() + offset;
+    if (reloadAt && now >= reloadAt) { reloadAt = 0; refresh(); }
+    render(now / 1000); requestAnimationFrame(loop);
+  })();
 
-  /* keep the screen awake, and pick up menu changes every morning at 04:00 */
+  /* keep the screen awake, and start fresh every morning at 04:00 */
   function wake() { if (navigator.wakeLock) navigator.wakeLock.request('screen').catch(function () {}); }
   wake(); document.addEventListener('visibilitychange', function () { if (!document.hidden) wake(); });
   document.addEventListener('click', function () { if (document.documentElement.requestFullscreen && !document.fullscreenElement) document.documentElement.requestFullscreen().catch(function () {}); wake(); });
-  setInterval(function () { var h = new Date().getHours(); if (h === 4 && performance.now() > 3600e3) location.reload(); }, 5 * 60 * 1000);
+  setInterval(function () { var h = new Date().getHours(); if (h === 4 && performance.now() > 3600e3 && !reloadAt) reloadAt = nextJoin(Date.now() + offset + 5000); }, 5 * 60 * 1000);
 })();
