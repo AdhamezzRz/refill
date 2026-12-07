@@ -20,7 +20,10 @@ body { font-family: 'Montserrat', sans-serif; color: var(--cream); -webkit-font-
 
 /* hero: motion clips */
 .hero { position: absolute; left: 0; right: 0; top: 140px; height: 810px; overflow: hidden; background: #120a05; }
-.hero__clips > * { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; }
+.hero__clips > * { position: absolute; inset: 0; opacity: 0; overflow: hidden; }
+.hero__clips > * > * { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.hero__clips video.clip { opacity: 0; transition: opacity .35s linear; }   /* over its still photo; shown once it is really playing */
+.hero__clips video.clip.is-live { opacity: 1; }
 .hero__shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(31, 19, 11, .35) 0%, rgba(31, 19, 11, 0) 22%, rgba(31, 19, 11, 0) 50%, rgba(31, 19, 11, .92) 100%); }
 .hero__tag { position: absolute; left: 64px; top: 40px; padding: 12px 20px; border-radius: 999px; background: rgba(31, 19, 11, .55); font: 700 15px/1 'Montserrat'; letter-spacing: .3em; color: var(--cream); text-transform: uppercase; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
 .hero__tag i { display: inline-block; width: 10px; height: 10px; margin-right: 12px; border-radius: 50%; background: #e0a458; vertical-align: 1px; }

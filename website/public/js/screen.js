@@ -43,16 +43,24 @@
   var PAGES = SCREEN === 1 ? ['coffee', 'not-coffee'] : ['bakehouse', 'kitchen'];
 
   /* ---------- build: hero clips + titles ---------- */
+  /* Each clip is a still photo with the video on top. The video is only shown once it is really playing, so a browser
+     that will not play it (a phone saving power or data, a slow connection, an old TV browser) shows the photo, never a black box. */
+  var mediaEls = [];
   var clipEls = CLIPS.map(function (c) {
-    var el;
+    var box = document.createElement('div'), el;
     if (CAPTURE) { el = document.createElement('img'); }
     else {
-      el = document.createElement('video');
-      el.muted = true; el.playsInline = true; el.preload = 'auto'; el.loop = false;
-      el.setAttribute('muted', ''); el.setAttribute('playsinline', '');
-      el.src = '/assets/screens/' + c.f + '.mp4'; el.poster = '/assets/screens/' + c.f + '.jpg';
+      var still = document.createElement('img'); still.alt = ''; still.decoding = 'async'; still.src = '/assets/screens/' + c.f + '.jpg'; box.appendChild(still);
+      el = document.createElement('video'); el.className = 'clip';
+      el.muted = true; el.defaultMuted = true; el.playsInline = true; el.preload = 'auto'; el.loop = false; el.disablePictureInPicture = true;
+      el.setAttribute('muted', ''); el.setAttribute('playsinline', ''); el.setAttribute('webkit-playsinline', '');
+      el.src = '/assets/screens/' + c.f + '.mp4';
+      var live = function () { if (!el.paused && el.readyState >= 2) el.classList.add('is-live'); };
+      el.addEventListener('playing', live); el.addEventListener('timeupdate', live);
+      ['error', 'emptied', 'abort'].forEach(function (ev) { el.addEventListener(ev, function () { el.classList.remove('is-live'); }); });
     }
-    $('.js-clips').appendChild(el); return el;
+    box.appendChild(el); mediaEls.push(el);
+    $('.js-clips').appendChild(box); return box;
   });
   var titleEls = CLIPS.map(function (c) {
     var it = byId[c.id], p = it.options ? range(it) : price(it, c.t);
@@ -180,7 +188,7 @@
     /* hero clips: four slots of 6.5 s, cross-faded */
     var off = page === 0 ? 0 : 2, slotF = clamp(lt, 0, 25.99) / SLOT, slot = Math.floor(slotF), within = lt - slot * SLOT;
     CLIPS.forEach(function (c, ci) {
-      var el = clipEls[ci], tl = titleEls[ci], k = (ci - off + 4) % 4;   // the slot this clip plays in
+      var el = clipEls[ci], vid = mediaEls[ci], tl = titleEls[ci], k = (ci - off + 4) % 4;   // the slot this clip plays in
       var start = k * SLOT, o = 0;
       if (k === slot) o = k === 0 ? 1 : clamp((lt - start + FADE) / FADE, 0, 1);
       else if (k === slot + 1 && within > SLOT - FADE) o = clamp((within - (SLOT - FADE)) / FADE, 0, 1);
@@ -188,10 +196,19 @@
       var local = clamp(lt - start + FADE, 0, 6.5);
       el.style.transform = 'scale(' + (1.06 - 0.06 * clamp(local / 6.5, 0, 1)).toFixed(4) + ')';
       if (CAPTURE) {
-        if (o > 0) { var fr = String(Math.min(164, Math.floor(local * 25) + 1)).padStart(3, '0'), src = '/screens/frames/' + c.f + '/' + fr + '.jpg'; if (el.getAttribute('src') !== src) el.setAttribute('src', src); }
+        if (o > 0) { var fr = String(Math.min(164, Math.floor(local * 25) + 1)).padStart(3, '0'), src = '/screens/frames/' + c.f + '/' + fr + '.jpg'; if (vid.getAttribute('src') !== src) vid.setAttribute('src', src); }
       } else if (o > 0) {
-        if (el.paused || Math.abs(el.currentTime - local) > 0.35) { try { el.currentTime = local; } catch (e) { /* not loaded */ } var pr = el.play(); if (pr && pr.catch) pr.catch(function () {}); }
-      } else if (!el.paused) el.pause();
+        var nowMs = Date.now();
+        if (vid.paused) {   // start it, and if the browser refuses, ask again once a second (not on every frame)
+          if (!vid._ask || nowMs - vid._ask > 1000) {
+            vid._ask = nowMs;
+            if (vid.readyState >= 1 && local < (vid.duration || 6.5) - 0.3) { try { vid.currentTime = local; } catch (e) { /* not loaded */ } }
+            if (vid.ended || (vid.duration && local >= vid.duration - 0.3)) { /* the slot is nearly over: the last frame stays */ }
+            else { var pr = vid.play(); if (pr && pr.catch) pr.catch(function () {}); }
+          }
+        } else if (Math.abs(vid.currentTime - local) > 0.35 && (!vid._seek || nowMs - vid._seek > 1000)) { vid._seek = nowMs; try { vid.currentTime = local; } catch (e) { /* not loaded */ } }
+      } else if (!vid.paused) { vid.pause(); }
+      else if (vid.classList && vid.classList.contains('is-live') && o === 0 && k !== slot + 1) vid.classList.remove('is-live');
       var te = k === slot ? win(within, 0.4, 0.9) * (1 - win(within, SLOT - 0.5, 0.4)) : 0;
       if (k === 0 && slot === 0) te = win(lt, 0.9, 0.9) * (1 - win(within, SLOT - 0.5, 0.4));
       tl.style.opacity = te; tl.style.transform = 'translateY(' + ((1 - te) * 24).toFixed(1) + 'px)';
