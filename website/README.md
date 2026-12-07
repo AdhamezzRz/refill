@@ -127,10 +127,20 @@ People sign in with an email address and a password (`accounts.js`).
 - **First visit:** the page asks you to create the owner account: name, email, password and a setup code.
   The setup code is the bar screen key (`STAFF_KEY`), so a stranger cannot claim the panel. You then get a
   recovery code, shown once; it resets a forgotten password.
-- **People:** an owner adds managers and staff under Your account. Each new person gets a temporary
-  password and chooses their own at the first sign-in. Owner: everything. Manager: menu, prices, orders,
-  reports, settings. Staff: orders and Refill Cards only.
-- Passwords are stored only as salted scrypt hashes in `data/users.json`. Changing a password signs that
+- **People** (owners only, its own page): who can open the panel and what each one may do.
+  - **Roles are sets of permissions.** Owner: everything. Manager: today, orders, refunds, menu and
+    prices, reports, Refill Cards, settings. Staff: orders and Refill Cards. Accountant: today and
+    reports. **Custom:** the owner ticks exactly what that one person can open. People and Backup always
+    stay with owners. The server checks the permission on every request.
+  - **Invitations.** "Invite a person" makes a link (`/admin#join=…`) that works once, for 7 days. The
+    invited person opens it and chooses their own password; nobody types a password for someone else.
+    There is no mail server: the owner sends the link (copy, WhatsApp or email buttons). Only a hash of
+    the link is stored, so it is shown once; "New link" replaces it, "Cancel" kills it.
+  - **Forgotten password** (not an owner): an owner makes a reset link, valid for 24 hours.
+  - **Switch off** signs a person out everywhere and blocks signing in without removing the account.
+    **Sign out everywhere** and **Remove** are next to it. The last active owner cannot be demoted,
+    switched off or removed.
+- Passwords are stored only as salted scrypt hashes in `users.json` in the data folder. Changing a password signs that
   person out everywhere else. Wrong passwords are limited to 8 tries per email every 15 minutes.
 
 - **Today**: online sales, orders, what is at the bar, best sellers, things that need attention.

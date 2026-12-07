@@ -158,6 +158,7 @@ function handle(req, res, p, url) {
       if (limited('ip:' + ip, 12) || limited('em:' + email, 8)) return slow();
       const u = await accounts.verify(email, str(b.password, 300));
       if (!u) { strike('ip:' + ip, 'em:' + email); console.warn('[admin] failed sign-in from ' + ip); return json(res, 401, { error: 'That email and password do not match.' }); }
+      if (u.off) return json(res, 403, { error: 'This account is switched off. Ask an owner to switch it back on.' });
       store.as(u.name); store.log('sign-in', [`${u.name} signed in`]);
       signIn(u, b.keep !== false);
     })()));
@@ -175,11 +176,27 @@ function handle(req, res, p, url) {
     })()));
     return true;
   }
+  /* an invitation or a reset link: the person holding the link chooses a password */
+  if (act === 'link' && post) {
+    body(req, 4096, b => run((async () => {
+      b = b || {}; const token = str(b.token, 80);
+      if (limited('ip:' + ip, 12) || limited('lk:' + ip, 20)) return slow();
+      const gone = () => { strike('lk:' + ip); return json(res, 404, { error: 'This link is no longer valid. It was used already, it was cancelled or it is too old. Ask for a new one.' }); };
+      if (b.action === 'open') { const i = accounts.peek(token); return i ? json(res, 200, { link: { kind: i.kind, name: i.name, email: i.email, role: i.role, by: i.by, expiresAt: i.expiresAt } }) : gone(); }
+      if (b.action !== 'accept') return json(res, 400, { error: 'That did not work. Please try again.' });
+      const out = await accounts.accept(token, { name: str(b.name, 80), password: str(b.password, 300) });
+      if (!out) return gone();
+      store.as(out.user.name);
+      store.log('people', [out.kind === 'reset' ? `${out.user.name} set a new password with a reset link` : `${out.user.name} (${out.user.email}) accepted the invitation from ${out.by} and joined as ${out.user.role}`]);
+      signIn(out.user, true);
+    })()));
+    return true;
+  }
   if (act === 'logout' && post) return json(res, 200, { ok: true }, { 'Set-Cookie': accounts.clearCookie(req) }), true;
   if (!me) return json(res, 401, { error: 'Please sign in again.' }), true;
 
   /* your own account */
-  if (act === 'account' && !post) return json(res, 200, { user: accounts.view(me, me), hasRecovery: accounts.hasRecovery(me), roles: accounts.ROLES }), true;
+  if (act === 'account' && !post) return json(res, 200, { user: accounts.view(me, me), hasRecovery: accounts.hasRecovery(me), roles: accounts.ROLES, perms: accounts.PERMS }), true;
   if (act === 'account' && post) {
     body(req, 4096, b => run((async () => {
       b = b || {}; const action = str(b.action, 20);
@@ -220,22 +237,39 @@ function handle(req, res, p, url) {
   if (!accounts.can(me, NEED[act])) return json(res, 403, { error: 'Your account cannot open this part of the panel.' }), true;
 
   /* people (owners only) */
-  if (act === 'team' && !post) return json(res, 200, { users: accounts.list(me), roles: accounts.ROLES }), true;
+  const team = extra => ({ users: accounts.list(me), invites: accounts.invites(), roles: accounts.ROLES, perms: accounts.PERMS, presets: accounts.PRESETS, ownerOnly: accounts.OWNER_ONLY,
+    inviteDays: accounts.INVITE_DAYS, resetHours: accounts.RESET_HOURS, ...extra });
+  if (act === 'team' && !post) return json(res, 200, team()), true;
   if (act === 'team' && post) {
     body(req, 4096, b => run((async () => {
       b = b || {}; const action = str(b.action, 20); store.as(me.name);
-      if (action === 'add') {
-        const u = await accounts.add({ name: str(b.name, 80), email: str(b.email, 200), password: str(b.password, 300), role: str(b.role, 20) }, true);
-        store.log('people', [`Added ${u.name} (${u.email}) as ${u.role}`]);
-        return json(res, 200, { users: accounts.list(me) });
+      const perms = Array.isArray(b.perms) ? b.perms.slice(0, 20).map(x => str(x, 20)) : [];
+      /* invitations: the link is shown to the owner once, only its hash is kept */
+      if (action === 'invite') {
+        const out = accounts.invite({ name: str(b.name, 80), email: str(b.email, 200), role: str(b.role, 20), perms }, me);
+        store.log('people', [`Invited ${out.invite.name || out.invite.email} (${out.invite.email}) as ${out.invite.role}`]);
+        return json(res, 200, team({ token: out.token, invite: out.invite.id }));
+      }
+      if (action === 'invite-renew' || action === 'invite-cancel') {
+        const i = accounts.inviteById(b.id); if (!i) throw store.fail('That invitation no longer exists.');
+        if (action === 'invite-cancel') { accounts.revoke(i); store.log('people', [i.kind === 'reset' ? `Cancelled the reset link for ${i.name}` : `Cancelled the invitation for ${i.email}`]); return json(res, 200, team()); }
+        const token = accounts.renew(i); store.log('people', [i.kind === 'reset' ? `Made a new reset link for ${i.name}` : `Made a new invitation link for ${i.email}`]);
+        return json(res, 200, team({ token, invite: i.id }));
       }
       const u = accounts.byId(b.id); if (!u) throw store.fail('That account no longer exists.');
-      if (action === 'update') { const lines = accounts.update(u, { name: b.name, email: b.email, role: b.role }); if (lines.length) store.log('people', lines); }
-      else if (action === 'reset') { if (u.id === me.id) throw store.fail('Change your own password under “Your account”.'); await accounts.setPassword(u, str(b.password, 300), { temporary: true }); store.log('people', [`Password reset for ${u.name}`]); }
-      else if (action === 'remove') { if (u.id === me.id) throw store.fail('You cannot remove your own account.'); accounts.remove(u); store.log('people', [`Removed ${u.name} (${u.email})`]); }
+      const notMe = what => { if (u.id === me.id) throw store.fail(what); };
+      if (action === 'update') { const lines = accounts.update(u, { name: b.name, email: b.email, role: b.role == null ? null : str(b.role, 20), perms }); if (lines.length) store.log('people', lines); }
+      else if (action === 'reset-link') {
+        notMe('Change your own password under “Your account”.');
+        const out = accounts.resetLink(u, me); store.log('people', [`Made a password reset link for ${u.name}`]);
+        return json(res, 200, team({ token: out.token, invite: out.invite.id }));
+      }
+      else if (action === 'signout') { notMe('Use “Sign out other devices” under “Your account”.'); accounts.signOutEverywhere(u); store.log('people', [`Signed ${u.name} out of every device`]); }
+      else if (action === 'off' || action === 'on') { notMe('You cannot switch off your own account.'); accounts.setOff(u, action === 'off'); store.log('people', [`${u.name} (${u.email}) was switched ${action}`]); }
+      else if (action === 'remove') { notMe('You cannot remove your own account.'); accounts.remove(u); store.log('people', [`Removed ${u.name} (${u.email})`]); }
       else throw store.fail('That did not work. Please try again.');
-      if (u.id === me.id && accounts.byId(me.id)) return signIn(me, sess.keep, { users: accounts.list(me) });
-      json(res, 200, { users: accounts.list(me) });
+      if (u.id === me.id && accounts.byId(me.id)) return signIn(me, sess.keep, team());
+      json(res, 200, team());
     })()));
     return true;
   }
@@ -254,7 +288,7 @@ function handle(req, res, p, url) {
     json(res, 200, { from, to, counts, total: list.length, orders: list.slice(0, 400).map(adminOrder) });
   }), true;
   if (act === 'orders' && post) { body(req, 2048, b => guard(() => {
-    if (b && b.status === 'refunded' && !accounts.can(me, 'refund')) throw store.fail('Only a manager or an owner can mark an order refunded.');
+    if (b && b.status === 'refunded' && !accounts.can(me, 'refund')) throw store.fail('Your account cannot mark an order refunded. Ask an owner.');
     const o = b && orders.adminSet(b.id, String(b.status || ''));
     if (!o) throw store.fail('That order cannot be changed that way.');
     if (b.status === 'refunded') store.log('order', [`Order ${o.no ? '#' + o.no : o.id} (${o.total} EGP) marked refunded`]);

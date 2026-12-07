@@ -1,4 +1,5 @@
-/* REFILL · admin panel: signing in, the first (owner) account, a forgotten password, "Your account" and People.
+/* REFILL · admin panel: signing in, the first (owner) account, invitation and reset links, a forgotten password
+   and "Your account". People and permissions are in admin-people.js.
    The server side is accounts.js. Passwords only ever travel to the server over the sign-in request; nothing is
    kept in this page or in the browser's storage. */
 (function () {
@@ -6,8 +7,7 @@
   const RA = window.RA, { $, $$, esc, api, toast, oops, modal, closeModal, ask, cairoStamp } = RA;
   const view = $('.js-view'), card = $('.js-gate-card');
   const CUP = '<svg class="gate__cup" viewBox="0 0 100 100" aria-hidden="true"><path d="M16 4h68"/><path d="M16.7 27h66.6v28.5a33.3 33.3 0 0 1-66.6 0Z"/></svg><p class="gate__brand">REFILL</p>';
-  const ROLE = { owner: 'Owner', manager: 'Manager', staff: 'Staff' };
-  const ROLE_NOTE = { owner: 'Everything, including people and backups.', manager: 'Menu, prices, orders, reports and settings.', staff: 'Orders and Refill Cards only.' };
+  const ROLE = RA.ROLE;
 
   /* a password box with a Show button */
   const pwd = (name, label, auto, hint) => `<label class="field"><span>${label}</span><span class="pwd"><input class="input" name="${name}" type="password" autocomplete="${auto}" required maxlength="200"><button type="button" data-show aria-label="Show the password">Show</button></span>${hint ? `<small>${hint}</small>` : ''}</label>`;
@@ -15,9 +15,8 @@
     const b = e.target.closest('[data-show]'); if (!b) return;
     const i = b.parentElement.querySelector('input'), show = i.type === 'password'; i.type = show ? 'text' : 'password'; b.textContent = show ? 'Hide' : 'Show';
   });
-  /* a temporary password that is easy to read out and type */
-  function tempPassword() { const A = 'abcdefghjkmnpqrstuvwxyz23456789', b = crypto.getRandomValues(new Uint8Array(12)); return [0, 4, 8].map(i => [0, 1, 2, 3].map(j => A[b[i + j] % A.length]).join('')).join('-'); }
   async function copy(text, btn) { try { await navigator.clipboard.writeText(text); if (btn) { const t = btn.textContent; btn.textContent = 'Copied'; setTimeout(() => { btn.textContent = t; }, 1600); } } catch (e) { toast('Select the text and copy it by hand.', true); } }
+  RA.copy = copy;
 
   /* ---------- the screens before the panel ---------- */
   function form(html, onSubmit) {
@@ -27,7 +26,7 @@
       e.preventDefault(); const btn = $('button[type=submit]', f); err.textContent = ''; btn.disabled = true;
       try { await onSubmit(f); } catch (x) { err.textContent = x.message; btn.disabled = false; }
     });
-    const first = $('input:not([type=checkbox])', card); if (first) setTimeout(() => first.focus(), 60);
+    const first = $('input:not([type=checkbox]):not([readonly])', card); if (first) setTimeout(() => first.focus(), 60);
     card.onclick = e => { const a = e.target.closest('[data-go]'); if (a) { e.preventDefault(); RA.gate(a.dataset.go); } };
   }
   const SCREEN = {
@@ -56,7 +55,7 @@
         <label class="field"><span>Recovery code</span><input class="input mono" name="code" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX" required maxlength="100"></label>
         ${pwd('password', 'New password', 'new-password', 'At least 8 characters.')}
         <button class="btn btn--wide" type="submit">Set the new password</button><p class="gate__err" role="alert"></p></form>
-        <p class="gate__note">Manager or staff? Ask an owner to reset your password under Your account, People.</p>
+        <p class="gate__note">Not an owner? Ask an owner for a reset link: People, your name, Make a reset link.</p>
         <p class="gate__alt"><a href="#" data-go="login">Back to sign in</a></p>`,
       async f => { const r = await api('recover', { email: f.email.value.trim(), code: f.code.value.trim(), password: f.password.value }); SCREEN.code(r.recovery, r.user, true); });
     },
@@ -69,6 +68,21 @@
       $('.js-copy', card).onclick = e => copy(code, e.currentTarget);
       $('.js-saved', card).onchange = e => { $('.js-go', card).disabled = !e.target.checked; };
       $('.js-go', card).onclick = () => RA.enter({ signedIn: true, user });
+    },
+    /* an invitation or a reset link (/admin#join=…): the person holding it chooses a password */
+    async join() {
+      const token = RA.joinToken, dead = msg => { card.innerHTML = `${CUP}<h1>This link does not work</h1><p class="gate__lede" style="max-width:none">${esc(msg)}</p><p><a class="btn btn--wide" href="/admin">Go to sign in</a></p>`; };
+      card.innerHTML = `${CUP}<h1>One moment</h1><p class="gate__lede">Checking your link.</p>`;
+      let l; try { l = (await api('link', { action: 'open', token })).link; } catch (x) { return dead(x.message); }
+      const reset = l.kind === 'reset', until = cairoStamp(l.expiresAt);
+      form(`${CUP}<h1>${reset ? 'Choose a new password' : 'Join REFILL'}</h1>
+        <p class="gate__lede" style="max-width:none">${reset ? `${esc(l.by)} made this link for you. Your old password stops working once you save.` : `${esc(l.by)} invited you to the admin panel${l.role === 'custom' ? '' : ` as <b>${esc(ROLE[l.role] || l.role)}</b>`}. Choose a password and you are in.`}</p>
+        <form novalidate>${reset ? '' : `<label class="field"><span>Your name</span><input class="input" name="name" autocomplete="name" required maxlength="60" value="${esc(l.name)}"></label>`}
+        <label class="field"><span>Email</span><input class="input" name="email" type="email" autocomplete="username" value="${esc(l.email)}" readonly><small>You sign in with this email address.</small></label>
+        ${pwd('password', reset ? 'New password' : 'Password', 'new-password', 'At least 8 characters. A short sentence works well.')}
+        <button class="btn btn--wide" type="submit">${reset ? 'Save and sign in' : 'Create my account'}</button><p class="gate__err" role="alert"></p></form>
+        <p class="gate__note">This link works once, until ${esc(until)}.</p>`,
+      async f => { const r = await api('link', { action: 'accept', token, name: reset ? '' : f.elements.name.value, password: f.password.value }); RA.joinToken = null; RA.enter({ signedIn: true, user: r.user }); });
     },
     /* first sign-in with a temporary password from an owner */
     change() {
@@ -89,9 +103,12 @@
   RA.views.account = async function () {
     view.innerHTML = '<div class="skel"></div><div class="skel" style="margin-top:16px;height:260px"></div>';
     const paint = async () => {
-      const d = await api('account'), me = d.user, owner = RA.can('team'), team = owner ? await api('team') : null;
+      const d = await api('account'), me = d.user, owner = RA.can('team');
       if (!RA.is('account')) return;
       view.innerHTML = `<header class="head"><div><h1>Your account</h1><p>${esc(me.email)} · ${ROLE[me.role]}</p></div><div class="head__r"><button class="btn btn--ghost btn--sm js-logout" type="button">Sign out</button></div></header>
+        <section class="card"><div class="card__h"><h2>What you can open</h2>${owner ? '<a href="#team">People and permissions</a>' : ''}</div><div class="card__b">
+          <p class="caps">${me.role === 'owner' ? '<span class="pill pill--plain pill--good">Everything</span>' : me.perms.map(k => `<span class="pill pill--plain">${esc((d.perms.find(p => p[0] === k) || [k, k])[1])}</span>`).join('')}</p>
+          ${owner ? '' : '<p class="hint" style="margin-top:10px">An owner decides this. Ask them if you need something else.</p>'}</div></section>
         <div class="grid g2">
           <section class="card"><div class="card__h"><h2>Profile</h2></div><form class="card__b stack js-profile" novalidate>
             <label class="field"><span>Name</span><input class="input" name="name" autocomplete="name" required maxlength="60" value="${esc(me.name)}"></label>
@@ -107,12 +124,7 @@
           <div class="set"><div><b>Sign out everywhere</b><p>Ends your session on every other phone and computer. This device stays signed in.</p></div><div><button class="btn btn--ghost btn--sm js-everywhere" type="button">Sign out other devices</button></div></div>
           <div class="set"><div><b>Last sign-in</b><p>${esc(when(me.lastLoginAt))}, Cairo time.</p></div><div></div></div>
         </div></section>
-        ${owner ? `<section class="card"><div class="card__h"><h2>People</h2><button class="btn btn--sm js-add" type="button">Add a person</button></div>
-          <div class="scroll"><table class="tbl"><thead><tr><th>Name</th><th>Role</th><th class="hide-s">Last sign-in</th><th></th></tr></thead><tbody>${team.users.map(u => `<tr>
-            <td><b>${esc(u.name)}</b>${u.you ? ' <span class="hint">(you)</span>' : ''}<small>${esc(u.email)}</small></td>
-            <td><span class="pill pill--plain ${u.role === 'owner' ? 'pill--good' : u.role === 'staff' ? 'pill--mute' : ''}">${ROLE[u.role]}</span>${u.mustChange ? '<small>Has not signed in yet</small>' : ''}</td>
-            <td class="hide-s">${esc(when(u.lastLoginAt))}</td><td class="r"><button class="btn btn--ghost btn--sm" type="button" data-edit="${esc(u.id)}">Edit</button></td></tr>`).join('')}</tbody></table></div>
-          <div class="card__b"><p class="hint"><b>Owner:</b> ${ROLE_NOTE.owner} <b>Manager:</b> ${ROLE_NOTE.manager} <b>Staff:</b> ${ROLE_NOTE.staff}</p></div></section>` : ''}`;
+`;
 
       const prof = $('.js-profile'), need = $('.js-need');
       $('[name=current]', need).required = false;
@@ -131,10 +143,7 @@
         $('.js-f', b).onsubmit = async e => { e.preventDefault();
           try { const r = await api('account', { action: 'recovery', current: e.target.current.value }); showSecret('Your new recovery code', 'Write it down or keep it in your password manager. It is shown only now.', r.recovery); paint(); } catch (x) { oops(x); } };
       };
-      if (owner) {
-        $('.js-add').onclick = () => person(null, paint);
-        view.onclick = e => { const b = e.target.closest('[data-edit]'); if (b && RA.is('account')) person(team.users.find(u => u.id === b.dataset.edit), paint); };
-      } else view.onclick = null;
+      view.onclick = null;
     };
     await paint();
   };
@@ -142,32 +151,5 @@
     const b = modal(`<h2>${esc(title)}</h2><p>${text}</p><div class="modal__body">${extra || ''}<p class="gate__code mono">${esc(secret)}</p></div>
       <div class="modal__f"><button class="btn btn--ghost js-copy" type="button">Copy</button><button class="btn js-c" type="button">Done</button></div>`);
     $('.js-copy', b).onclick = e => copy(secret, e.currentTarget); $('.js-c', b).onclick = closeModal;
-  }
-  const roleSelect = (cur) => `<label class="field"><span>Role</span><select class="select" name="role">${Object.keys(ROLE).map(r => `<option value="${r}"${r === cur ? ' selected' : ''}>${ROLE[r]}: ${ROLE_NOTE[r]}</option>`).join('')}</select></label>`;
-  /* add or edit someone (owners only) */
-  function person(u, done) {
-    const handover = (who, email, pw) => showSecret(`Temporary password for ${who}`, 'Give them this password yourself. They sign in with it once and are asked to choose their own.', pw, `<dl class="dl"><dt>Sign-in page</dt><dd>${esc(location.origin)}/admin</dd><dt>Email</dt><dd>${esc(email)}</dd></dl>`);
-    const b = modal(u ? `<h2>${esc(u.name)}</h2><p>${esc(u.email)}${u.you ? ' · this is you' : ''}</p><form class="modal__body js-f" novalidate>
-        <div class="row2"><label class="field"><span>Name</span><input class="input" name="name" required maxlength="60" value="${esc(u.name)}"></label><label class="field"><span>Email</span><input class="input" name="email" type="email" required maxlength="120" value="${esc(u.email)}"></label></div>
-        ${roleSelect(u.role)}
-        <div class="modal__f">${u.you ? '' : '<button class="btn btn--bad btn--sm js-del" type="button" style="margin-right:auto">Remove</button><button class="btn btn--ghost btn--sm js-reset" type="button">Reset password</button>'}<button class="btn btn--ghost js-c" type="button">Cancel</button><button class="btn" type="submit">Save</button></div></form>`
-      : `<h2>Add a person</h2><p>They get their own sign-in. You give them a temporary password and they choose their own the first time.</p><form class="modal__body js-f" novalidate>
-        <div class="row2"><label class="field"><span>Name</span><input class="input" name="name" required maxlength="60"></label><label class="field"><span>Email</span><input class="input" name="email" type="email" autocapitalize="none" required maxlength="120"></label></div>
-        ${roleSelect('manager')}
-        <div class="modal__f"><button class="btn btn--ghost js-c" type="button">Cancel</button><button class="btn" type="submit">Add</button></div></form>`);
-    $('.js-c', b).onclick = closeModal;
-    const f = $('.js-f', b);
-    f.onsubmit = async e => { e.preventDefault(); const btn = $('button[type=submit]', f); btn.disabled = true;
-      try {
-        if (u) { const r = await api('team', { action: 'update', id: u.id, name: f.elements.name.value, email: f.email.value.trim(), role: f.role.value }); closeModal(); toast('Saved.'); if (r.user) return RA.enter({ signedIn: true, user: r.user }); }
-        else { const pw = tempPassword(), name = f.elements.name.value.trim(), email = f.email.value.trim(); await api('team', { action: 'add', name, email, role: f.role.value, password: pw }); handover(name, email, pw); }
-        await done();
-      } catch (x) { oops(x); btn.disabled = false; } };
-    if (u && !u.you) {
-      $('.js-reset', b).onclick = async () => { if (!await ask(`Reset the password for ${u.name}?`, 'Their current password stops working and they are signed out. You get a temporary password to give them.', 'Reset password')) return;
-        try { const pw = tempPassword(); await api('team', { action: 'reset', id: u.id, password: pw }); handover(u.name, u.email, pw); await done(); } catch (x) { oops(x); } };
-      $('.js-del', b).onclick = async () => { if (!await ask(`Remove ${u.name}?`, 'They are signed out and can no longer open the panel. What they did stays in the activity log.', 'Remove', true)) return;
-        try { await api('team', { action: 'remove', id: u.id }); toast(`${u.name} was removed.`); await done(); } catch (x) { oops(x); } };
-    }
   }
 })();

@@ -5,7 +5,8 @@
   const $ = (s, r) => (r || document).querySelector(s), $$ = (s, r) => [...(r || document).querySelectorAll(s)];
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const view = $('.js-view');
-  const RA = window.RA = { $, $$, esc, views: {}, today: null, dirty: () => false };
+  const RA = window.RA = { $, $$, esc, views: {}, today: null, dirty: () => false,
+    ROLE: { owner: 'Owner', manager: 'Manager', staff: 'Staff', accountant: 'Accountant', custom: 'Custom' } };
 
   /* ---------- talking to the server ---------- */
   async function api(path, data) {
@@ -88,7 +89,7 @@
 
   /* ---------- router ---------- */
   let timer = null, current = '';
-  const NAMES = ['today', 'orders', 'menu', 'reports', 'cards', 'settings'], TITLE = { account: 'Your account' };
+  const NAMES = ['today', 'orders', 'menu', 'reports', 'cards', 'settings', 'team'], TITLE = { account: 'Your account' };
   async function route() {
     if (!RA.me) return;
     const open = NAMES.filter(n => RA.can(n)).concat('account'), want = location.hash.slice(1).split('/')[0];
@@ -101,7 +102,8 @@
     window.scrollTo(0, 0);
     try { await RA.views[name](location.hash.slice(1).split('/')[1] || ''); } catch (e) { if (!$('.js-gate').hidden) return; view.innerHTML = `<div class="card empty"><b>This page did not load</b>${esc(e.message)}<p style="margin-top:14px"><button class="btn btn--ghost js-retry" type="button">Try again</button></p></div>`; $('.js-retry').onclick = route; }
   }
-  window.addEventListener('hashchange', route);
+  const JOIN = /^#join=([A-Za-z0-9_-]{40,50})$/;   // an invitation or reset link opened in a tab that already shows the panel
+  window.addEventListener('hashchange', () => { if (JOIN.test(location.hash)) location.reload(); else route(); });
   const every = (ms, fn) => { clearInterval(timer); timer = setInterval(() => { if (!document.hidden && $('.js-drawer').hidden && $('.js-modal').hidden) fn(); }, ms); };
   RA.is = name => current === name;
 
@@ -334,13 +336,15 @@
     if (!s.signedIn || !s.user) return RA.gate('login');
     RA.me = s.user;
     if (s.user.mustChange) return RA.gate('change');
-    const ROLE = { owner: 'Owner', manager: 'Manager', staff: 'Staff' };
     $$('.js-nav a').forEach(a => { a.hidden = !RA.can(a.dataset.view); });
-    $$('.js-me-name').forEach(e => { e.textContent = s.user.name; }); $$('.js-me-role').forEach(e => { e.textContent = ROLE[s.user.role] || s.user.role; });
+    $$('.js-me-name').forEach(e => { e.textContent = s.user.name; }); $$('.js-me-role').forEach(e => { e.textContent = RA.ROLE[s.user.role] || s.user.role; });
     $$('.js-me-initials').forEach(e => { e.textContent = s.user.name.split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase(); });
     $('.js-gate').hidden = true; $('.js-app').hidden = false; route();
   };
   RA.start = async function () {
+    /* an invitation or a reset link: keep the code out of the address bar and the history, then show its screen */
+    const m = JOIN.exec(location.hash);
+    if (m) { RA.joinToken = m[1]; history.replaceState(null, '', location.pathname); return RA.gate('join'); }
     let s; try { s = await api('session'); } catch (e) { return RA.gate('login', e.message); }
     RA.enter(s);
   };
