@@ -64,8 +64,17 @@ sheet; the short descriptions were written for the site, so check them with the 
   iced one; when the menu is set to Iced, drinks with an `iced` photo swap to it and hot-only drinks
   step back.
 - `options: [['Cheese', 'croissant-cheese'], …]` prints flavour chips; tapping one swaps the photo.
-- **Prices:** none yet. Add `price: 95` to an item and prices appear everywhere (list, stage, sheet,
-  home page); until then the menu shows none.
+- **Prices are without VAT.** `price: 95` (or `{ hot, iced }`, or a third value on a flavour) is the
+  price printed on the menu. `vat: 14` at the top of the file is the VAT rate: every menu (website,
+  screens, printed PDF) carries the note "+ 14% VAT", and the checkout adds it. Each unit is charged
+  with VAT rounded to a whole pound, as in the "Price + VAT" column of the costing sheet
+  (85 → 97, 125 → 143), and the bag shows Subtotal, VAT and Total. Set `vat: 0` to switch it off.
+- Drinks and kitchen follow the costing sheet of December 2026. **The bakehouse prices are still
+  placeholders.**
+- `hidden: true` keeps an item in the file and in `/admin` but takes it off the menu and out of
+  ordering. Items that are not on the costing sheet are hidden this way (Iced Coffee, Drip Coffee,
+  plain Matcha Latte, Fruit Frappé, the focaccias, Rocca and Mexican salad, the pepperoni and salmon
+  sandwiches); switch one back on in `/admin` or by removing the flag.
 - Also: `pairs` (id of another item, shown as "Goes well with"), `tags` (`v`, `n` contains nuts, `new`,
   `soon`).
 

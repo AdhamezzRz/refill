@@ -31,7 +31,11 @@
     var it = byId[l.id], both = it.serve && it.serve.length > 1;
     return (l.temp === 'iced' && both ? 'Iced ' : '') + it.name + (it.options ? ' · ' + it.options[l.opt || 0][0] : '');
   }
-  function total() { return lines.reduce(function (s, l) { return s + (unitPrice(byId[l.id], l.temp, l.opt || 0) || 0) * l.qty; }, 0); }
+  /* menu prices are without VAT; the server charges each unit with VAT, rounded to a whole pound (same sum here) */
+  var VAT = +M.vat || 0;
+  function withVat(u) { return VAT ? Math.round(Math.round(u * 100) * (100 + VAT) / 10000) : u; }
+  function subtotal() { return lines.reduce(function (s, l) { return s + (unitPrice(byId[l.id], l.temp, l.opt || 0) || 0) * l.qty; }, 0); }
+  function total() { return lines.reduce(function (s, l) { return s + withVat(unitPrice(byId[l.id], l.temp, l.opt || 0) || 0) * l.qty; }, 0); }
   function count() { return lines.reduce(function (s, l) { return s + l.qty; }, 0); }
   var fmt = function (n) { return (Math.round(n * 100) / 100).toLocaleString('en-US') + ' EGP'; };
 
@@ -72,6 +76,7 @@
         '<button type="button" data-q="1" data-i="' + i + '" aria-label="One more">+</button></div></li>';
     }).join('') : '<li class="co__empty">Your bag is empty.</li>';
     $('.js-co-total').textContent = fmt(total());
+    var tax = $('.js-co-tax'); if (tax) { tax.hidden = !VAT || !lines.length; if (VAT) { $('.js-co-sub').textContent = fmt(subtotal()); $('.js-co-vat').textContent = fmt(total() - subtotal()); $('.js-co-vat-k').textContent = 'VAT ' + VAT + '%'; } }
     $('.js-co-pay').textContent = 'Pay ' + fmt(total());
     $('.js-co-pay').disabled = !lines.length;
   }

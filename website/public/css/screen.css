@@ -34,7 +34,7 @@ body { font-family: 'Montserrat', sans-serif; color: var(--cream); -webkit-font-
 /* menu list */
 .list { position: absolute; left: 64px; right: 64px; top: 1000px; bottom: 96px; }
 .page { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: space-between; }
-.grp { display: grid; gap: 0; }
+.grp { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; }
 .grp__h { display: flex; align-items: center; gap: 22px; padding-bottom: 12px; margin-bottom: 4px; border-bottom: 1.5px solid var(--line); }
 .grp__h b { font: 700 18px/1 'Montserrat'; letter-spacing: .32em; color: var(--caramel); text-transform: uppercase; }
 .grp__h .ar { font-size: 22px; color: var(--muted); }
@@ -48,6 +48,8 @@ body { font-family: 'Montserrat', sans-serif; color: var(--cream); -webkit-font-
 .row__p { width: 120px; text-align: right; font: 500 31px/1 'Montserrat'; font-variant-numeric: tabular-nums; }
 .row__p.is-na { color: rgba(242, 233, 219, .25); }
 .row--opts .row__n { font-size: 27px; }
+.row--many .ar { display: none; }   /* four flavours or more: the line is full without the Arabic name */
+.row--many .row__n small { letter-spacing: .14em; }
 
 /* footer */
 .ft { position: absolute; left: 64px; right: 64px; bottom: 0; height: 96px; display: flex; justify-content: space-between; align-items: center; border-top: 1.5px solid var(--line); font: 600 16px/1 'Montserrat'; letter-spacing: .24em; text-transform: uppercase; color: var(--muted); }

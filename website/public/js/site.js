@@ -227,7 +227,7 @@
   /* ---------- counter rail (home) ---------- */
   var rail = $('.js-rail');
   if (rail && window.MENU) {
-    var pick = ['croissant', 'salted-vanilla', 'san-sebastian', 'spanish-latte', 'french-toast', 'honey-matcha', 'mojito', 'fudge', 'v60', 'caesar', 'hot-chocolate', 'salmon-croissant'];
+    var pick = ['croissant', 'salted-vanilla', 'san-sebastian', 'spanish-latte', 'french-toast', 'honey-matcha', 'mojito', 'fudge', 'v60', 'caesar', 'hot-chocolate', 'quesadilla'];
     var all = {};
     window.MENU.sections.forEach(function (s) { s.groups.forEach(function (g) { g.items.forEach(function (it) { all[it.id] = it; }); }); });
     rail.innerHTML = pick.filter(function (id) { return all[id]; }).map(function (id) {

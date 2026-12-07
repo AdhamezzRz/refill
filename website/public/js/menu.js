@@ -112,7 +112,8 @@
 
   var legend = $('.js-legend');
   if (legend) legend.innerHTML = '<span><span class="serve"><i class="serve__hot">Hot</i></span>Served hot</span><span><span class="serve"><i class="serve__iced">Iced</i></span>Served over ice</span>' +
-    '<span><span class="tag tag--n">N</span>' + esc(M.legend.n) + '</span>';
+    '<span><span class="tag tag--n">N</span>' + esc(M.legend.n) + '</span>' +
+    (hasPrices && +M.vat ? '<span class="legend__vat">Prices in ' + esc(M.currency) + ' · + ' + (+M.vat) + '% VAT</span>' : '');
 
   $$('[data-link]', root).forEach(function (a) { var u = R.cfg[a.getAttribute('data-link')]; if (u) a.setAttribute('href', u); });
   R.reveal(root);

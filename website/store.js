@@ -84,7 +84,7 @@ function normalize(input) {
   });
   pairs.forEach(([it, id]) => { if (ids.has(id) && id !== it.id) it.pairs = id; });
   if (!ids.size) throw fail('The menu needs at least one item.');
-  return { currency: base.currency, hours: base.hours, sections, legend: base.legend };
+  return { currency: base.currency, vat: Number(base.vat) > 0 ? Number(base.vat) : 0, hours: base.hours, sections, legend: base.legend };
 }
 
 base = normalize(base);
@@ -106,6 +106,9 @@ function unitPrice(it, temp, opt) {
   if (typeof p === 'object') return p[temp] != null ? Number(p[temp]) : null;
   return Number(p);
 }
+/* Menu prices are without VAT. One unit with VAT, rounded to a whole pound (the "Price + VAT" column of the costing sheet). */
+const vat = () => base.vat || 0;
+const withVat = unit => Math.round(Math.round(unit * 100) * (100 + vat()) / 10000);
 const priceList = it => {
   const out = [];
   if (it.options && it.options.some(o => o[2] != null)) it.options.forEach(o => out.push([o[0], o[2] != null ? o[2] : unitPrice(it, (it.serve || [null])[0], 0)]));
@@ -246,7 +249,7 @@ function log(type, lines) {
 function writable() { try { fs.mkdirSync(DATA, { recursive: true }); fs.accessSync(DATA, fs.constants.W_OK); return true; } catch (e) { return false; } }
 
 module.exports = {
-  DATA, read, write, fail, unitPrice, priceText,
+  DATA, read, write, fail, unitPrice, priceText, vat, withVat,
   menu: () => doc.menu, rev: () => doc.rev, savedAt: () => doc.savedAt, base: () => base, isDefault: () => doc.rev === 0,
   item: id => index.get(String(id || '')) || null, items: () => [...index.values()],
   saveMenu, versions, restoreMenu, diff, normalize, publicJs,

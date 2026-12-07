@@ -824,6 +824,10 @@ html[data-temp="iced"] .serve__iced { background: #4E6470; color: var(--bright);
 .qty { display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 999px; }
 .qty button { width: 34px; height: 34px; font-size: 18px; line-height: 1; }
 .qty output { min-width: 18px; text-align: center; font: 500 14px/1 var(--display); font-variant-numeric: tabular-nums; }
+.co__tax { padding: 14px 0 0; font: 400 14px/1 var(--display); opacity: .75; }
+.co__tax p { display: flex; justify-content: space-between; margin: 0; padding: 4px 0; font-variant-numeric: tabular-nums; }
+.co__tax + .co__sum { padding-top: 8px; }
+.legend .legend__vat { flex-basis: 100%; font: 600 12px/1.4 var(--display); letter-spacing: .12em; text-transform: uppercase; color: var(--espresso); }
 .co__sum { display: flex; justify-content: space-between; align-items: baseline; padding: 16px 0 4px; font: 400 15px/1 var(--display); }
 .co__sum b { font: 500 22px/1 var(--display); font-variant-numeric: tabular-nums; }
 .co__h { margin-top: 26px; color: var(--muted); }

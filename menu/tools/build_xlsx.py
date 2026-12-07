@@ -10,7 +10,7 @@ from openpyxl.utils import get_column_letter
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'out')
 data = json.load(open(os.path.join(OUT, 'menu.json'), encoding='utf-8'))
-rows, cur = data['rows'], data.get('currency', 'EGP')
+rows, cur, vat = data['rows'], data.get('currency', 'EGP'), data.get('vat') or 0
 
 BROWN, CREAM, CARAMEL, SAND = '653D26', 'F2E9DB', 'C7AD91', 'FAF5EC'
 COLS = [  # header, key, width, alignment
@@ -33,7 +33,8 @@ ws['A1'] = 'REFILL · Specialty Coffee · Menu'
 ws['A1'].font = Font(name='Calibri', size=18, bold=True, color=BROWN)
 ws['A1'].alignment = Alignment(vertical='center', indent=1)
 ws.merge_cells(start_row=2, start_column=1, end_row=2, end_column=len(COLS))
-ws['A2'] = f'Prices in Egyptian pounds ({cur}). Drinks have a Hot and/or Iced price; everything else uses the Price column.'
+ws['A2'] = (f'Prices in Egyptian pounds ({cur})' + (f', without VAT: + {vat:g}% VAT is added to the bill' if vat else '') +
+            '. Drinks have a Hot and/or Iced price; everything else uses the Price column.')
 ws['A2'].font = Font(name='Calibri', size=10, italic=True, color='8E847E')
 ws['A2'].alignment = Alignment(vertical='center', indent=1)
 ws.row_dimensions[1].height, ws.row_dimensions[2].height = 34, 20
@@ -94,7 +95,7 @@ for r in rows:
 s.cell(row=y, column=1, value='Total').font = Font(bold=True)
 s.cell(row=y, column=3, value=f'=SUM(C4:C{y - 1})').font = Font(bold=True)
 s.cell(row=y + 2, column=1, value='A row is one item, or one flavour of an item (croissant, juice, frappé).').font = Font(italic=True, color='8E847E')
-s.cell(row=y + 3, column=1, value='Prices are placeholders until the final price list is confirmed: edit them on the Menu sheet.').font = Font(italic=True, color='8E847E')
+s.cell(row=y + 3, column=1, value='Drinks and kitchen prices follow the costing sheet. Bakehouse prices are placeholders until its price list is confirmed.').font = Font(italic=True, color='8E847E')
 for col, w in zip('ABC', (16, 22, 9)): s.column_dimensions[col].width = w
 
 path = os.path.join(OUT, 'REFILL-Menu.xlsx')

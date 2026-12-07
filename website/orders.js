@@ -95,7 +95,7 @@ function limited(req, max) {
 const label = l => [l.temp === 'iced' && l.both ? 'Iced ' + l.name : l.name, l.option].filter(Boolean).join(' · ');
 function publicOrder(o) {
   return { id: o.id, no: o.no, status: o.status, createdAt: o.createdAt, paidAt: o.paidAt || null, readyAt: o.readyAt || null,
-    name: o.name.split(' ')[0], pickup: o.pickup, table: o.table, total: o.total, currency: o.currency, mode: o.mode,
+    name: o.name.split(' ')[0], pickup: o.pickup, table: o.table, total: o.total, subtotal: o.subtotal != null ? o.subtotal : o.total, vat: o.vat || 0, vatRate: o.vatRate || 0, currency: o.currency, mode: o.mode,
     items: o.items.map(l => ({ label: label(l), qty: l.qty, unit: l.unit })),
     wallet: !!(wallet && wallet.enabled()), stamps: wallet ? wallet.orderCardInfo(o) : null };
 }
@@ -136,13 +136,15 @@ function checkout(req, res) {
     if (name.length < 2) return json(res, 400, { error: 'Add your name so we can call it out.' });
     if (!/^(\+?20|0)?1[0125]\d{8}$/.test(phone)) return json(res, 400, { error: 'Add a mobile number like 01xxxxxxxxx.' });
 
-    const total = items.reduce((s, l) => s + l.unit * l.qty, 0);
+    // menu prices are without VAT: each unit is charged with VAT, rounded to a whole pound
+    const subtotal = items.reduce((s, l) => s + l.unit * l.qty, 0), vatRate = store.vat();
+    const total = vatRate ? items.reduce((s, l) => s + store.withVat(l.unit) * l.qty, 0) : subtotal, vat = Math.round((total - subtotal) * 100) / 100;
     if (total > 20000) return json(res, 400, { error: 'For orders this big, please call us.' });
     const today = [...orders.values()].filter(o => o.day === now.day && o.status !== 'pending' && o.status !== 'failed').length;
     const id = 'RF' + Date.now().toString(36).toUpperCase() + crypto.randomBytes(2).toString('hex').toUpperCase();
     const card = b.card && wallet && wallet.verifyCard(b.card.id, b.card.token) ? String(b.card.id) : null;
     const o = { id, token: crypto.randomBytes(16).toString('hex'), day: now.day, cardId: card, no: null, provisional: String(today + 1).padStart(3, '0'),
-      createdAt: new Date().toISOString(), status: 'pending', name, phone, note, table, pickup, items, total, currency: CURRENCY, mode: K.mode };
+      createdAt: new Date().toISOString(), status: 'pending', name, phone, note, table, pickup, items, subtotal, vat, vatRate, total, currency: CURRENCY, mode: K.mode };
     orders.set(id, o); save();
 
     const amount = money(total), site = siteOf(req);

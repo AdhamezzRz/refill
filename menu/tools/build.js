@@ -7,7 +7,9 @@ const fs = require('fs'), path = require('path'), vm = require('vm');
 const ROOT = path.resolve(__dirname, '..'), OUT = path.join(ROOT, 'out'), WEB = path.resolve(ROOT, '../website/public');
 fs.mkdirSync(OUT, { recursive: true });
 const box = { window: {} }; vm.runInNewContext(fs.readFileSync(path.join(WEB, 'js/menu-data.js'), 'utf8'), box);
-const M = box.window.MENU;
+const M = box.window.MENU, VAT = +M.vat || 0;
+// items marked hidden stay in the file (and in /admin) but are not on the menu
+M.sections.forEach(s => { s.groups.forEach(g => { g.items = g.items.filter(it => !it.hidden); }); s.groups = s.groups.filter(g => g.items.length); });
 const BROWN = '#653d26', CARAMEL = '#c7ad91', GREY = '#8e847e', CREAM = '#f2e9db';
 
 /* ---------- flat rows (also written to menu.json for the Excel file) ---------- */
@@ -25,7 +27,7 @@ M.sections.forEach(s => s.groups.forEach(g => g.items.forEach(it => {
     hot: hot ? price(it, 'hot', oi) : null, iced: iced ? price(it, 'iced', oi) : null, price: drink ? null : price(it, null, oi), desc: it.desc,
   }));
 })));
-fs.writeFileSync(path.join(OUT, 'menu.json'), JSON.stringify({ currency: M.currency, rows }, null, 1));
+fs.writeFileSync(path.join(OUT, 'menu.json'), JSON.stringify({ currency: M.currency, vat: VAT, rows }, null, 1));
 
 /* ---------- PDF ---------- */
 const b64 = (f, m) => `data:${m};base64,` + fs.readFileSync(f).toString('base64');
@@ -56,7 +58,7 @@ const part = ([s, from = 0, to = 99, cont = false], i) => `<header class="sec${i
 const column = parts => `<section class="col">${parts.map(part).join('')}</section>`;
 const pageOf = (a, b, label, n) => `<div class="page"><header class="hd">${logoSvg}<div class="hd__r"><p class="hd__menu">menu</p><p class="hd__k">${label}</p></div></header>
   <main class="cols2">${column(a)}${column(b)}</main>
-  <footer class="ft"><div class="ft__qr"><div class="js-qr"></div><p><b>Order ahead, skip the line</b><span>therefillcafe.com</span></p></div><p class="ft__m">Prices in Egyptian pounds · El Shorouk, New Cairo</p><p class="ft__n">${n} / 2</p></footer></div>`;
+  <footer class="ft"><div class="ft__qr"><div class="js-qr"></div><p><b>Order ahead, skip the line</b><span>therefillcafe.com</span></p></div><p class="ft__m">Prices in Egyptian pounds${VAT ? ` · <b>+ ${VAT}% VAT</b>` : ''}</p><p class="ft__n">${n} / 2</p></footer></div>`;
 
 const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>REFILL · Menu</title><style>
 @font-face{font-family:M;src:url(${F('montserrat-latin.woff2')}) format('woff2');font-weight:200 700}
@@ -91,8 +93,8 @@ body{font-family:I,Arial,sans-serif;color:${BROWN};-webkit-print-color-adjust:ex
 .ft{display:grid;grid-template-columns:1fr auto auto;gap:8mm;align-items:center;height:19mm;margin-top:auto;border-top:.25mm solid ${CARAMEL}}
 .ft__qr{display:flex;align-items:center;gap:3.4mm}.ft__qr svg{display:block;width:13mm;height:13mm}.ft__qr svg rect:first-child{fill:transparent}.ft__qr svg path,.ft__qr svg rect:not(:first-child){fill:${BROWN}}
 .ft__qr p{display:grid;gap:1.2mm}.ft__qr b{font:700 2.6mm/1 M;letter-spacing:.14em;text-transform:uppercase}.ft__qr span{font:500 2.7mm/1 I;color:${GREY}}
-.ft__m,.ft__n{font:600 2.1mm/1 M;letter-spacing:.2em;text-transform:uppercase;color:${GREY}}
-</style></head><body>${pageOf([[M.sections[0]]], [[M.sections[1]]], 'Drinks', 1)}${pageOf([[M.sections[2]], [M.sections[3], 0, 1]], [[M.sections[3], 1, 99, true]], 'Bakehouse &amp; kitchen', 2)}
+.ft__m,.ft__n{font:600 2.1mm/1 M;letter-spacing:.2em;text-transform:uppercase;color:${GREY}}.ft__m b{font-weight:700;font-size:2.7mm;color:${BROWN}}
+</style></head><body>${pageOf([[M.sections[0]]], [[M.sections[1]]], 'Drinks', 1)}${pageOf([[M.sections[2]]], [[M.sections[3]]], 'Bakehouse &amp; kitchen', 2)}
 <script>${qrLib}</script><script>document.querySelectorAll('.js-qr').forEach(function(e){var q=qrcode(0,'M');q.addData('https://therefillcafe.com/menu');q.make();e.innerHTML=q.createSvgTag({cellSize:4,margin:0,scalable:true});});</script></body></html>`;
 
 (async () => {

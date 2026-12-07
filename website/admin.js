@@ -70,7 +70,7 @@ function report(from, to) {
     regulars: round([...people.values()].sort(byRev).slice(0, 10)) };
 }
 const adminOrder = o => ({ id: o.id, no: o.no, day: o.day, status: o.status, createdAt: o.createdAt, paidAt: o.paidAt || null, readyAt: o.readyAt || null, refundedAt: o.refundedAt || null,
-  name: o.name, phone: o.phone, note: o.note, table: o.table, pickup: o.pickup, total: o.total, mode: o.mode, card: !!o.cardId,
+  name: o.name, phone: o.phone, note: o.note, table: o.table, pickup: o.pickup, total: o.total, vat: o.vat || 0, vatRate: o.vatRate || 0, mode: o.mode, card: !!o.cardId,
   items: o.items.map(l => ({ label: orders.label(l), ar: l.ar, qty: l.qty, unit: l.unit })),
   payment: o.kashier ? { transactionId: o.kashier.transactionId || '', card: [o.kashier.cardBrand, o.kashier.maskedCard].filter(Boolean).join(' '), method: o.kashier.method || '' } : null });
 

@@ -12,6 +12,7 @@
   var q = new URLSearchParams(location.search);
   var SCREEN = /\/screen\/2/.test(location.pathname) || q.get('s') === '2' ? 2 : 1;
   var CAPTURE = q.has('capture');
+  if (+M.vat && $('.js-ft-r')) $('.js-ft-r').innerHTML = 'Prices in EGP · <b>+ ' + (+M.vat) + '% VAT</b>';
   var LOOP = 72, SLOT = 6.5, FADE = 0.7;
   document.body.classList.add('screen-' + SCREEN);
   var esc = function (s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;'); };
@@ -81,7 +82,7 @@
         if (it.options) cells = (two ? '<span class="row__p is-na"></span>' : '') + '<span class="row__p row__p--r">' + (range(it) || '') + '</span>';
         else if (two) cells = ['hot', 'iced'].map(function (k) { var v = it.serve.indexOf(k) > -1 ? price(it, k) : null; return '<span class="row__p' + (v == null ? ' is-na' : '') + '">' + (v == null ? '—' : v) + '</span>'; }).join('');
         else cells = '<span class="row__p">' + (price(it, (it.serve || [null])[0]) || '') + '</span>';
-        out += '<div class="row' + (it.options ? ' row--opts' : '') + '"><span class="row__n">' + esc(it.name) +
+        out += '<div class="row' + (it.options ? ' row--opts' + (it.options.length > 3 ? ' row--many' : '') : '') + '"><span class="row__n">' + esc(it.name) +
           (it.options ? '<small>' + it.options.map(function (o) { return esc(o[0]); }).join(' · ') + '</small>' : '') +
           '</span><span class="ar">' + esc(it.ar) + '</span><span class="row__dots"></span>' + cells + '</div>';
       });

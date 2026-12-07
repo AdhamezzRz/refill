@@ -25,6 +25,7 @@
     var key = o.status + o.no;
     root.setAttribute('data-state', o.status);
     $('.js-pk-items').innerHTML = o.items.map(function (l) { return '<li><span>' + l.qty + ' × ' + esc(l.label) + '</span><span>' + (l.unit * l.qty) + ' ' + o.currency + '</span></li>'; }).join('') +
+      (o.vat ? '<li><span>VAT ' + o.vatRate + '%</span><span>' + o.vat + ' ' + o.currency + '</span></li>' : '') +
       '<li class="pk__total"><span>Total</span><span>' + o.total + ' ' + o.currency + '</span></li>';
     if (o.status === 'pending') {
       set('Waiting for the payment', 'This usually takes a few seconds. Keep this page open.', 'Your order');

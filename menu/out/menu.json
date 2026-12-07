@@ -1,5 +1,6 @@
 {
  "currency": "EGP",
+ "vat": 14,
  "rows": [
   {
    "section": "Coffee",
@@ -9,7 +10,7 @@
    "item": "Espresso",
    "ar": "إسبريسو",
    "option": "",
-   "hot": 75,
+   "hot": 85,
    "iced": null,
    "price": null,
    "desc": "A double shot, short and sweet. Where every day at Refill starts."
@@ -22,7 +23,7 @@
    "item": "Cortado",
    "ar": "كورتادو",
    "option": "",
-   "hot": 95,
+   "hot": 110,
    "iced": null,
    "price": null,
    "desc": "Espresso cut with an equal splash of warm milk. Small, strong, to the point."
@@ -35,7 +36,7 @@
    "item": "Flat White",
    "ar": "فلات وايت",
    "option": "",
-   "hot": 115,
+   "hot": 120,
    "iced": null,
    "price": null,
    "desc": "A double shot under a thin layer of silky milk. For people who know exactly what they want."
@@ -48,7 +49,7 @@
    "item": "Cappuccino",
    "ar": "كابتشينو",
    "option": "",
-   "hot": 110,
+   "hot": 140,
    "iced": null,
    "price": null,
    "desc": "Espresso, steamed milk and a deep, airy crown of foam. Cocoa on top if you like."
@@ -61,8 +62,8 @@
    "item": "Caffè Latte",
    "ar": "لاتيه",
    "option": "",
-   "hot": 120,
-   "iced": 130,
+   "hot": 140,
+   "iced": 140,
    "price": null,
    "desc": "Espresso and plenty of milk. Made for conversations that run long."
   },
@@ -74,7 +75,7 @@
    "item": "Caffè Americano",
    "ar": "أمريكانو",
    "option": "",
-   "hot": 90,
+   "hot": 110,
    "iced": null,
    "price": null,
    "desc": "Espresso stretched with hot water. Clean, long, nothing to hide."
@@ -84,13 +85,26 @@
    "sectionAr": "قهوة",
    "category": "Espresso bar",
    "categoryAr": "إسبريسو بار",
-   "item": "Iced Coffee",
-   "ar": "آيس كوفي",
-   "option": "",
-   "hot": null,
-   "iced": 95,
+   "item": "Turkish Coffee",
+   "ar": "قهوة تركي",
+   "option": "Single",
+   "hot": 70,
+   "iced": null,
    "price": null,
-   "desc": "Coffee poured over ice. The simplest way to cool down."
+   "desc": "Finely ground and brewed slowly in the kanaka, the old way. Tell us how sweet you take it."
+  },
+  {
+   "section": "Coffee",
+   "sectionAr": "قهوة",
+   "category": "Espresso bar",
+   "categoryAr": "إسبريسو بار",
+   "item": "Turkish Coffee",
+   "ar": "قهوة تركي",
+   "option": "Double",
+   "hot": 85,
+   "iced": null,
+   "price": null,
+   "desc": "Finely ground and brewed slowly in the kanaka, the old way. Tell us how sweet you take it."
   },
   {
    "section": "Coffee",
@@ -100,8 +114,8 @@
    "item": "Spanish Latte",
    "ar": "سبانيش لاتيه",
    "option": "",
-   "hot": 135,
-   "iced": 145,
+   "hot": 155,
+   "iced": 155,
    "price": null,
    "desc": "Espresso, milk and sweetened condensed milk. Smooth, rich, very easy to like."
   },
@@ -113,7 +127,7 @@
    "item": "Sweet Cream Latte",
    "ar": "سويت كريم",
    "option": "",
-   "hot": 140,
+   "hot": 155,
    "iced": null,
    "price": null,
    "desc": "A latte topped with a cap of sweet vanilla cream."
@@ -126,7 +140,7 @@
    "item": "Salted Vanilla Cream Latte",
    "ar": "سولتد فانيلا كريم",
    "option": "",
-   "hot": 150,
+   "hot": 160,
    "iced": null,
    "price": null,
    "desc": "Vanilla cream with a pinch of sea salt over espresso and milk. Sweet, then salty, then gone."
@@ -139,7 +153,7 @@
    "item": "Salted Caramel Latte",
    "ar": "سولتد كراميل لاتيه",
    "option": "",
-   "hot": 145,
+   "hot": 165,
    "iced": 155,
    "price": null,
    "desc": "Espresso, milk and salted caramel. Sweet, salty and smooth."
@@ -152,8 +166,8 @@
    "item": "Caffè Mocha",
    "ar": "موكا",
    "option": "",
-   "hot": 140,
-   "iced": 150,
+   "hot": 165,
+   "iced": 165,
    "price": null,
    "desc": "Espresso, dark chocolate and milk."
   },
@@ -165,23 +179,10 @@
    "item": "White Chocolate Mocha",
    "ar": "وايت موكا",
    "option": "",
-   "hot": 145,
-   "iced": 155,
+   "hot": 165,
+   "iced": 165,
    "price": null,
    "desc": "Espresso, white chocolate and milk. Sweeter than it looks."
-  },
-  {
-   "section": "Coffee",
-   "sectionAr": "قهوة",
-   "category": "Slow bar",
-   "categoryAr": "سلو بار",
-   "item": "Drip Coffee",
-   "ar": "قهوة فلتر",
-   "option": "",
-   "hot": 85,
-   "iced": null,
-   "price": null,
-   "desc": "Freshly brewed filter coffee. Your everyday cup."
   },
   {
    "section": "Coffee",
@@ -191,7 +192,7 @@
    "item": "V60 Pour-Over",
    "ar": "V60",
    "option": "",
-   "hot": 160,
+   "hot": 250,
    "iced": null,
    "price": null,
    "desc": "Poured slowly by hand through paper. Light, bright and clean. Ask us about the beans."
@@ -204,7 +205,7 @@
    "item": "French Press",
    "ar": "فرنش بريس",
    "option": "",
-   "hot": 150,
+   "hot": 160,
    "iced": null,
    "price": null,
    "desc": "Steeped for four minutes, then pressed. Full body, made to share."
@@ -230,7 +231,7 @@
    "item": "Hot Chocolate",
    "ar": "هوت شوكليت",
    "option": "",
-   "hot": 130,
+   "hot": 180,
    "iced": null,
    "price": null,
    "desc": "Real chocolate melted into steamed milk. Thick, rich, and this winter we refill it."
@@ -243,7 +244,7 @@
    "item": "Black Tea",
    "ar": "شاي",
    "option": "",
-   "hot": 45,
+   "hot": 65,
    "iced": null,
    "price": null,
    "desc": "Strong black tea, the way it has always been. Milk, mint or sugar on request."
@@ -256,7 +257,7 @@
    "item": "Green Tea",
    "ar": "شاي أخضر",
    "option": "",
-   "hot": 50,
+   "hot": 65,
    "iced": null,
    "price": null,
    "desc": "Light, grassy green tea. A reset in a cup."
@@ -266,24 +267,11 @@
    "sectionAr": "مش قهوة",
    "category": "Matcha bar",
    "categoryAr": "ماتشا بار",
-   "item": "Matcha Latte",
-   "ar": "ماتشا",
-   "option": "",
-   "hot": 155,
-   "iced": null,
-   "price": null,
-   "desc": "Matcha whisked smooth and poured into steamed milk. Calm, green, unbothered."
-  },
-  {
-   "section": "Not coffee",
-   "sectionAr": "مش قهوة",
-   "category": "Matcha bar",
-   "categoryAr": "ماتشا بار",
    "item": "Honey Matcha Latte",
    "ar": "ماتشا بالعسل",
    "option": "",
-   "hot": 160,
-   "iced": 170,
+   "hot": 165,
+   "iced": 165,
    "price": null,
    "desc": "Matcha and milk, sweetened with honey. Hot or over ice."
   },
@@ -292,13 +280,13 @@
    "sectionAr": "مش قهوة",
    "category": "Matcha bar",
    "categoryAr": "ماتشا بار",
-   "item": "Iced Spanish Matcha",
-   "ar": "سبانيش ماتشا",
+   "item": "Spanish Matcha Frappé",
+   "ar": "فرابيه سبانيش ماتشا",
    "option": "",
    "hot": null,
-   "iced": 175,
+   "iced": 180,
    "price": null,
-   "desc": "Matcha over milk and sweetened condensed milk. The Spanish latte’s greener cousin."
+   "desc": "Matcha, milk and sweetened condensed milk over ice. The Spanish latte’s greener cousin."
   },
   {
    "section": "Not coffee",
@@ -333,24 +321,11 @@
    "categoryAr": "ساقع وفريش",
    "item": "Mojito",
    "ar": "موهيتو",
-   "option": "Berry",
+   "option": "Blueberry",
    "hot": null,
-   "iced": 125,
+   "iced": 150,
    "price": null,
-   "desc": "Fresh mint, lime and sparkling soda over ice. Alcohol-free. Pick your fruit."
-  },
-  {
-   "section": "Not coffee",
-   "sectionAr": "مش قهوة",
-   "category": "Cold & fresh",
-   "categoryAr": "ساقع وفريش",
-   "item": "Mojito",
-   "ar": "موهيتو",
-   "option": "Passion fruit",
-   "hot": null,
-   "iced": 125,
-   "price": null,
-   "desc": "Fresh mint, lime and sparkling soda over ice. Alcohol-free. Pick your fruit."
+   "desc": "Fresh mint, lime and sparkling soda over ice. Alcohol-free. Pick your flavour."
   },
   {
    "section": "Not coffee",
@@ -361,9 +336,35 @@
    "ar": "موهيتو",
    "option": "Peach",
    "hot": null,
-   "iced": 125,
+   "iced": 150,
    "price": null,
-   "desc": "Fresh mint, lime and sparkling soda over ice. Alcohol-free. Pick your fruit."
+   "desc": "Fresh mint, lime and sparkling soda over ice. Alcohol-free. Pick your flavour."
+  },
+  {
+   "section": "Not coffee",
+   "sectionAr": "مش قهوة",
+   "category": "Cold & fresh",
+   "categoryAr": "ساقع وفريش",
+   "item": "Mojito",
+   "ar": "موهيتو",
+   "option": "Mint",
+   "hot": null,
+   "iced": 150,
+   "price": null,
+   "desc": "Fresh mint, lime and sparkling soda over ice. Alcohol-free. Pick your flavour."
+  },
+  {
+   "section": "Not coffee",
+   "sectionAr": "مش قهوة",
+   "category": "Cold & fresh",
+   "categoryAr": "ساقع وفريش",
+   "item": "Mojito",
+   "ar": "موهيتو",
+   "option": "Passion fruit",
+   "hot": null,
+   "iced": 160,
+   "price": null,
+   "desc": "Fresh mint, lime and sparkling soda over ice. Alcohol-free. Pick your flavour."
   },
   {
    "section": "Not coffee",
@@ -374,7 +375,7 @@
    "ar": "عصير فريش",
    "option": "Mango",
    "hot": null,
-   "iced": 110,
+   "iced": 130,
    "price": null,
    "desc": "Fresh fruit, made to order. Pick one."
   },
@@ -387,7 +388,7 @@
    "ar": "عصير فريش",
    "option": "Strawberry",
    "hot": null,
-   "iced": 110,
+   "iced": 130,
    "price": null,
    "desc": "Fresh fruit, made to order. Pick one."
   },
@@ -400,7 +401,33 @@
    "ar": "عصير فريش",
    "option": "Lemon",
    "hot": null,
-   "iced": 85,
+   "iced": 120,
+   "price": null,
+   "desc": "Fresh fruit, made to order. Pick one."
+  },
+  {
+   "section": "Not coffee",
+   "sectionAr": "مش قهوة",
+   "category": "Cold & fresh",
+   "categoryAr": "ساقع وفريش",
+   "item": "Fresh Juice",
+   "ar": "عصير فريش",
+   "option": "Lemon mint",
+   "hot": null,
+   "iced": 125,
+   "price": null,
+   "desc": "Fresh fruit, made to order. Pick one."
+  },
+  {
+   "section": "Not coffee",
+   "sectionAr": "مش قهوة",
+   "category": "Cold & fresh",
+   "categoryAr": "ساقع وفريش",
+   "item": "Fresh Juice",
+   "ar": "عصير فريش",
+   "option": "Orange",
+   "hot": null,
+   "iced": 140,
    "price": null,
    "desc": "Fresh fruit, made to order. Pick one."
   },
@@ -411,11 +438,11 @@
    "categoryAr": "ساقع وفريش",
    "item": "Frappé",
    "ar": "فرابيه",
-   "option": "Vanilla",
+   "option": "Caramel",
    "hot": null,
    "iced": 150,
    "price": null,
-   "desc": "Blended with milk and ice, topped with cream. Vanilla or caramel."
+   "desc": "Blended with milk and ice, topped with cream. Pick your flavour."
   },
   {
    "section": "Not coffee",
@@ -424,24 +451,37 @@
    "categoryAr": "ساقع وفريش",
    "item": "Frappé",
    "ar": "فرابيه",
-   "option": "Caramel",
+   "option": "Spanish",
    "hot": null,
-   "iced": 155,
+   "iced": 165,
    "price": null,
-   "desc": "Blended with milk and ice, topped with cream. Vanilla or caramel."
+   "desc": "Blended with milk and ice, topped with cream. Pick your flavour."
   },
   {
    "section": "Not coffee",
    "sectionAr": "مش قهوة",
    "category": "Cold & fresh",
    "categoryAr": "ساقع وفريش",
-   "item": "Fruit Frappé",
-   "ar": "فرابيه فواكه",
-   "option": "",
+   "item": "Frappé",
+   "ar": "فرابيه",
+   "option": "White mocha",
    "hot": null,
-   "iced": 150,
+   "iced": 170,
    "price": null,
-   "desc": "Mixed fruit blended thick with ice. Ask what’s in season."
+   "desc": "Blended with milk and ice, topped with cream. Pick your flavour."
+  },
+  {
+   "section": "Not coffee",
+   "sectionAr": "مش قهوة",
+   "category": "Cold & fresh",
+   "categoryAr": "ساقع وفريش",
+   "item": "Frappé",
+   "ar": "فرابيه",
+   "option": "Salted caramel",
+   "hot": null,
+   "iced": 165,
+   "price": null,
+   "desc": "Blended with milk and ice, topped with cream. Pick your flavour."
   },
   {
    "section": "Not coffee",
@@ -452,7 +492,7 @@
    "ar": "ريد بُل",
    "option": "",
    "hot": null,
-   "iced": 120,
+   "iced": 115,
    "price": null,
    "desc": "Served cold, with a glass of ice."
   },
@@ -461,11 +501,11 @@
    "sectionAr": "مش قهوة",
    "category": "Cold & fresh",
    "categoryAr": "ساقع وفريش",
-   "item": "Water",
-   "ar": "مية",
+   "item": "Mineral Water",
+   "ar": "مياه معدنية",
    "option": "",
    "hot": null,
-   "iced": 30,
+   "iced": 20,
    "price": null,
    "desc": "Still mineral water. The first refill there ever was."
   },
@@ -661,7 +701,7 @@
    "option": "",
    "hot": null,
    "iced": null,
-   "price": 140,
+   "price": 175,
    "desc": "Eggs, butter, a little salt. Done right."
   },
   {
@@ -669,90 +709,64 @@
    "sectionAr": "مطبخ",
    "category": "Omelettes",
    "categoryAr": "أومليت",
-   "item": "Mixed Cheese Omelette",
-   "ar": "أومليت مكس تشيز",
-   "option": "",
-   "hot": null,
-   "iced": null,
-   "price": 165,
-   "desc": "Folded around a melting mix of cheeses."
-  },
-  {
-   "section": "Kitchen",
-   "sectionAr": "مطبخ",
-   "category": "Omelettes",
-   "categoryAr": "أومليت",
-   "item": "Avocado Omelette",
-   "ar": "أومليت أفوكادو",
-   "option": "",
-   "hot": null,
-   "iced": null,
-   "price": 185,
-   "desc": "Topped with fresh sliced avocado."
-  },
-  {
-   "section": "Kitchen",
-   "sectionAr": "مطبخ",
-   "category": "Omelettes",
-   "categoryAr": "أومليت",
-   "item": "Turkey Omelette",
-   "ar": "أومليت تركي",
-   "option": "",
-   "hot": null,
-   "iced": null,
-   "price": 175,
-   "desc": "With smoked turkey folded in."
-  },
-  {
-   "section": "Kitchen",
-   "sectionAr": "مطبخ",
-   "category": "Omelettes",
-   "categoryAr": "أومليت",
-   "item": "Bacon Omelette",
-   "ar": "أومليت بيكون",
-   "option": "",
-   "hot": null,
-   "iced": null,
-   "price": 180,
-   "desc": "With crisp bacon folded in."
-  },
-  {
-   "section": "Kitchen",
-   "sectionAr": "مطبخ",
-   "category": "Focaccia",
-   "categoryAr": "فوكاتشا",
-   "item": "Turkey Focaccia",
-   "ar": "فوكاتشا تركي",
+   "item": "Triple Cheese Omelette",
+   "ar": "أومليت تريبل تشيز",
    "option": "",
    "hot": null,
    "iced": null,
    "price": 210,
-   "desc": "Smoked turkey and melted cheese in warm focaccia."
+   "desc": "Folded around three melting cheeses."
   },
   {
    "section": "Kitchen",
    "sectionAr": "مطبخ",
-   "category": "Focaccia",
-   "categoryAr": "فوكاتشا",
-   "item": "Jalapeño Focaccia",
-   "ar": "فوكاتشا هالابينو",
+   "category": "Omelettes",
+   "categoryAr": "أومليت",
+   "item": "Turkey Cheese Omelette",
+   "ar": "أومليت تركي وجبنة",
    "option": "",
    "hot": null,
    "iced": null,
-   "price": 195,
-   "desc": "Melted cheese and jalapeños in warm focaccia. Bring water."
+   "price": 250,
+   "desc": "Smoked turkey and melted cheese folded in."
+  },
+  {
+   "section": "Kitchen",
+   "sectionAr": "مطبخ",
+   "category": "Omelettes",
+   "categoryAr": "أومليت",
+   "item": "Bacon Cheese Omelette",
+   "ar": "أومليت بيكون وجبنة",
+   "option": "",
+   "hot": null,
+   "iced": null,
+   "price": 260,
+   "desc": "Crisp bacon and melted cheese folded in."
+  },
+  {
+   "section": "Kitchen",
+   "sectionAr": "مطبخ",
+   "category": "Omelettes",
+   "categoryAr": "أومليت",
+   "item": "Avocado Mushroom Omelette",
+   "ar": "أفوكادو ومشروم",
+   "option": "",
+   "hot": null,
+   "iced": null,
+   "price": 220,
+   "desc": "Sautéed mushrooms inside, fresh sliced avocado on top."
   },
   {
    "section": "Kitchen",
    "sectionAr": "مطبخ",
    "category": "Salads",
    "categoryAr": "سلطات",
-   "item": "Caesar Salad",
-   "ar": "سلطة سيزر",
+   "item": "Chicken Caesar Salad",
+   "ar": "سلطة سيزر بالفراخ",
    "option": "",
    "hot": null,
    "iced": null,
-   "price": 230,
+   "price": 250,
    "desc": "Romaine, parmesan, croutons and creamy Caesar dressing, with grilled chicken."
   },
   {
@@ -765,60 +779,8 @@
    "option": "",
    "hot": null,
    "iced": null,
-   "price": 220,
+   "price": 350,
    "desc": "Tuna, crisp greens, sweetcorn, olives and a light dressing."
-  },
-  {
-   "section": "Kitchen",
-   "sectionAr": "مطبخ",
-   "category": "Salads",
-   "categoryAr": "سلطات",
-   "item": "Rocca Salad",
-   "ar": "سلطة جرجير",
-   "option": "",
-   "hot": null,
-   "iced": null,
-   "price": 170,
-   "desc": "Peppery rocket, parmesan and a sharp lemon dressing."
-  },
-  {
-   "section": "Kitchen",
-   "sectionAr": "مطبخ",
-   "category": "Salads",
-   "categoryAr": "سلطات",
-   "item": "Mexican Salad",
-   "ar": "سلطة مكسيكي",
-   "option": "",
-   "hot": null,
-   "iced": null,
-   "price": 240,
-   "desc": "Chicken, beans, sweetcorn, peppers and tortilla crunch, with a spicy dressing."
-  },
-  {
-   "section": "Kitchen",
-   "sectionAr": "مطبخ",
-   "category": "Sandwiches",
-   "categoryAr": "ساندوتشات",
-   "item": "Crispy Chicken Sandwich",
-   "ar": "كرسبي تشيكن",
-   "option": "",
-   "hot": null,
-   "iced": null,
-   "price": 235,
-   "desc": "Crispy fried chicken, lettuce and house sauce in a soft bun."
-  },
-  {
-   "section": "Kitchen",
-   "sectionAr": "مطبخ",
-   "category": "Sandwiches",
-   "categoryAr": "ساندوتشات",
-   "item": "Cajun Chicken Sandwich",
-   "ar": "كاجن تشيكن",
-   "option": "",
-   "hot": null,
-   "iced": null,
-   "price": 245,
-   "desc": "Grilled chicken in Cajun spices, with peppers and cheese."
   },
   {
    "section": "Kitchen",
@@ -838,26 +800,26 @@
    "sectionAr": "مطبخ",
    "category": "Sandwiches",
    "categoryAr": "ساندوتشات",
-   "item": "Chicken Pepperoni Sandwich",
-   "ar": "تشيكن بيبروني",
+   "item": "Cajun Chicken Sandwich",
+   "ar": "كاجن تشيكن",
    "option": "",
    "hot": null,
    "iced": null,
-   "price": 225,
-   "desc": "Chicken pepperoni and melted cheese, toasted."
+   "price": 230,
+   "desc": "Grilled chicken in Cajun spices, with peppers and cheese."
   },
   {
    "section": "Kitchen",
    "sectionAr": "مطبخ",
    "category": "Sandwiches",
    "categoryAr": "ساندوتشات",
-   "item": "Smoked Salmon Sandwich",
-   "ar": "سموكد سالمون",
+   "item": "Crispy Chicken Roll",
+   "ar": "كرسبي تشيكن رول",
    "option": "",
    "hot": null,
    "iced": null,
-   "price": 295,
-   "desc": "Smoked salmon, cream cheese, rocket and capers."
+   "price": 230,
+   "desc": "Crispy fried chicken, lettuce and house sauce in a soft roll."
   },
   {
    "section": "Kitchen",
@@ -869,21 +831,8 @@
    "option": "",
    "hot": null,
    "iced": null,
-   "price": 285,
+   "price": 280,
    "desc": "Thin-sliced roast beef, cheese, greens and mustard mayo."
-  },
-  {
-   "section": "Kitchen",
-   "sectionAr": "مطبخ",
-   "category": "Sandwiches",
-   "categoryAr": "ساندوتشات",
-   "item": "Avocado Salmon Croissant",
-   "ar": "كرواسون أفوكادو سالمون",
-   "option": "",
-   "hot": null,
-   "iced": null,
-   "price": 275,
-   "desc": "Our butter croissant filled with smoked salmon and fresh avocado."
   }
  ]
 }
