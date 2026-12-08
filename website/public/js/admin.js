@@ -269,23 +269,114 @@
   let cardQ = '';
   RA.views.cards = async function () {
     loading();
+    let D = null, R = null, saved = null, words = null, pvT = 0, pvN = 0;   // the page's data; the rules being edited, as saved, and in words
+    const clone = o => JSON.parse(JSON.stringify(o)), dirty = () => JSON.stringify(R) !== JSON.stringify(saved);
+    const EARN = [['drink', 'Every drink'], ['item', 'Everything ordered'], ['spend', 'Money spent']];
+    const EARN_P = { drink: 'One stamp for each coffee, tea or other drink. Food does not count.', item: 'One stamp for each thing on the bill: drinks, sandwiches, pastries.', spend: 'One stamp each time the bill reaches the amount you set, whatever is on it.' };
+    const LIM = { min: [0, 100000], per: [1, 100000], cap: [0, 50], rewardMax: [0, 100000] };
+    const gain = () => R.stamps < saved.stamps ? D.cards.filter(c => c.stamps % saved.stamps >= R.stamps).length : 0;   // cards a smaller count fills at once
+    const num = (key, label, hint, unit, show) => `<label class="field"${show ? ` data-for="${show}"` : ''}><span>${label}</span><span class="unit"><input class="input num" type="number" inputmode="numeric" min="${LIM[key][0]}" max="${LIM[key][1]}" step="1" data-r="${key}" value="${R[key]}"><em>${unit}</em></span><small>${hint}</small></label>`;
+    const form = () => `<section class="card js-rules"><div class="card__h"><h2>How the card works</h2><span class="hint js-rstate"></span></div><div class="card__b rules">
+        <div class="rules__f">
+          <div class="set"><div><b>The card is on</b><p>Off: no new cards and no new stamps, and the website and the café screens stop announcing it. Cards people already have stay, and a free drink already earned can still be given.</p></div><div><label class="sw"><input type="checkbox" data-r="on"${R.on ? ' checked' : ''}><i></i><span class="js-onl"></span></label></div></div>
+          <div class="set"><div><b>Stamps for a free drink</b><p>How many stamps fill a card, from 3 to 10. The drink after that is on you.</p></div><div class="step"><button type="button" data-step="-1" aria-label="One stamp less">−</button><output class="num js-stamps" aria-live="polite"></output><button type="button" data-step="1" aria-label="One stamp more">+</button></div></div>
+          <div class="set set--col"><div><b>A stamp is earned for</b><p class="js-earnp"></p></div><div class="seg js-earn" role="group" aria-label="A stamp is earned for">${EARN.map(e => `<button type="button" data-earn="${e[0]}">${e[1]}</button>`).join('')}</div></div>
+          <div class="rules__n">
+            ${num('min', 'Only from this price', 'The price on the menu, before VAT. 0 means every one earns a stamp.', 'EGP', 'drink item')}
+            ${num('per', 'Spend for one stamp', 'Counted on what the customer pays, VAT included.', 'EGP', 'spend')}
+            ${num('cap', 'Most stamps for one order', '0 means no limit.', 'stamps')}
+            ${num('rewardMax', 'Free drink worth up to', 'The menu price of the free drink. 0 means any drink.', 'EGP')}
+          </div>
+          <label class="field"><span>One more line on the card</span><input class="input" maxlength="100" data-r="note" value="${esc(R.note)}" placeholder="For example: Not valid with other offers."><small>Optional. It goes under the rules on the card page and on the back of the Apple Wallet card.</small></label>
+          <div class="rules__go"><button class="btn js-rsave" type="button">Save</button><button class="btn btn--ghost js-rundo" type="button">Undo changes</button></div>
+        </div>
+        <aside class="rules__pv js-pv" aria-label="What customers see"></aside></div></section>`;
+    const pv = () => {
+      const w = words, have = Math.min(2, R.stamps - 1), g = gain(), notes = [];
+      if (R.earn === 'spend') { const n = R.cap ? Math.min(2, R.cap) : 2; notes.push(`A bill of ${Math.round(R.per * 2.5)} EGP earns ${plural(n, 'stamp')}${Math.round(R.per * 0.8) >= 1 ? `; a bill of ${Math.round(R.per * 0.8)} EGP earns none` : ''}.`); }
+      else if (R.min) notes.push(`A ${R.earn === 'item' ? 'thing' : 'drink'} priced ${R.min} EGP or more on the menu earns a stamp; cheaper ones do not.`);
+      if (R.stamps !== saved.stamps) notes.push(`Cards keep their stamps, and every free drink already earned stays earned.${g ? ` ${plural(g, 'card')} will have a free drink ready as soon as you save.` : ''}`);
+      $('.js-pv').innerHTML = `<p class="lbl">What customers see</p>
+        <div class="pvcard${R.on ? '' : ' is-off'}"><img src="/wallet/art/card-${R.stamps}-${have}@2x.png" alt="A card with ${have} of ${R.stamps} stamps" width="375" height="123">
+          <h3>${esc(w.title[0])}<br>${esc(w.title[1])}</h3><p class="ar" lang="ar">${esc(w.ar)}</p><p>${esc(w.how)}.${w.reward ? ' ' + esc(w.reward) : ''}</p>${w.note ? `<p>${esc(w.note)}</p>` : ''}</div>
+        ${R.on ? '' : '<p class="note note--warn"><b>The card is off.</b> The website and the screens will not show it.</p>'}
+        ${notes.map(n => `<p class="note">${n}</p>`).join('')}
+        <p class="hint">An example card with ${have} of ${R.stamps} stamps. The same words go on the card page, the Apple Wallet card, the menu and the screens in the café.</p>`;
+    };
+    const sync = () => {   // the form follows R; the sentences come from the server so they are exactly what customers will read
+      const box = $('.js-rules'); if (!box) return;
+      $('.js-stamps').textContent = R.stamps; $('.js-onl').textContent = R.on ? 'On' : 'Off'; $('.js-earnp').textContent = EARN_P[R.earn];
+      $$('[data-earn]', box).forEach(b => { b.classList.toggle('is-on', b.dataset.earn === R.earn); b.setAttribute('aria-pressed', b.dataset.earn === R.earn); });
+      $$('[data-for]', box).forEach(f => { f.hidden = !f.dataset.for.split(' ').includes(R.earn); });
+      $$('[data-step]', box).forEach(b => { b.disabled = R.stamps + Number(b.dataset.step) < 3 || R.stamps + Number(b.dataset.step) > 10; });
+      const d = dirty(); $('.js-rsave').disabled = !d; $('.js-rundo').disabled = !d; $('.js-rstate').textContent = d ? 'Not saved yet' : '';
+      pv(); clearTimeout(pvT); const n = ++pvN;
+      pvT = setTimeout(() => api('cards', { preview: R }).then(x => { if (n === pvN && $('.js-pv')) { words = x.words; pv(); } }).catch(() => {}), 220);
+    };
+    const wire = () => {
+      const box = $('.js-rules'); if (!box) return;
+      box.oninput = e => {
+        const i = e.target.closest('[data-r]'); if (!i) return; const k = i.dataset.r;
+        if (k === 'on') R.on = i.checked; else if (k === 'note') R.note = i.value.trim().slice(0, 100);
+        else { const v = Math.trunc(Number(i.value)); R[k] = Math.max(LIM[k][0], Math.min(LIM[k][1], Number.isFinite(v) ? v : LIM[k][0])); }
+        sync();
+      };
+      box.addEventListener('change', e => { const i = e.target.closest('input[type=number][data-r]'); if (i) i.value = R[i.dataset.r]; });   // 12.5 or an empty box settles on the number kept
+      box.onclick = async e => {
+        const s = e.target.closest('[data-step]'), a = e.target.closest('[data-earn]');
+        if (s) { R.stamps = Math.max(3, Math.min(10, R.stamps + Number(s.dataset.step))); return sync(); }
+        if (a) { R.earn = a.dataset.earn; return sync(); }
+        if (e.target.closest('.js-rundo')) { R = clone(saved); words = D.words; return void paintRules(); }
+        if (!e.target.closest('.js-rsave')) return;
+        if (R.stamps !== saved.stamps) { const g = gain();
+          if (!await ask(`Change the card to ${R.stamps} stamps?`, `Every card keeps its stamps, and free drinks already earned stay earned.${g ? ` ${plural(g, 'card')} will have a free drink ready straight away.` : ''} Cards in Apple Wallet update by themselves.`, 'Change it')) return; }
+        else if (saved.on && !R.on && !await ask('Switch the Refill Card off?', 'Nobody can get a new card or new stamps until you switch it back on. Free drinks already earned can still be given.', 'Switch it off')) return;
+        try { await api('cards', { rules: R }); R = null; toast('Saved. The card now works this way everywhere.'); await paint(); } catch (x) { oops(x); }
+      };
+    };
+    const paintRules = () => { const old = $('.js-rules'); if (old) { old.outerHTML = form(); wire(); sync(); } };
+    const HIST = h => h.redeem ? 'Free drink given' : h.by === 'bar' ? 'Stamped at the bar' : String(h.by).startsWith('order') ? 'Online order' : String(h.by).startsWith('refund') ? 'Order refunded' : h.by === 'rules' ? 'The card rules changed' : 'Corrected in this panel';
+    const open = async id => {
+      const x = await api('cards?id=' + encodeURIComponent(id)), c = x.card, towards = c.stamps % x.of;
+      const p = drawer(`<div class="drawer__h"><div><h2>${esc(c.name)}</h2><p class="num">${esc(c.code)} · since ${esc(cairoStamp(c.createdAt))}</p></div><button class="icon js-x" type="button" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+        <div class="drawer__b"><img class="pvstrip" src="/wallet/art/card-${x.of}-${c.have}@2x.png" alt="" width="375" height="123">
+          <dl class="dl"><dt>Now</dt><dd>${c.free ? `<b>${plural(c.free, 'free drink')} ready</b>, and ` : ''}${towards} of ${x.of} towards the next</dd><dt>All-time</dt><dd>${plural(c.total, 'stamp')}, ${plural(c.redeemed, 'free drink')} given</dd><dt>Last used</dt><dd>${esc(cairoStamp(c.updatedAt))}</dd><dt>Apple Wallet</dt><dd>${c.inWallet ? 'On their iPhone' : 'Not added'}</dd></dl>
+          <div class="row2"><label class="field"><span>Name</span><input class="input js-cn" maxlength="40" value="${esc(c.name)}"></label><label class="field"><span>Stamps on the card</span><input class="input num js-cs" type="number" inputmode="numeric" min="0" max="999" step="1" value="${c.stamps}"><small>Every ${x.of} is a free drink.</small></label></div>
+          <div><p class="lbl">History</p>${c.history.length ? `<ul class="hist">${c.history.map(h => `<li><time>${esc(cairoStamp(h.at))}</time><span>${HIST(h)}</span><b class="num">${h.d > 0 ? '+' : '−'}${Math.abs(h.d)}</b></li>`).join('')}</ul>` : '<p class="hint">Nothing yet.</p>'}</div>
+          <div class="more"><div class="set"><div><b>Remove this card</b><p>The card and its stamps are deleted for good. The customer can start a new one.</p></div><div><button class="btn btn--bad btn--sm js-crm" type="button">Remove</button></div></div></div></div>
+        <div class="drawer__f"><button class="btn btn--ghost js-x" type="button">Close</button><button class="btn js-csave" type="button">Save</button></div>`);
+      p.onclick = async e => {
+        if (e.target.closest('.js-x')) return closeDrawer();
+        try {
+          if (e.target.closest('.js-csave')) { await api('cards', { id, action: 'set', name: $('.js-cn', p).value.trim(), stamps: Number($('.js-cs', p).value) }); closeDrawer(); toast('Card saved.'); await paint(); }
+          else if (e.target.closest('.js-crm')) { if (!await ask('Remove ' + c.name + '’s card?', `Its ${plural(c.stamps, 'stamp')} will be gone for good. This cannot be undone.`, 'Remove', true)) return; await api('cards', { id, action: 'remove' }); closeDrawer(); toast('Card removed.'); await paint(); }
+        } catch (x) { oops(x); }
+      };
+    };
     const paint = async () => {
       const d = await api('cards'); if (current !== 'cards') return;
-      const q = cardQ.toLowerCase(), list = d.cards.filter(c => !q || (c.code + ' ' + c.name).toLowerCase().includes(q)), s = d.stats;
+      D = d; if (!R || !dirty()) { R = clone(d.rules); words = d.words; } saved = clone(d.rules);
+      const q = cardQ.toLowerCase(), list = d.cards.filter(c => !q || (c.code + ' ' + c.name).toLowerCase().includes(q)), s = d.stats, w = d.words;
       const k = (label, val, sub) => `<div class="card kpi"><p>${label}</p><b class="num">${val}</b><span>${sub}</span></div>`;
-      const dots = c => Array.from({ length: d.of }, (_, i) => `<i style="display:inline-block;width:10px;height:10px;margin-right:4px;border-radius:50%;background:${i < c.have ? 'var(--brown)' : 'rgba(53,35,23,.14)'}"></i>`).join('');
-      view.innerHTML = `<header class="head"><div><h1>Refill Card</h1><p>One stamp per drink. ${d.of} stamps, then the next drink is free.${d.wallet ? '' : ' Apple Wallet is not connected yet, so cards work from the web page only.'}</p></div>
+      const dots = c => Array.from({ length: d.of }, (_, i) => `<i class="dot${i < c.have ? ' is-on' : ''}"></i>`).join('');
+      view.innerHTML = `<header class="head"><div><h1>Refill Card</h1><p>${esc(w.how)}. ${esc(w.short)}.${d.rules.on ? '' : ' <span class="pill pill--warn">Switched off</span>'}${d.wallet ? '' : ' Apple Wallet is not connected yet, so cards work from the web page only.'}</p></div>
           <div class="head__r"><label class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input class="input js-cq" type="search" placeholder="Code or name" value="${esc(cardQ)}" aria-label="Search cards"></label></div></header>
-        <div class="grid g4">${k('Cards', s.cards, s.active + ' used in the last 30 days')}${k('Stamps given', s.stamps, 'One for every drink')}${k('Free drinks claimed', s.redeemed, 'Since the start')}${k('Free drinks waiting', s.waiting, 'Earned, not claimed yet')}</div>
-        <section class="card js-clist">${list.length ? `<div class="scroll"><table class="tbl"><thead><tr><th>Card</th><th>Stamps</th><th class="r hide-s">All-time</th><th class="hide-s">Last used</th><th class="r">Correct</th></tr></thead><tbody>${list.slice(0, 300).map(c =>
-          `<tr data-id="${esc(c.id)}"><td><b>${esc(c.name)}</b><small class="num">${esc(c.code)}</small></td><td>${dots(c)}<small>${c.free ? plural(c.free, 'free drink') + ' ready' : c.have + ' of ' + d.of}</small></td><td class="r num hide-s">${c.total} stamps<small>${c.redeemed} free</small></td><td class="hide-s">${esc(cairoStamp(c.updatedAt))}</td>
-            <td class="r" style="white-space:nowrap"><button class="btn btn--ghost btn--sm" data-a="unstamp" type="button" aria-label="Take one stamp off"${c.stamps ? '' : ' disabled'}>−1</button> <button class="btn btn--ghost btn--sm" data-a="stamp" type="button" aria-label="Add one stamp">+1</button>${c.free ? ' <button class="btn btn--sm" data-a="redeem" type="button">Redeem</button>' : ''}</td></tr>`).join('')}</tbody></table></div>`
+        <div class="grid g4">${k('Cards', s.cards, s.active + ' used in the last 30 days')}${k('Stamps given', s.stamps, esc(w.how))}${k('Free drinks given', s.redeemed, 'Since the start')}${k('Free drinks waiting', s.waiting, 'Earned, not claimed yet')}</div>
+        ${d.canRules ? form() : `<section class="card"><div class="card__h"><h2>How the card works</h2></div><div class="card__b"><p>${esc(w.how)}. ${esc(w.short)}. ${esc(w.reward)} ${esc(w.note)}</p><p class="hint" style="margin-top:8px">Changing this needs the Settings permission.</p></div></section>`}
+        <section class="card js-clist"><div class="card__h"><h2>Cards</h2><span class="hint">Open a card to rename it, set its stamps or remove it</span></div>${list.length ? `<div class="scroll"><table class="tbl"><thead><tr><th>Card</th><th>Stamps</th><th class="r hide-s">All-time</th><th class="hide-s">Last used</th><th class="r">Correct</th></tr></thead><tbody>${list.slice(0, 300).map(c =>
+          `<tr class="go" data-id="${esc(c.id)}"><td><b>${esc(c.name)}</b><small class="num">${esc(c.code)}</small></td><td>${dots(c)}<small>${c.free ? plural(c.free, 'free drink') + ' ready' : c.have + ' of ' + d.of}</small></td><td class="r num hide-s">${c.total} stamps<small>${c.redeemed} free</small></td><td class="hide-s">${esc(cairoStamp(c.updatedAt))}</td>
+            <td class="r" style="white-space:nowrap"><button class="btn btn--ghost btn--sm" data-a="unstamp" type="button" aria-label="Take one stamp off"${c.stamps ? '' : ' disabled'}>−1</button> <button class="btn btn--ghost btn--sm" data-a="stamp" type="button" aria-label="Add one stamp">+1</button>${c.free ? ' <button class="btn btn--sm" data-a="redeem" type="button">Redeem</button>' : ''} <button class="btn btn--ghost btn--sm" data-a="open" type="button">Edit</button></td></tr>`).join('')}</tbody></table></div>`
           : `<p class="empty"><b>${d.cards.length ? 'No card matches' : 'No cards yet'}</b>${d.cards.length ? 'Check the code or the name.' : 'Customers get a card at therefillcafe.com/card or when they order online.'}</p>`}</section>`;
+      wire(); sync();
       let t; $('.js-cq').oninput = e => { clearTimeout(t); t = setTimeout(() => { cardQ = e.target.value.trim(); paint().then(() => { const i = $('.js-cq'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }).catch(oops); }, 250); };
       $('.js-clist').onclick = async e => {
-        const b = e.target.closest('[data-a]'); if (!b) return; const id = b.closest('tr').dataset.id, a = b.dataset.a;
-        if (a === 'redeem' && !await ask('Redeem a free drink?', 'This takes ' + d.of + ' stamps off the card. Do it when you hand over the free drink.', 'Redeem')) return;
-        try { await api('cards', { id, action: a }); toast(a === 'stamp' ? 'Stamp added.' : a === 'unstamp' ? 'Stamp removed.' : 'Free drink redeemed.'); await paint(); } catch (x) { oops(x); }
+        const row = e.target.closest('tr[data-id]'); if (!row) return; const b = e.target.closest('[data-a]'), id = row.dataset.id, a = b ? b.dataset.a : 'open';
+        if (b && b.disabled) return;
+        try {
+          if (a === 'open') return void await open(id);
+          if (a === 'redeem' && !await ask('Redeem a free drink?', 'This takes ' + d.of + ' stamps off the card. Do it when you hand over the free drink.', 'Redeem')) return;
+          await api('cards', { id, action: a }); toast(a === 'stamp' ? 'Stamp added.' : a === 'unstamp' ? 'Stamp removed.' : 'Free drink redeemed.'); await paint();
+        } catch (x) { oops(x); }
       };
     };
     await paint();

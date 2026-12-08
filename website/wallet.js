@@ -3,9 +3,11 @@
    Two passes, one Pass Type ID:
      • Order ticket (eventTicket)  added after paying. Its strip is the Refill cup filling up; when the bar taps
                                    "Ready", the pass updates and the iPhone shows "Order #012: Ready at the bar".
-     • Refill Card (storeCard)     five stamps, the sixth drink is on us. Online orders stamp it automatically
-                                   (one stamp per drink); at the bar, staff scan its QR code on /bar.
+     • Refill Card (storeCard)     so many stamps and the next drink is on us. Online orders stamp it automatically;
+                                   at the bar, staff scan its QR code on /bar.
    The Refill Card also works without Apple Wallet: /card shows it in the browser with the same QR code.
+   Its rules (how many stamps, what earns one, the lowest price or the spend for a stamp) are set by the owner in
+   /admin → Refill Card and kept with the settings (store.js); nothing about them is fixed in this file.
 
    Settings (environment variables, or website/.env locally):
      APPLE_TEAM_ID        Apple Developer Team ID (10 characters, Membership page)
@@ -32,7 +34,9 @@ const W = {
   keyPass: env('APPLE_PASS_KEY_PASSWORD'),
   wwdr: fs.readFileSync(path.join(ROOT, 'wallet', 'AppleWWDRCAG4.pem'), 'utf8'),
 };
-const STAMPS = 5;   // five stamps, the sixth drink is on us
+const store = require('./store');
+const rules = () => store.settings().card;   // { on, stamps, earn, min, per, cap, rewardMax, note }
+const N = () => rules().stamps;              // stamps for a free drink
 const COLORS = { foregroundColor: 'rgb(242, 233, 219)', backgroundColor: 'rgb(101, 61, 38)', labelColor: 'rgb(199, 173, 145)' };
 
 let signer = null;
@@ -53,7 +57,7 @@ function loadSigner() {
 const enabled = () => !!loadSigner();
 
 /* ---------- storage: data/cards.json, data/wallet.json ---------- */
-const DATA = require('./store').DATA;
+const DATA = store.DATA;
 const readJson = (f, d) => { try { return JSON.parse(fs.readFileSync(path.join(DATA, f), 'utf8')); } catch (e) { return d; } };
 const cards = new Map(Object.entries(readJson('cards.json', {})));
 const reg = readJson('wallet.json', { devices: {}, updated: {} });   // devices[lib] = { pushToken, serials: { serial: true } }; updated[serial] = ms
@@ -139,27 +143,29 @@ function orderPass(o, label) {
 }
 
 /* Refill Card */
-const free = c => Math.floor(c.stamps / STAMPS);
-const left = c => c.stamps % STAMPS;
+const free = c => Math.floor(c.stamps / N());
+const left = c => c.stamps % N();
+const nextText = (c, w) => free(c) ? 'Your next drink is on us. Show this card at the bar.'
+  : (w.of - left(c)) + ' more ' + w.unit + (w.of - left(c) === 1 ? '' : 's') + (w.unit === 'drink' ? ' to a free one' : ' to a free drink');
 function cardPass(c) {
-  const f = free(c), have = f ? STAMPS : left(c);
+  const w = store.card(), f = free(c), have = f ? w.of : left(c);
   return pkpass({
     ...base('c-' + c.id, c.passToken, 'Refill Card'),
     barcodes: [{ format: 'PKBarcodeFormatQR', message: 'RFC:' + c.code, messageEncoding: 'iso-8859-1', altText: c.code }],
     storeCard: {
       headerFields: [{ key: 'free', label: 'ON US', value: f ? f + (f > 1 ? ' drinks' : ' drink') : '—', ...(f ? { changeMessage: 'Your next drink is on us ☕' } : {}) }],
       secondaryFields: [
-        { key: 'stamps', label: 'STAMPS', value: have + ' of ' + STAMPS, changeMessage: 'Refill Card: %@ stamps' },
+        { key: 'stamps', label: 'STAMPS', value: have + ' of ' + w.of, changeMessage: 'Refill Card: %@ stamps' },
         { key: 'member', label: 'MEMBER', value: c.name, textAlignment: 'PKTextAlignmentRight' }],
-      auxiliaryFields: [{ key: 'next', label: 'NEXT', value: f ? 'Your next drink is on us. Show this card at the bar.' : (STAMPS - left(c)) + ' more ' + (STAMPS - left(c) === 1 ? 'drink' : 'drinks') + ' to a free one' }],
+      auxiliaryFields: [{ key: 'next', label: 'NEXT', value: w.on || f ? nextText(c, w) : 'The card is taking a short break.' }],
       backFields: [
-        { key: 'b-how', label: 'How it works', value: 'One stamp for every drink. Five stamps and the sixth drink is on us. Order online and the stamps land here by themselves; at the bar, show this card before you pay.' },
-        { key: 'b-ar', label: 'بالعربي', value: 'ختم على كل مشروب. خمس أختام والسادس علينا.' },
+        { key: 'b-how', label: 'How it works', value: [w.how + '.', w.short + '.', w.reward, w.note, 'Order online and the stamps land here by themselves; at the bar, show this card before you pay.'].filter(Boolean).join(' ') },
+        { key: 'b-ar', label: 'بالعربي', value: w.arHow + '. ' + w.ar + '.' },
         { key: 'b-code', label: 'Card code', value: c.code },
-        { key: 'b-total', label: 'Drinks so far', value: String(c.total || 0) },
+        { key: 'b-total', label: w.unit === 'drink' ? 'Drinks so far' : 'Stamps so far', value: String(c.total || 0) },
         { key: 'b-web', label: 'Your card online', value: W.site + '/card', attributedValue: `<a href="${W.site}/card">therefillcafe.com/card</a>` }],
     },
-  }, [['icon', 'icon'], ['logo', 'logo'], ['strip', 'card-' + Math.min(have, STAMPS)]]);
+  }, [['icon', 'icon'], ['logo', 'logo'], ['strip', 'card-' + w.of + '-' + have]]);
 }
 
 /* ---------- APNs: tell iPhones that a pass changed ---------- */
@@ -203,14 +209,26 @@ function stamp(c, n, by) {
   saveCards(); push('c-' + c.id);
 }
 function redeem(c, by) {
-  if (c.stamps < STAMPS) return false;
-  c.stamps -= STAMPS; c.redeemed = (c.redeemed || 0) + 1; c.updatedAt = new Date().toISOString();
-  c.history.push({ at: c.updatedAt, d: -STAMPS, by, redeem: true }); saveCards(); push('c-' + c.id); return true;
+  const n = N(); if (c.stamps < n) return false;
+  c.stamps -= n; c.redeemed = (c.redeemed || 0) + 1; c.updatedAt = new Date().toISOString();
+  c.history.push({ at: c.updatedAt, d: -n, by, redeem: true }); c.history = c.history.slice(-100); saveCards(); push('c-' + c.id); return true;
 }
 const same = (a, b) => { a = Buffer.from(String(a || '')); b = Buffer.from(String(b || '')); return a.length === b.length && a.length > 0 && crypto.timingSafeEqual(a, b); };
 const cardFor = (id, token) => { const c = cards.get(String(id || '')); return c && same(c.token, token) ? c : null; };
-const publicCard = c => ({ id: c.id, code: c.code, name: c.name, stamps: c.stamps, have: free(c) ? STAMPS : left(c), free: free(c), of: STAMPS, total: c.total || 0, wallet: enabled() });
-const drinks = o => o.items.reduce((s, l) => s + (l.temp ? l.qty : 0), 0);
+const publicCard = c => {
+  const w = store.card(), f = free(c), have = f ? w.of : left(c);
+  return { id: c.id, code: c.code, name: c.name, stamps: c.stamps, have, free: f, of: w.of, total: c.total || 0, wallet: enabled(),
+    on: w.on, art: '/wallet/art/card-' + w.of + '-' + have + '@2x.png', next: nextText(c, w).replace(/[^.]$/, '$&.'), unit: w.unit, earn: w.earn, per: w.per, how: w.how, reward: w.reward, note: w.note };
+};
+/* How many stamps something earns under the owner's rules. A drink is a line with a hot/iced choice; prices are the
+   menu's own (before VAT), the spend is what was paid. */
+const capped = n => { const r = rules(); return r.cap ? Math.min(n, r.cap) : n; };
+function earned(o) {
+  const r = rules(); if (!r.on) return 0;
+  if (r.earn === 'spend') return capped(Math.floor((Number(o.total) || 0) / r.per));
+  return capped(o.items.reduce((s, l) => s + ((r.earn === 'item' || l.temp) && (l.base != null ? l.base : l.unit) >= r.min ? l.qty : 0), 0));
+}
+const given = o => o.stampsGiven != null ? o.stampsGiven : earned(o);   // what a stamped order really got, whatever the rules are today
 
 /* ---------- HTTP ---------- */
 const HEAD = { 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store' };
@@ -281,8 +299,9 @@ function handle(req, res, p, url, staffOk) {
     try { sendPass(res, cardPass(c), 'refill-card'); } catch (e) { console.error('[wallet] ' + e.message); json(res, 500, { error: 'Could not make the pass.' }); }
     return true;
   }
-  if ((m = /^\/wallet\/art\/(card-[0-5]|order-(?:making|ready|done))@2x\.png$/.exec(p))) {
-    res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=604800', 'X-Content-Type-Options': 'nosniff' }); res.end(art(m[1] + '@2x.png')); return true;
+  if ((m = /^\/wallet\/art\/(card-(?:[3-9]|10)-(?:\d|10)|card-[0-5]|order-(?:making|ready|done))@2x\.png$/.exec(p))) {
+    let png; try { png = art(m[1].replace(/^card-(\d)$/, 'card-5-$1') + '@2x.png'); } catch (e) { return empty(res, 404), true; }   // card-3 is the old name of card-5-3
+    res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=604800', 'X-Content-Type-Options': 'nosniff' }); res.end(png); return true;
   }
 
   /* the Refill Card for customers */
@@ -294,12 +313,15 @@ function handle(req, res, p, url, staffOk) {
       if (!b) return json(res, 400, { error: 'Bad request' });
       const name = String(b.name || '').replace(/[\u0000-\u001f<>]/g, ' ').trim().slice(0, 40);
       let c = b.id ? cardFor(b.id, b.token) : null;
-      if (!c) { if (name.length < 2) return json(res, 400, { error: 'Add your first name.' }); c = createCard(name); }
+      if (!c) {
+        if (!rules().on) return json(res, 403, { error: 'The Refill Card is taking a short break, so no new cards for now.' });
+        if (name.length < 2) return json(res, 400, { error: 'Add your first name.' }); c = createCard(name);
+      }
       let added = 0;
-      if (b.order) {   // claim the stamps of a paid online order (once)
+      if (b.order && rules().on) {   // claim the stamps of a paid online order (once)
         const o = O.get(String(b.order));
         if (o && same(o.token, b.orderToken) && ['paid', 'ready', 'collected'].includes(o.status) && !o.stamped) {
-          added = drinks(o); o.stamped = true; o.cardId = c.id; O.save(); if (added) stamp(c, added, 'order ' + o.id);
+          added = earned(o); o.stamped = true; o.stampsGiven = added; o.cardId = c.id; O.save(); if (added) stamp(c, added, 'order ' + o.id);
         }
       }
       json(res, 200, { ...publicCard(c), token: c.token, added });
@@ -331,7 +353,15 @@ function handle(req, res, p, url, staffOk) {
     if (req.method === 'GET') { const c = find(url.searchParams.get('code')); return json(res, c ? 200 : 404, c ? publicCard(c) : { error: 'No card with that code.' }), true; }
     body(req, 1024, b => {
       const c = b && find(b.code); if (!c) return json(res, 404, { error: 'No card with that code.' });
-      if (b.action === 'stamp') { const n = Math.max(1, Math.min(10, Math.trunc(Number(b.n) || 1))); stamp(c, n, 'bar'); return json(res, 200, publicCard(c)); }
+      if (b.action === 'stamp') {
+        const r = rules(); let n;
+        if (!r.on) return json(res, 409, { error: 'The Refill Card is paused in the admin panel. A free drink already earned can still be given.' });
+        if (r.earn === 'spend' && b.amount != null) {   // the bar types the bill, the rules turn it into stamps
+          const amount = Number(b.amount); if (!(amount > 0 && amount < 1e6)) return json(res, 400, { error: 'Type the bill amount in EGP.' });
+          n = capped(Math.floor(amount / r.per)); if (!n) return json(res, 409, { error: `No stamp yet: one stamp for every ${r.per} EGP.` });
+        } else n = capped(Math.max(1, Math.min(10, Math.trunc(Number(b.n) || 1))));
+        stamp(c, n, 'bar'); return json(res, 200, { ...publicCard(c), added: n });
+      }
       if (b.action === 'redeem') { if (!redeem(c, 'bar')) return json(res, 409, { error: 'Not enough stamps yet.' }); return json(res, 200, { ...publicCard(c), redeemed: true }); }
       json(res, 400, { error: 'Unknown action' });
     });
@@ -343,23 +373,60 @@ function handle(req, res, p, url, staffOk) {
 /* hooks from the orders module */
 function attach(orders) {
   O = orders;
-  orders.on('change', o => { if (o.passToken) push('o-' + o.id); });
+  orders.on('change', o => {
+    if (o.passToken) push('o-' + o.id);
+    if (o.status === 'refunded' && o.stampsGiven > 0 && o.cardId) {   // a refunded order gives its stamps back
+      const c = cards.get(o.cardId), n = c ? Math.min(c.stamps, o.stampsGiven) : 0; o.stampsGiven = 0; O.save();
+      if (n) { c.stamps -= n; c.total = Math.max(0, (c.total || 0) - n); c.updatedAt = new Date().toISOString(); c.history.push({ at: c.updatedAt, d: -n, by: 'refund ' + o.id }); c.history = c.history.slice(-100); saveCards(); push('c-' + c.id); }
+    }
+  });
   orders.on('paid', o => {   // online orders stamp the card they were placed with
-    if (o.cardId && !o.stamped) { const c = cards.get(o.cardId); if (c) { o.stamped = true; O.save(); const n = drinks(o); if (n) stamp(c, n, 'order ' + o.id); } }
+    if (o.cardId && !o.stamped && rules().on) { const c = cards.get(o.cardId); if (c) { const n = earned(o); o.stamped = true; o.stampsGiven = n; O.save(); if (n) stamp(c, n, 'order ' + o.id); } }
   });
 }
 const verifyCard = (id, token) => !!cardFor(id, token);
-const orderCardInfo = o => { const c = o.cardId && cards.get(o.cardId); return c ? { stamped: !!o.stamped, added: drinks(o), card: publicCard(c) } : { stamped: false, added: drinks(o) }; };
+const orderCardInfo = o => { const c = o.cardId && cards.get(o.cardId), added = o.stamped ? given(o) : earned(o); return c ? { stamped: !!o.stamped, added, card: publicCard(c) } : { stamped: false, added }; };
 
 /* for /admin: every card, and a correction made by the owner */
-const adminCards = () => [...cards.values()].map(c => ({ id: c.id, code: c.code, name: c.name, stamps: c.stamps, have: free(c) ? STAMPS : left(c), free: free(c), total: c.total || 0, redeemed: c.redeemed || 0,
-  createdAt: c.createdAt, updatedAt: c.updatedAt || c.createdAt }));
-function adminCard(id, action) {
+const adminRow = c => ({ id: c.id, code: c.code, name: c.name, stamps: c.stamps, have: free(c) ? N() : left(c), free: free(c), total: c.total || 0, redeemed: c.redeemed || 0,
+  createdAt: c.createdAt, updatedAt: c.updatedAt || c.createdAt });
+const adminCards = () => [...cards.values()].map(adminRow);
+const adminCardDetail = id => { const c = cards.get(String(id || '')); return c ? { ...adminRow(c), inWallet: Object.values(reg.devices).some(d => d.serials['c-' + c.id]), history: (c.history || []).slice(-40).reverse() } : null; };
+/* The owner changed the rules. With a new stamp count, every free drink already earned stays earned and the stamps
+   towards the next one are kept as they are; then every card in an iPhone's Wallet is told to fetch its new face. */
+function rulesChanged(was) {
+  const n = N();
+  if (was && was !== n) {
+    const at = new Date().toISOString();
+    for (const c of cards.values()) {
+      const to = Math.floor(c.stamps / was) * n + c.stamps % was;
+      if (to !== c.stamps) { c.history.push({ at, d: to - c.stamps, by: 'rules' }); c.history = c.history.slice(-100); c.stamps = to; }
+    }
+    saveCards();
+  }
+  new Set(Object.values(reg.devices).flatMap(d => Object.keys(d.serials)).filter(s => s.startsWith('c-') && cards.has(s.slice(2)))).forEach(push);
+}
+function adminCard(id, action, b) {
   const c = cards.get(String(id || '')); if (!c) return null;
+  if (action === 'set') {   // the owner corrects a card: its name, its stamps
+    const name = b.name == null ? c.name : String(b.name).replace(/[\u0000-\u001f<>]/g, ' ').trim().slice(0, 40), to = b.stamps == null ? c.stamps : Number(b.stamps);
+    if (name.length < 2) throw store.fail('A card needs a name of at least two letters.');
+    if (!Number.isInteger(to) || to < 0 || to > 999) throw store.fail('Stamps must be a whole number from 0 to 999.');
+    const d = to - c.stamps, was = c.name; if (!d && name === was) return { card: c, lines: [] };
+    c.name = name; c.stamps = to; c.total = Math.max(0, (c.total || 0) + d); c.updatedAt = new Date().toISOString();
+    if (d) { c.history.push({ at: c.updatedAt, d, by: 'admin' }); c.history = c.history.slice(-100); }
+    saveCards(); push('c-' + c.id);
+    return { card: c, lines: [name !== was && `renamed ${was} → ${name}`, d && `stamps set to ${to} (${d > 0 ? '+' : ''}${d})`].filter(Boolean) };
+  }
+  if (action === 'remove') {
+    cards.delete(c.id); saveCards();
+    for (const [lib, d] of Object.entries(reg.devices)) if (d.serials['c-' + c.id]) { delete d.serials['c-' + c.id]; if (!Object.keys(d.serials).length) delete reg.devices[lib]; }
+    delete reg.updated['c-' + c.id]; saveReg(); return c;
+  }
   if (action === 'stamp') stamp(c, 1, 'admin');
   else if (action === 'unstamp') { if (c.stamps < 1) return false; c.stamps -= 1; c.total = Math.max(0, (c.total || 0) - 1); c.updatedAt = new Date().toISOString(); c.history.push({ at: c.updatedAt, d: -1, by: 'admin' }); saveCards(); push('c-' + c.id); }
   else if (action === 'redeem') { if (!redeem(c, 'admin')) return false; }
   else return null;
   return c;
 }
-module.exports = { handle, attach, enabled, verifyCard, orderCardInfo, adminCards, adminCard, STAMPS, _test: { zip, crc32, orderPass, cardPass, createCard, W } };
+module.exports = { handle, attach, enabled, verifyCard, orderCardInfo, adminCards, adminCard, adminCardDetail, rulesChanged, earned, _test: { zip, crc32, orderPass, cardPass, createCard, W } };

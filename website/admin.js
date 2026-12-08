@@ -310,15 +310,27 @@ function handle(req, res, p, url) {
   if (act === 'image' && post) { body(req, 9 * 1024 * 1024, b => guard(() => { if (!b) throw store.fail('That photo is too large.'); json(res, 200, { img: store.saveImage(b.large, b.small) }); })); return true; }
 
   if (act === 'cards' && !post) return guard(() => {
+    const one = url.searchParams.get('id');
+    if (one) { const c = wallet.adminCardDetail(one); if (!c) throw store.fail('Card not found.'); return json(res, 200, { card: c, of: store.card().of }); }
     const list = wallet.adminCards().sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt))), month = new Date(Date.now() - 30 * 864e5).toISOString();
-    json(res, 200, { of: wallet.STAMPS, wallet: wallet.enabled(), cards: list.slice(0, 1000), stats: { cards: list.length, active: list.filter(c => c.updatedAt > month).length,
+    json(res, 200, { of: store.card().of, rules: store.settings().card, words: store.card(), canRules: accounts.can(me, 'settings'), wallet: wallet.enabled(), cards: list.slice(0, 1000), stats: { cards: list.length, active: list.filter(c => c.updatedAt > month).length,
       stamps: list.reduce((s, c) => s + c.total, 0), redeemed: list.reduce((s, c) => s + c.redeemed, 0), waiting: list.reduce((s, c) => s + c.free, 0) } });
   }), true;
-  if (act === 'cards' && post) { body(req, 1024, b => guard(() => {
-    const c = b && wallet.adminCard(b.id, String(b.action || ''));
-    if (c === false) throw store.fail(b.action === 'redeem' ? 'Not enough stamps for a free drink yet.' : 'This card has no stamps to take off.');
-    if (!c) throw store.fail('Card not found.');
-    store.log('card', [`Refill Card ${c.code}: ${b.action === 'stamp' ? 'stamp added' : b.action === 'unstamp' ? 'stamp removed' : 'free drink redeemed'}`]);
+  if (act === 'cards' && post) { body(req, 2048, b => guard(() => {
+    b = b || {};
+    if (b.preview) return json(res, 200, { words: store.cardPreview(b.preview) });   // the sentences for rules that are not saved yet
+    if (b.rules) {   // the owner changes how the card works
+      if (!accounts.can(me, 'settings')) throw Object.assign(store.fail('Changing how the card works needs the Settings permission.'), { status: 403 });
+      const was = store.settings().card.stamps, s = store.saveSettings({ card: b.rules });
+      wallet.rulesChanged(was);
+      return json(res, 200, { ok: true, rules: s.card, words: store.card() });
+    }
+    const action = String(b.action || ''), out = wallet.adminCard(b.id, action, b);
+    if (out === false) throw store.fail(action === 'redeem' ? 'Not enough stamps for a free drink yet.' : 'This card has no stamps to take off.');
+    if (!out) throw store.fail('Card not found.');
+    if (action === 'set') { if (out.lines.length) store.log('card', [`Refill Card ${out.card.code}: ${out.lines.join(', ')}`]); }
+    else if (action === 'remove') store.log('card', [`Refill Card ${out.code} (${out.name}) removed; it had ${out.stamps} ${out.stamps === 1 ? 'stamp' : 'stamps'}`]);
+    else store.log('card', [`Refill Card ${out.code}: ${action === 'stamp' ? 'stamp added' : action === 'unstamp' ? 'stamp removed' : 'free drink redeemed'}`]);
     json(res, 200, { ok: true });
   })); return true; }
 

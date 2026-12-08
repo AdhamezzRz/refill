@@ -68,9 +68,12 @@
     current = c;
     $('.js-rc-res').innerHTML = !c ? '<p class="bar__err">' + esc(msg) + '</p>' :
       '<div class="rcb__who"><b>' + esc(c.name) + '</b><span>' + esc(c.code) + '</span></div>' +
-      '<img src="/wallet/art/card-' + Math.min(c.have, 5) + '@2x.png" alt="" class="rcb__strip">' +
+      '<img src="' + esc(c.art) + '" alt="" class="rcb__strip">' +
       '<p class="rcb__state">' + (c.free ? '<b>' + c.free + ' free drink' + (c.free > 1 ? 's' : '') + ' ready</b>' : c.have + ' of ' + c.of + ' stamps') + (msg ? ' · ' + esc(msg) : '') + '</p>' +
-      '<div class="rcb__btns"><button class="btn" data-rc="stamp" data-n="1">+1 stamp</button><button class="btn btn--ghost" data-rc="stamp" data-n="2">+2</button><button class="btn btn--ghost" data-rc="stamp" data-n="3">+3</button>' +
+      '<p class="rcb__rule">' + esc(c.on ? [c.how + '.', c.reward].filter(Boolean).join(' ') : 'The Refill Card is paused in the admin panel: no new stamps. A free drink already earned can still be given.') + '</p>' +
+      '<div class="rcb__btns">' + (!c.on ? '' : c.earn === 'spend'   // stamps by the bill: the bar types what was paid, the rules do the sum
+        ? '<form class="rcb__bill js-rc-bill"><input class="field" name="amount" type="number" inputmode="decimal" min="1" step="any" placeholder="Bill in EGP" required><button class="btn" type="submit">Stamp</button></form>'
+        : '<button class="btn" data-rc="stamp" data-n="1">+1 stamp</button><button class="btn btn--ghost" data-rc="stamp" data-n="2">+2</button><button class="btn btn--ghost" data-rc="stamp" data-n="3">+3</button>') +
       (c.free ? '<button class="btn rcb__redeem" data-rc="redeem">Give the free drink</button>' : '') + '</div>';
   }
   function rcFind(code) {
@@ -98,14 +101,21 @@
   $('.js-rc-open').addEventListener('click', rcOpen);
   $('.js-rc-close').addEventListener('click', rcClose);
   $('.js-rc-form').addEventListener('submit', function (e) { e.preventDefault(); var v = e.target.code.value.trim(); if (v) rcFind(v); });
-  $('.js-rc-res').addEventListener('click', function (e) {
-    var b = e.target.closest('[data-rc]'); if (!b || !current) return; b.disabled = true;
-    fetch('/api/bar/card', { method: 'POST', headers: { 'x-staff-key': key, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ code: current.code, action: b.getAttribute('data-rc'), n: +b.getAttribute('data-n') || 1 }) })
+  function rcDo(what) {
+    what.code = current.code;
+    fetch('/api/bar/card', { method: 'POST', headers: { 'x-staff-key': key, 'Content-Type': 'application/json' }, body: JSON.stringify(what) })
       .then(function (r) { return r.json().then(function (j) {
         if (!r.ok) return rcShow(current, j.error);
-        rcShow(j, j.redeemed ? 'Free drink given' : 'Stamped');
+        rcShow(j, j.redeemed ? 'Free drink given' : '+' + j.added + (j.added === 1 ? ' stamp' : ' stamps'));
       }); });
+  }
+  $('.js-rc-res').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-rc]'); if (!b || !current) return; b.disabled = true;
+    rcDo({ action: b.getAttribute('data-rc'), n: +b.getAttribute('data-n') || 1 });
+  });
+  $('.js-rc-res').addEventListener('submit', function (e) {
+    var f = e.target.closest('.js-rc-bill'); if (!f || !current) return; e.preventDefault();
+    rcDo({ action: 'stamp', amount: Number(f.amount.value) });
   });
 
   document.addEventListener('pointerdown', function () { try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); } catch (e) { /* */ } }, { once: true });

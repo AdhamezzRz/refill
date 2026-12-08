@@ -1,7 +1,8 @@
 /* REFILL · in-store menu screens. Two portrait 43" TVs behind the bar: /screen/1 (drinks) and /screen/2 (bakehouse & kitchen).
    Everything is a function of time, render(t), on one 72-second loop:
      0–26 s   page A   (screen 1: coffee · screen 2: bakehouse)
-    26–36 s   takeover across both screens: the Refill Card, six cups filling
+    26–36 s   takeover across both screens: the Refill Card, its cups filling (as many stamps as the owner set in
+              /admin, in their words; when the card is switched off there, "order ahead" plays here instead)
     36–62 s   page B   (screen 1: not coffee · screen 2: kitchen)
     62–72 s   takeover across both screens: order ahead, skip the line
    Above each menu there is a stage with no frame around it. One item at a time steps onto it: its photo floats in, the
@@ -287,19 +288,26 @@
       '<g fill="none" stroke="#f2e9db" stroke-width="5"><path d="M6.2 3.36H93.8"/><path d="M13.36 55.52V23.68H86.64V55.52A36.64 36.64 0 0 1 13.36 55.52Z"/></g></svg>';
   }
   function qr(text) { if (!window.qrcode) return ''; var x = window.qrcode(0, 'M'); x.addData(text); x.make(); return x.createSvgTag({ cellSize: 8, margin: 0, scalable: true }); }
-  var CUPX = [250, 540, 830, 1330, 1620, 1910];
+  /* The card as the owner set it: K.of stamps and one cup on us, half of the row on each screen (five stamps: three and three). */
+  var K = M.card || { on: true, of: 5, title: ['Five cups.', 'The sixth is on us.'], ar: 'خمس أختام، والسادس علينا', how: 'One stamp for every drink' };
+  var NC = K.of + 1, LEFTN = Math.ceil(NC / 2), CSTEP = Math.min(290, 960 / LEFTN), CSIZE = Math.round(Math.min(230, CSTEP * 0.8)), CTOP = 760 + (230 - CSIZE) / 2, CK = Math.max(CSIZE / 230, 0.72);
+  var CUPX = []; for (var ci = 0; ci < NC; ci++) CUPX.push(ci < LEFTN ? 540 + (ci - (LEFTN - 1) / 2) * CSTEP : 1620 + (ci - LEFTN - (NC - LEFTN - 1) / 2) * CSTEP);
+  var CFILL = Math.min(0.7, 3.5 / (NC - 1));   // seconds between one cup filling and the next: the row is always full by 5 s
+  var tkEsc = function (s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;'); };
+  var tkFit = function (s) { return Math.min(200, Math.round(2100 / Math.max(1, s.length))); };   // script lines stay inside one screen
+  var T1A = K.title[0], T1B = (K.title[1].charAt(0).toLowerCase() + K.title[1].slice(1)).split(' is on us');
   var tk1 = $('.js-tk1'); tk1.className = 'tk tk--card js-tk1';
   tk1.innerHTML = '<div class="tk__w">' +
     '<p class="abs tk__kick" style="left:0;width:1080px;top:150px;text-align:center;color:#c7ad91">The Refill Card</p>' +
-    '<p class="abs tk__script t1-a" style="left:0;width:1080px;top:260px;text-align:center">Five cups.</p>' +
-    '<p class="abs tk__script t1-b" style="left:1080px;width:1080px;top:170px;text-align:center;line-height:1.05">the sixth<br>is on us.</p>' +
+    '<p class="abs tk__script t1-a" style="left:0;width:1080px;top:260px;text-align:center;font-size:' + tkFit(T1A) + 'px">' + tkEsc(T1A) + '</p>' +
+    '<p class="abs tk__script t1-b" style="left:1080px;width:1080px;top:170px;text-align:center;line-height:1.05;font-size:' + tkFit(T1B[0]) + 'px">' + tkEsc(T1B[0]) + '<br>is on us.</p>' +
     CUPX.map(function (x, i) {
-      return '<div class="cupx t1-cup" style="left:' + (x - 115) + 'px;top:760px">' + cupSvg('tc' + i) + '</div>' +
-        (i < 5 ? '<p class="abs t1-num" style="left:' + (x - 60) + 'px;width:120px;top:1010px;text-align:center;font:700 22px/1 Montserrat;letter-spacing:.3em;color:#c7ad91">0' + (i + 1) + '</p>'
-          : '<p class="abs t1-onus" style="left:' + (x - 140) + 'px;width:280px;top:990px;text-align:center;font:400 84px/1 Script;color:#f2e9db">on us</p>');
+      return '<div class="cupx t1-cup" style="left:' + (x - CSIZE / 2) + 'px;top:' + CTOP + 'px;width:' + CSIZE + 'px;height:' + CSIZE + 'px">' + cupSvg('tc' + i) + '</div>' +
+        (i < NC - 1 ? '<p class="abs t1-num" style="left:' + (x - 60) + 'px;width:120px;top:' + (CTOP + CSIZE + 20) + 'px;text-align:center;text-indent:.3em;font:700 ' + Math.round(22 * CK) + 'px/1 Montserrat;letter-spacing:.3em;color:#c7ad91">' + (i < 9 ? '0' : '') + (i + 1) + '</p>'
+          : '<p class="abs t1-onus" style="left:' + (x - 140) + 'px;width:280px;top:' + (CTOP + CSIZE) + 'px;text-align:center;font:400 ' + Math.round(84 * CK) + 'px/1 Script;color:#f2e9db">on us</p>');
     }).join('') +
-    '<p class="abs ar t1-ar" style="left:0;width:1080px;top:1240px;text-align:center;color:#f2e9db">خمس أختام، والسادس علينا</p>' +
-    '<p class="abs tk__p t1-p" style="left:140px;width:800px;top:1360px;text-align:center;color:rgba(242,233,219,.8)">One stamp for every drink. Ask at the bar, or scan to get your card.</p>' +
+    '<p class="abs ar t1-ar" style="left:0;width:1080px;top:1240px;text-align:center;color:#f2e9db">' + tkEsc(K.ar) + '</p>' +
+    '<p class="abs tk__p t1-p" style="left:140px;width:800px;top:1360px;text-align:center;color:rgba(242,233,219,.8)">' + tkEsc(K.how) + '. Ask at the bar, or scan to get your card.</p>' +
     '<div class="qr t1-qr" style="left:' + (1620 - 230) + 'px;top:1180px;width:460px">' + qr('https://therefillcafe.com/card') + '<p>THEREFILLCAFE.COM/CARD</p></div>' +
     '<p class="abs tk__kick" style="left:1080px;width:1080px;top:1780px;text-align:center;color:#c7ad91">Works in Apple Wallet</p>' +
     '<p class="abs tk__kick" style="left:0;width:1080px;top:1780px;text-align:center;color:#c7ad91">REFILL · El Shorouk</p></div>';
@@ -443,13 +451,13 @@
     }
 
     /* takeovers: a pour-down reveal in, and out */
-    [[tk1, 26], [tk2, 62]].forEach(function (x, n) {
-      var el = x[0], a = x[1], l = t - a;
-      if (l < 0 || l > 10) { el.style.visibility = 'hidden'; return; }
+    (K.on ? [[tk1, [26], renderCard], [tk2, [62], renderOrder]] : [[tk1, [], renderCard], [tk2, [26, 62], renderOrder]]).forEach(function (x) {
+      var el = x[0], l = -1; x[1].forEach(function (a) { if (t - a >= 0 && t - a <= 10) l = t - a; });
+      if (l < 0) { el.style.visibility = 'hidden'; return; }
       el.style.visibility = 'visible';
       var inn = inOut(l / 0.9), out = inOut((l - 9.1) / 0.9);
       el.style.clipPath = l < 9.1 ? 'inset(0 0 ' + ((1 - inn) * 100).toFixed(2) + '% 0)' : 'inset(' + (out * 100).toFixed(2) + '% 0 0 0)';
-      if (n === 0) renderCard(l); else renderOrder(l);
+      x[2](l);
     });
   }
   function fade(sel, root, l, a, d, dy) {
@@ -461,11 +469,11 @@
   function renderCard(l) {
     fade('.t1-a', tk1, l, 0.5); fade('.t1-b', tk1, l, 0.8); fade('.t1-ar, .t1-p', tk1, l, 6.0); fade('.t1-num', tk1, l, 1.0, 0.6, 12);
     [].forEach.call(tk1.querySelectorAll('.t1-cup'), function (c, i) {
-      var start = 1.4 + i * 0.7, f = inOut((l - start) / 0.55), y = 88.8 - (88.8 - 27.04) * (i === 5 ? 1 : 0.86) * f;
+      var last = i === NC - 1, start = 1.4 + i * CFILL, f = inOut((l - start) / 0.55), y = 88.8 - (88.8 - 27.04) * (last ? 1 : 0.86) * f;
       c.querySelector('.liq').setAttribute('y', y.toFixed(2));
-      var pop = i === 5 ? 1 + 0.08 * Math.sin(clamp((l - start - 0.4) / 0.6, 0, 1) * Math.PI) : 1;
+      var pop = last ? 1 + 0.08 * Math.sin(clamp((l - start - 0.4) / 0.6, 0, 1) * Math.PI) : 1;
       c.style.transform = 'scale(' + pop.toFixed(3) + ')';
-      if (i === 5) c.querySelector('.glow').setAttribute('opacity', (0.22 * win(l, start + 0.3, 0.8)).toFixed(3));
+      if (last) c.querySelector('.glow').setAttribute('opacity', (0.22 * win(l, start + 0.3, 0.8)).toFixed(3));
     });
     var on = tk1.querySelector('.t1-onus'), e = win(l, 5.2, 0.7); on.style.opacity = e; on.style.transform = 'scale(' + (0.8 + 0.2 * e).toFixed(3) + ')';
     var qe = win(l, 1.6, 0.9), qq = tk1.querySelector('.t1-qr'); qq.style.opacity = qe; qq.style.transform = 'translateY(' + ((1 - qe) * 40).toFixed(1) + 'px)';

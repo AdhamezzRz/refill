@@ -235,6 +235,7 @@ function publicJs() {
     s.groups = s.groups.filter(g => g.items.length);
   });
   m.extras = (m.extras || []).filter(x => !x.off).map(x => ({ id: x.id, name: x.name, ar: x.ar, price: x.price, groups: x.groups, items: x.items }));
+  m.card = card();   // the Refill Card as the in-store screens announce it
   /* v: changes when what the public sees changes, or when a deploy changes the screen page itself. The in-store screens watch it. */
   const json = JSON.stringify(m), v = crypto.createHash('sha1').update(json).digest('hex').slice(0, 12) + '.' + BUILD;
   const body = '/* REFILL menu, live. Edited at /admin. */\nwindow.MENU = ' + json + ';\nwindow.MENU.v = ' + JSON.stringify(v) + ';\n';
@@ -260,14 +261,54 @@ const DEFAULTS = () => ({
   paused: false, pausedNote: '',                                   // pause online ordering without closing the site
   hours: { open: base.hours.open, close: base.hours.close },       // minutes after midnight, Cairo time
   anyHour: yes(process.env.ORDERS_BEFORE_OPENING),                 // take orders outside opening hours (for a test order)
+  card: CARD,
 });
+/* The Refill Card, as the owner sets it in /admin → Refill Card */
+const CARD = {
+  on: true,        // off: no new cards and no new stamps; cards people already have stay, and free drinks can still be given
+  stamps: 5,       // stamps for a free drink (3 to 10)
+  earn: 'drink',   // a stamp for every 'drink', every 'item' (food too), or every `per` EGP of an order ('spend')
+  min: 0,          // 'drink' / 'item': only ones priced at least this on the menu (EGP); 0 = every one
+  per: 150,        // 'spend': EGP paid for one stamp
+  cap: 0,          // the most stamps one order can earn; 0 = no limit
+  rewardMax: 0,    // the free drink can be any drink up to this menu price (EGP); 0 = any drink
+  note: '',        // one more line on the card, e.g. "Not valid with other offers."
+};
+const EARN = ['drink', 'item', 'spend'];
+function cardRules(s) {
+  s = s && typeof s === 'object' ? s : {};
+  const int = (v, lo, hi, d) => { v = Math.trunc(Number(v)); return v >= lo && v <= hi ? v : d; };
+  return { on: typeof s.on === 'boolean' ? s.on : CARD.on, stamps: int(s.stamps, 3, 10, CARD.stamps), earn: EARN.includes(s.earn) ? s.earn : CARD.earn,
+    min: int(s.min, 0, 100000, CARD.min), per: int(s.per, 1, 100000, CARD.per), cap: int(s.cap, 0, 50, CARD.cap), rewardMax: int(s.rewardMax, 0, 100000, CARD.rewardMax), note: str(s.note, 100) };
+}
 let saved = read('settings.json', {});
 function settings() {
   const d = DEFAULTS(), s = saved || {};
   const h = s.hours && Number.isInteger(s.hours.open) && Number.isInteger(s.hours.close) ? s.hours : d.hours;
   return { launched: typeof s.launched === 'boolean' ? s.launched : d.launched, paused: !!s.paused, pausedNote: str(s.pausedNote, 140),
-    hours: { open: h.open, close: h.close }, anyHour: typeof s.anyHour === 'boolean' ? s.anyHour : d.anyHour };
+    hours: { open: h.open, close: h.close }, anyHour: typeof s.anyHour === 'boolean' ? s.anyHour : d.anyHour, card: cardRules(s.card) };
 }
+/* The card in words, for every place that shows it: the card page, the pass, the bar, the screens. */
+const NUM = { 3: 'Three', 4: 'Four', 5: 'Five', 6: 'Six', 7: 'Seven', 8: 'Eight', 9: 'Nine', 10: 'Ten' };
+const ORD = { 4: 'fourth', 5: 'fifth', 6: 'sixth', 7: 'seventh', 8: 'eighth', 9: 'ninth', 10: 'tenth', 11: 'eleventh' };
+const AR_NUM = { 3: 'تلات', 4: 'أربع', 5: 'خمس', 6: 'ست', 7: 'سبع', 8: 'تمن', 9: 'تسع', 10: 'عشر' };   // the way it is said in Cairo, like the rest of the Arabic here
+const AR_ORD = { 4: 'الرابع', 5: 'الخامس', 6: 'السادس', 7: 'السابع', 8: 'التامن', 9: 'التاسع', 10: 'العاشر', 11: 'الحداشر' };
+function cardWords(r) {
+  const n = r.stamps, cups = r.earn === 'drink';   // "five cups" only when a stamp really is a drink
+  const earn = r.earn === 'spend' ? `One stamp for every ${r.per} EGP you spend` : (r.earn === 'item' ? 'One stamp for everything you order' : 'One stamp for every drink') + (r.min ? ` of ${r.min} EGP or more` : '');
+  const arEarn = r.earn === 'spend' ? `ختم على كل ${r.per} جنيه` : (r.earn === 'item' ? 'ختم على كل حاجة تطلبها' : 'ختم على كل مشروب') + (r.min ? ` بـ ${r.min} جنيه أو أكتر` : '');
+  return {
+    title: cups ? [`${NUM[n]} cups.`, `The ${ORD[n + 1]} is on us.`] : [`${NUM[n]} stamps.`, 'The next drink is on us.'],
+    short: cups ? `${NUM[n]} cups, the ${ORD[n + 1]} is on us` : `${NUM[n]} stamps, the next drink is on us`,
+    ar: cups ? `${AR_NUM[n]} أختام، و${AR_ORD[n + 1]} علينا` : `${AR_NUM[n]} أختام، والمشروب اللي بعدهم علينا`,
+    how: earn + (r.cap ? `, up to ${r.cap} on one order` : ''), arHow: arEarn,
+    reward: r.rewardMax ? `The free drink is any drink up to ${r.rewardMax} EGP.` : '',
+    unit: cups ? 'drink' : 'stamp',
+  };
+}
+const cardLook = r => ({ on: r.on, of: r.stamps, earn: r.earn, min: r.min, per: r.per, cap: r.cap, rewardMax: r.rewardMax, note: r.note, ...cardWords(r) });
+const cardPreview = input => cardLook(cardRules({ ...settings().card, ...(input && typeof input === 'object' ? input : {}) }));   // what the card would say, without saving
+const card = () => { const r = settings().card; return { on: r.on, of: r.stamps, earn: r.earn, min: r.min, per: r.per, cap: r.cap, rewardMax: r.rewardMax, note: r.note, ...cardWords(r) }; };
 function saveSettings(input) {
   const cur = settings(), next = { ...cur };
   if (typeof input.launched === 'boolean') next.launched = input.launched;
@@ -279,14 +320,36 @@ function saveSettings(input) {
     if (!(o >= 0 && o < 1440 && c > o && c <= 1440)) throw fail('Opening hours need an opening time before the closing time.');
     next.hours = { open: o, close: c };
   }
+  if (input.card && typeof input.card === 'object') {
+    const c = input.card, n = v => Number(v), whole = (v, lo, hi) => Number.isInteger(n(v)) && n(v) >= lo && n(v) <= hi;
+    if (c.stamps != null && !whole(c.stamps, 3, 10)) throw fail('A card needs between 3 and 10 stamps for a free drink.');
+    if (c.earn != null && !EARN.includes(c.earn)) throw fail('Choose how a stamp is earned.');
+    if (c.min != null && !whole(c.min, 0, 100000)) throw fail('The lowest price that earns a stamp must be a whole number of pounds (0 for every one).');
+    if (c.per != null && !whole(c.per, 1, 100000)) throw fail('The amount spent for one stamp must be a whole number of pounds, at least 1.');
+    if (c.cap != null && !whole(c.cap, 0, 50)) throw fail('The most stamps for one order must be between 1 and 50 (0 for no limit).');
+    if (c.rewardMax != null && !whole(c.rewardMax, 0, 100000)) throw fail('The value of the free drink must be a whole number of pounds (0 for any drink).');
+    next.card = cardRules({ ...cur.card, ...c });
+  }
   const hm = m => String(Math.floor(m / 60) % 24).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
-  const lines = [];
+  const lines = [], cardLines = [];
+  {
+    const a = cur.card, b = next.card, EARNS = { drink: 'every drink', item: 'everything ordered', spend: 'money spent' };
+    if (a.on !== b.on) cardLines.push(b.on ? 'Refill Card switched on' : 'Refill Card paused: no new cards or stamps');
+    if (a.stamps !== b.stamps) cardLines.push(`Stamps for a free drink: ${a.stamps} → ${b.stamps}`);
+    if (a.earn !== b.earn) cardLines.push(`A stamp is earned for ${EARNS[b.earn]} (was ${EARNS[a.earn]})`);
+    if (a.min !== b.min && b.earn !== 'spend') cardLines.push(`Lowest price that earns a stamp: ${a.min || 'none'} → ${b.min ? b.min + ' EGP' : 'none'}`);
+    if (a.per !== b.per && b.earn === 'spend') cardLines.push(`Spend for one stamp: ${a.per} → ${b.per} EGP`);
+    if (a.cap !== b.cap) cardLines.push(`Most stamps for one order: ${a.cap || 'no limit'} → ${b.cap || 'no limit'}`);
+    if (a.rewardMax !== b.rewardMax) cardLines.push(`Free drink worth up to: ${a.rewardMax ? a.rewardMax + ' EGP' : 'any drink'} → ${b.rewardMax ? b.rewardMax + ' EGP' : 'any drink'}`);
+    if (a.note !== b.note) cardLines.push(`Line on the card: ${b.note || '(none)'}`);
+    if (!cardLines.length && JSON.stringify(a) !== JSON.stringify(b)) cardLines.push('Refill Card rules saved');
+  }
   if (cur.launched !== next.launched) lines.push(next.launched ? 'Site set to open (launched)' : 'Site set to "Opening soon"');
   if (cur.paused !== next.paused) lines.push(next.paused ? 'Online ordering paused' : 'Online ordering resumed');
   if (cur.pausedNote !== next.pausedNote && next.paused) lines.push(`Pause note: ${next.pausedNote || '(none)'}`);
   if (cur.anyHour !== next.anyHour) lines.push(next.anyHour ? 'Orders accepted outside opening hours' : 'Orders only during opening hours');
   if (cur.hours.open !== next.hours.open || cur.hours.close !== next.hours.close) lines.push(`Opening hours ${hm(cur.hours.open)}–${hm(cur.hours.close)} → ${hm(next.hours.open)}–${hm(next.hours.close)}`);
-  if (lines.length) { write('settings.json', next); saved = next; pub = null; log('settings', lines); }
+  if (lines.length || cardLines.length) { write('settings.json', next); saved = next; pub = null; if (lines.length) log('settings', lines); if (cardLines.length) log('card', cardLines); }
   return settings();
 }
 
@@ -324,5 +387,5 @@ module.exports = {
   item: id => index.get(String(id || '')) || null, items: () => [...index.values()],
   extra: id => xindex.get(String(id || '')) || null, extras: () => doc.menu.extras || [], extraFits, extrasFor,
   saveMenu, versions, restoreMenu, diff, normalize, publicJs, version,
-  settings, saveSettings, saveImage, image, log, as, audit: () => audit, writable,
+  settings, saveSettings, card, cardPreview, saveImage, image, log, as, audit: () => audit, writable,
 };

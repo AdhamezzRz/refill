@@ -162,7 +162,19 @@ People sign in with an email address and a password (`accounts.js`).
   screen and the order ("Caffè Latte · + Extra shot"), in the items CSV and in Reports.
 - **Reports**: sales by day, hour and weekday, best sellers, categories, hot against iced, customers.
   Online orders only: sales taken at the till are not recorded here.
-- **Refill Card**: look up a card, add or remove a stamp, give the free drink.
+- **Refill Card**: how the card works, and every card.
+  - **How the card works** (needs the Settings permission): switch the card on or off; stamps for a free
+    drink (3 to 10); what earns a stamp (every drink, everything ordered, or money spent); the lowest
+    menu price that earns one, or the EGP spent for one stamp; the most stamps one order can earn; how
+    much the free drink can be worth; one more line of terms. The preview beside the form shows the card
+    and the exact sentences customers will read. Saving changes the card page, the Apple Wallet card
+    (cards already in a Wallet update by themselves), the menu page, the bar screen and the café
+    screens together.
+  - Changing the number of stamps never takes a free drink away: every card keeps its stamps and each
+    free drink already earned stays earned. Making the card shorter can fill some cards at once; the
+    panel says how many before you confirm.
+  - **Cards**: look up a card, add or remove a stamp, give the free drink; **Edit** opens the card to
+    rename it, set its stamps to any number, read its history, or remove it.
 - **Settings**: open the café, opening hours, pause online ordering, backup download, activity log.
 
 The published menu lives in `data/menu.json` and overrides `menu-data.js`, which stays the
@@ -180,13 +192,17 @@ confirms a payment even when a customer closes the tab before coming back to the
   shows the order number, the items and a status. Its strip is the Refill cup filling up. When the bar
   taps **Ready**, the pass updates and the iPhone shows "Order #012: Ready at the bar"; after
   **Collected** it is voided.
-- **The Refill Card (stamps).** One stamp per drink; five stamps and the sixth drink is on us. Online
-  orders stamp the card automatically (the browser remembers the card). At the bar, staff open
-  **Refill Card** on `/bar`, scan the QR code (tablet camera) or type the code (`RF-XXXXX`), and add
-  stamps or give the free drink. Customers get their card at `/card` or on the order page, in Apple
-  Wallet or in the browser (works on Android too).
+- **The Refill Card (stamps).** Out of the box: one stamp per drink, five stamps and the sixth drink is
+  on us. The owner changes all of that in `/admin` → **Refill Card** (kept in `data/settings.json`
+  under `card`); nothing about it is fixed in the code. Online orders stamp the card automatically by
+  those rules (the browser remembers the card), and a refunded order gives its stamps back. At the
+  bar, staff open **Refill Card** on `/bar`, scan the QR code (tablet camera) or type the code
+  (`RF-XXXXX`), and add stamps or give the free drink; when stamps are earned by money spent, the bar
+  types the bill and the rules work out the stamps. Customers get their card at `/card` or on the
+  order page, in Apple Wallet or in the browser (works on Android too).
 - **Artwork:** `node website/tools/build-wallet.js` renders `wallet/assets/` (icon, logo, order and
-  card strips) in the Refill identity.
+  card strips) in the Refill identity. There is a card strip for every stamp count and every state,
+  `card-<stamps>-<have>.png` (`card-5-3` is three of five); `build-wallet.js cards` redraws only those.
 - **Data:** cards in `data/cards.json`, Wallet registrations in `data/wallet.json` (not in git).
 - **Signing:** passes are signed with the Pass Type ID certificate and Apple's WWDR G4 intermediate
   (`wallet/AppleWWDRCAG4.pem`) using the bundled `lib/node-forge`; updates are pushed through APNs with
@@ -206,8 +222,9 @@ official badge artwork from the Add to Apple Wallet guidelines (Apple developer 
 
 - **Screen 1 (drinks):** `https://therefillcafe.com/screen/1` · **Screen 2 (bakehouse & kitchen):** `/screen/2`.
 - One **72-second loop**: page A with the stage on top and the menu with prices underneath (coffee /
-  bakehouse), then the two TVs join into **one picture** for the Refill Card (six cups fill across both
-  screens), then page B (not coffee / kitchen), then a second joined moment: **order ahead** with a QR code.
+  bakehouse), then the two TVs join into **one picture** for the Refill Card (its cups fill across both
+  screens: as many stamps, and the same words, as set in `/admin`; if the card is switched off there,
+  "order ahead" plays in its place), then page B (not coffee / kitchen), then a second joined moment: **order ahead** with a QR code.
 - **Live and in sync:** both screens take their time from the server (`/api/time`), so the joined moments
   line up. Names, prices and extras come from the live menu. Press Publish in `/admin` (a price, a
   sold-out switch, an extra) and both TVs load the new menu **at the same moment**, about a minute

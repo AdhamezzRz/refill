@@ -68,13 +68,13 @@
     if (!st.added && !st.stamped) { box.hidden = true; return; }
     box.hidden = false;
     if (st.stamped && st.card) {
-      box.innerHTML = cardHtml(st.card, '+' + st.added + (st.added === 1 ? ' stamp' : ' stamps') + ' on your Refill Card');
+      box.innerHTML = cardHtml(st.card, st.added ? '+' + st.added + (st.added === 1 ? ' stamp' : ' stamps') + ' on your Refill Card' : 'Your Refill Card');
       return;
     }
     var mine = myCard(), n = st.added;
     var me = {}; try { me = JSON.parse(localStorage.getItem('refill-me') || '{}'); } catch (e) { /* */ }
     box.innerHTML = '<p class="label">The Refill Card</p><h2 class="pk__card-t">This order is worth ' + n + (n === 1 ? ' stamp' : ' stamps') + '.</h2>' +
-      '<p class="pk__card-l">Five stamps and the sixth drink is on us.</p>' +
+      '<p class="pk__card-l">' + esc(((window.REFILL || {}).card || {}).short || 'Five cups, the sixth is on us') + '.</p>' +
       (mine ? '<button class="btn js-claim" type="button">Add them to my card</button>'
         : '<form class="pk__join js-join"><input class="field" name="name" maxlength="40" placeholder="Your first name" value="' + (me.name || '').replace(/"/g, '&quot;') + '" required><button class="btn" type="submit">Start my Refill Card</button></form>') +
       '<p class="pk__err js-card-err" role="alert"></p>';
@@ -93,8 +93,8 @@
   function cardHtml(c, head) {
     var mine = myCard();
     return '<p class="label">The Refill Card</p><h2 class="pk__card-t">' + esc(head) + '</h2>' +
-      '<img class="pk__strip" src="/wallet/art/card-' + Math.min(c.have, 5) + '@2x.png" alt="' + c.have + ' of 5 stamps" width="750" height="246">' +
-      '<p class="pk__card-l">' + (c.free ? 'Your next drink is on us. Show your card at the bar.' : (5 - c.have) + ' more to a free drink.') + '</p>' +
+      '<img class="pk__strip" src="' + esc(c.art) + '" alt="' + c.have + ' of ' + c.of + ' stamps" width="750" height="246">' +
+      '<p class="pk__card-l">' + esc(c.next) + '</p>' +
       '<div class="pg__actions">' + (c.wallet && mine ? '<a class="wbadge" href="/wallet/card.pkpass?id=' + encodeURIComponent(mine.id) + '&t=' + encodeURIComponent(mine.token) + '"><img src="/assets/wallet-badge.svg" alt="Add to Apple Wallet" width="220" height="64"></a>' : '') +
       '<a class="btn btn--ghost" href="/card">Open my card</a></div>';
   }

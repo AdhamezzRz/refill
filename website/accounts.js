@@ -28,8 +28,8 @@ const PERMS = [
   ['refund', 'Refunds', 'Mark an order as refunded, which takes it out of the sales figures.'],
   ['menu', 'Menu and prices', 'Change items, prices and photos, mark things sold out, and publish the menu.'],
   ['reports', 'Reports', 'Sales reports and the Excel exports.'],
-  ['cards', 'Refill Cards', 'See the loyalty cards and add or take back stamps.'],
-  ['settings', 'Settings', 'Opening hours, pausing online ordering, and the activity log.'],
+  ['cards', 'Refill Cards', 'See the loyalty cards, add or take back stamps, rename or remove a card.'],
+  ['settings', 'Settings', 'Opening hours, pausing online ordering, how the Refill Card works, and the activity log.'],
   ['backup', 'Backup', 'Download every order, card and customer phone number in one file.'],
   ['team', 'People', 'Invite people, decide what they can open, switch them off or remove them.'],
 ];

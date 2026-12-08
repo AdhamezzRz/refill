@@ -9,6 +9,14 @@
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
 
+  /* ---------- the Refill Card in the owner's words (set in /admin, sent with /config.js) ---------- */
+  (function () {
+    var k = CFG.card; if (!k) return;
+    $$('[data-card]').forEach(function (el) { var v = el.getAttribute('data-card').split('.').reduce(function (o, p) { return o == null ? o : o[p]; }, k); if (v != null) el.textContent = v; });
+    $$('[data-card-cups]').forEach(function (el) { var h = '', n = Math.round(k.of * 0.6); for (var i = 0; i < k.of; i++) h += '<i' + (i < n ? ' class="full"' : '') + '></i>'; el.innerHTML = h + '<i class="on"></i>'; });
+    if (!k.on) $$('[data-card-on]').forEach(function (el) { el.hidden = true; });   // paused: the card is not advertised
+  })();
+
   /* ---------- time in El Shorouk ---------- */
   var fmtParts = (function () {
     try { return new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Cairo', hour: '2-digit', minute: '2-digit', hour12: false }); }

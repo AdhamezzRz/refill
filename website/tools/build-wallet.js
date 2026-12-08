@@ -1,7 +1,9 @@
 // REFILL · Apple Wallet artwork. Renders the pass images into website/wallet/assets/ (run once; the server only reads them).
-//   node website/tools/build-wallet.js
+//   node website/tools/build-wallet.js          everything
+//   node website/tools/build-wallet.js cards    only the Refill Card strips
 // Order ticket strip: the Refill cup fills as the order moves (being made → ready → enjoy).
-// Refill Card strip: six cups; each stamp fills one; the sixth is on us.
+// Refill Card strip: one cup for every stamp, and a last one that is on us. The owner picks 3 to 10 stamps in /admin,
+// so there is a strip for every count and every state: card-<stamps>-<have>.png (card-5-3 = three of five).
 const { chromium } = require('playwright');
 const fs = require('fs'), path = require('path');
 
@@ -44,17 +46,18 @@ function orderStrip(state, sc) {
     <div class="abs" style="right:${18 * u}px;top:${18 * u}px;bottom:${18 * u}px;width:${1 * u}px;background:${CARAMEL};opacity:.35"></div>` };
 }
 
-/* ---- Refill Card strip: 375 × 123 pt, six cups ---- */
-function cardStrip(n, sc) {
-  const W = 375 * sc, H = 123 * sc, u = sc, size = 44 * u, gap = (W - 6 * size - 40 * u) / 5;
-  const cups = [0, 1, 2, 3, 4, 5].map(i => {
-    const x = 20 * u + i * (size + gap), last = i === 5, full = i < n, free = last && n >= 5;
+/* ---- Refill Card strip: 375 × 123 pt, `of` cups to stamp and one on us (n = stamps so far) ---- */
+function cardStrip(n, of, sc) {
+  const W = 375 * sc, H = 123 * sc, u = sc, s0 = Math.min(44, (335 - of * 6) / (of + 1)), k = s0 / 44, t = Math.max(k, 0.8);   // five stamps: 44 pt cups, as always
+  const size = s0 * u, gap = (W - (of + 1) * size - 40 * u) / of, top = (46 - s0 / 2 + (44 - s0) * 0.3) * u, base = top + size;
+  const cups = Array.from({ length: of + 1 }, (_, i) => {
+    const x = 20 * u + i * (size + gap), last = i === of, full = i < n, free = last && n >= of;
     const c = last
       ? cup({ k: free ? 1 : 0, stroke: free ? CREAM : CARAMEL, sw: free ? 6 : 4.5, id: 'f' + n, liquid: COFFEE, crema: CARAMEL, glow: free })
       : cup({ k: full ? 0.86 : 0, stroke: full ? CREAM : 'rgba(242,233,219,.38)', sw: full ? 6 : 4.5, id: 'c' + i + n });
-    const label = last ? `<p class="abs" style="left:${x - 10 * u}px;width:${size + 20 * u}px;top:${78 * u}px;text-align:center;font:400 ${17 * u}px/1 S;color:${free ? CREAM : CARAMEL}">on us</p>`
-      : `<p class="abs" style="left:${x}px;width:${size}px;top:${80 * u}px;text-align:center;font:700 ${8 * u}px/1 M;letter-spacing:.2em;color:${full ? CARAMEL : 'rgba(199,173,145,.5)'}">0${i + 1}</p>`;
-    return `<div class="abs" style="left:${x}px;top:${24 * u}px;width:${size}px;height:${size}px">${c}</div>${label}${free ? steam(x + 12 * u, 6 * u, 20 * u) : ''}`;
+    const label = last ? `<p class="abs" style="left:${x - 14 * u}px;width:${size + 28 * u}px;top:${base + 10 * t * u}px;text-align:center;font:400 ${17 * t * u}px/1 S;color:${free ? CREAM : CARAMEL}">on us</p>`
+      : `<p class="abs" style="left:${x - 4 * u}px;width:${size + 8 * u}px;top:${base + 12 * t * u}px;text-align:center;text-indent:.2em;font:700 ${8 * t * u}px/1 M;letter-spacing:.2em;color:${full ? CARAMEL : 'rgba(199,173,145,.5)'}">${String(i + 1).padStart(2, '0')}</p>`;
+    return `<div class="abs" style="left:${x}px;top:${top}px;width:${size}px;height:${size}px">${c}</div>${label}${free ? steam(x + size / 2 - 10 * k * u, top - 18 * k * u, 20 * k * u) : ''}`;
   }).join('');
   return { w: W, h: H, html: `<div class="abs" style="inset:0;background:radial-gradient(130% 150% at 85% 0%, ${BROWN} 0%, ${DARK} 100%)"></div>${GRAIN}${cups}
     <div class="abs" style="left:${20 * u}px;right:${20 * u}px;top:${100 * u}px;height:${1 * u}px;background:${CARAMEL};opacity:.22"></div>` };
@@ -67,26 +70,30 @@ const logo = sc => ({ w: 160 * sc, h: 50 * sc, html: `<div class="abs" style="le
 
 (async () => {
   const b = await chromium.launch();
+  const only = process.argv[2] || '', made = [];
   const shoot = async (name, { w, h, html }) => {
+    made.push(path.join(OUT, name));
     const p = await b.newPage({ viewport: { width: Math.round(w), height: Math.round(h) } });
     await p.setContent(`<!doctype html><html><head><style>:root{--w:${w}px;--h:${h}px}${CSS}</style></head><body>${html}</body></html>`);
     await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(120);
     await p.screenshot({ path: path.join(OUT, name), omitBackground: true }); await p.close();
   };
   for (const [sc, suf] of [[1, ''], [2, '@2x'], [3, '@3x']]) {
-    await shoot(`icon${suf}.png`, icon(sc));
-    await shoot(`logo${suf}.png`, logo(sc));
-    for (const st of ['making', 'ready', 'done']) await shoot(`order-${st}${suf}.png`, orderStrip(st, sc));
-    for (let n = 0; n <= 5; n++) await shoot(`card-${n}${suf}.png`, cardStrip(n, sc));
+    if (only !== 'cards') {
+      await shoot(`icon${suf}.png`, icon(sc));
+      await shoot(`logo${suf}.png`, logo(sc));
+      for (const st of ['making', 'ready', 'done']) await shoot(`order-${st}${suf}.png`, orderStrip(st, sc));
+    }
+    for (let of = 3; of <= 10; of++) for (let n = 0; n <= of; n++) await shoot(`card-${of}-${n}${suf}.png`, cardStrip(n, of, sc));
   }
   await b.close();
   // keep passes light: 256-colour PNGs (Wallet downloads these on every update)
   require('child_process').execFileSync('python3', ['-I', '-c', `
-import glob
+import sys
 from PIL import Image
-for f in glob.glob(${JSON.stringify(OUT)} + '/*.png'):
+for f in sys.argv[1:]:
     im = Image.open(f).convert('RGBA')
     im.quantize(colors=256, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.NONE).save(f, optimize=True)
-`]);
+`, ...made]);
   console.log('wallet artwork:', fs.readdirSync(OUT).length, 'files in', OUT);
 })();

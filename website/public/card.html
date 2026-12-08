@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>The Refill Card · REFILL</title>
-<meta name="description" content="Five stamps and the sixth drink is on us. The Refill Card, in your Apple Wallet or right here.">
+<meta name="description" content="Collect a stamp each time and a drink is on us. The Refill Card, in your Apple Wallet or right here.">
 <meta name="theme-color" content="#653d26">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/assets/fonts/fonts.css">
@@ -18,14 +18,16 @@
 <main class="pg rc js-rc">
   <div class="pg__main">
     <p class="label">The Refill Card</p>
-    <h1 class="pg__title rc__title"><span class="ln"><span>Five cups.</span></span><span class="ln"><span>The sixth is on us.</span></span></h1>
-    <p class="ar" lang="ar" dir="rtl">خمس أختام، والسادس علينا.</p>
+    <h1 class="pg__title rc__title"><span class="ln"><span data-card="title.0">Five cups.</span></span><span class="ln"><span data-card="title.1">The sixth is on us.</span></span></h1>
+    <p class="ar" lang="ar" dir="rtl" data-card="ar">خمس أختام، والسادس علينا</p>
 
     <form class="rc__join js-rc-join" hidden>
-      <p class="rc__lede">One stamp for every drink. Order online and the stamps land on your card by themselves; at the bar, show the card before you pay.</p>
+      <p class="rc__lede"><span data-card="how">One stamp for every drink</span>. Order online and the stamps land on your card by themselves; at the bar, show the card before you pay.</p>
+      <p class="rc__terms js-rc-terms" hidden></p>
       <div class="rc__row"><input class="field" name="name" maxlength="40" placeholder="Your first name" autocomplete="given-name" required><button class="btn" type="submit">Get my card</button></div>
       <p class="rc__err js-rc-err" role="alert"></p>
     </form>
+    <p class="rc__pause js-rc-pause" hidden>The Refill Card is taking a short break, so there are no new cards for now. If you already have one, open this page on the phone you started it on.</p>
 
     <div class="rc__card js-rc-card" hidden>
       <article class="pass">
@@ -36,6 +38,7 @@
         <div class="pass__qr"><div class="js-rc-qr"></div><p class="js-rc-code"></p></div>
       </article>
       <div class="pg__actions rc__actions"><a class="wbadge js-rc-wallet" hidden><img src="/assets/wallet-badge.svg" alt="Add to Apple Wallet" width="220" height="64"></a><a class="btn btn--ghost" href="/menu">Order ahead</a></div>
+      <p class="rc__terms js-rc-how"></p>
       <p class="rc__hint">Show this code at the bar to collect a stamp. Save this page to your home screen, or add the card to Apple Wallet.</p>
     </div>
   </div>

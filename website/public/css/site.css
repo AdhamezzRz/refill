@@ -972,6 +972,10 @@ html[data-temp="iced"] .serve__iced { background: #4E6470; color: var(--bright);
 .pass__qr p { margin-top: 8px; font: 600 12px/1 var(--display); letter-spacing: .18em; color: #2f1a0f; }
 .rc__actions { margin-top: 22px; align-items: center; }
 .rc__hint { margin-top: 14px; font-size: 12.5px; color: var(--muted); max-width: 42ch; }
+.rc__terms { margin-top: 10px; font-size: 13.5px; color: var(--muted); max-width: 44ch; }
+.rc__pause { margin-top: 22px; padding: 16px 18px; border-radius: 14px; background: rgba(101, 61, 38, .08); max-width: 44ch; font-size: 14.5px; }
+.rcb__rule { margin-top: 6px; font-size: 13px; color: rgba(243, 239, 230, .6); }
+.rcb__bill { display: flex; gap: 8px; flex: 1 1 100%; } .rcb__bill .field { flex: 1; min-height: 0; height: 50px; margin: 0; }
 
 .bar__cardbtn { margin-left: auto; height: 40px; padding: 0 18px; border-radius: 999px; background: #c7ad91; color: #2f1a0f; font: 600 11px/1 var(--display); letter-spacing: .16em; text-transform: uppercase; }
 .bar__cardbtn + .bar__clock { margin-left: 20px; }
@@ -1000,7 +1004,7 @@ html[data-temp="iced"] .serve__iced { background: #4E6470; color: var(--bright);
 .cardlink b { font-weight: 600; }
 .cardlink__cups { display: inline-flex; gap: 4px; }
 .cardlink__cups i { width: 9px; height: 10px; border: 1.5px solid rgba(242, 233, 219, .55); border-radius: 0 0 9px 9px; border-top-width: 0; box-shadow: 0 -2.5px 0 -1px rgba(242, 233, 219, .55); }
-.cardlink__cups i:nth-child(-n+3) { background: #c7ad91; border-color: #f2e9db; }
+.cardlink__cups i.full { background: #c7ad91; border-color: #f2e9db; }
 .cardlink__cups i.on { border-color: #c7ad91; }
 @media (max-width: 560px) { .mn-tools .spinbtn, .mn-tools .cardlink { width: 100%; } }
 .rcb__cam.is-off { aspect-ratio: auto; height: 56px; }
