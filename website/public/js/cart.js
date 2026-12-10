@@ -71,6 +71,11 @@
     return { lines: lines.map(function (l) { return { base: unitPrice(byId[l.id], l.temp, l.opt || 0) || 0, was: null, blocked: null }; }), subtotal: sub, gross: tot, total: tot, discounts: [], discount: 0, couponNote: null };
   }
   function total() { return quote().total; }
+  /* delivery (offered when /admin → Till → Setup says so): the area decides the fee and the smallest order. The server checks all of it again. */
+  var DLV = C.delivery && C.delivery.zones && C.delivery.zones.length ? C.delivery : null, delivering = false, zoneId = '';
+  function zone() { if (!delivering || !DLV) return null; return DLV.zones.filter(function (z) { return z.id === zoneId; })[0] || null; }
+  function fee() { var z = zone(); return z ? +z.fee || 0 : 0; }
+  function short(q) { var z = zone(); return z && z.min && q.total < z.min ? Math.round((z.min - q.total) * 100) / 100 : 0; }   // what is missing to reach the area's smallest order
   function count() { return lines.reduce(function (s, l) { return s + l.qty; }, 0); }
   var fmt = function (n) { return (Math.round(n * 100) / 100).toLocaleString('en-US') + ' EGP'; };
 
@@ -115,10 +120,12 @@
         '<div class="qty"><button type="button" data-q="-1" data-i="' + i + '" aria-label="One less">−</button><output>' + l.qty + '</output>' +
         '<button type="button" data-q="1" data-i="' + i + '" aria-label="One more">+</button></div></li>';
     }).join('') : '<li class="co__empty">Your bag is empty.</li>';
-    $('.js-co-total').textContent = fmt(q.total);
+    var z = zone(), due = Math.round((q.total + fee()) * 100) / 100, less = short(q);
+    $('.js-co-total').textContent = fmt(due);
     var tax = $('.js-co-tax');
     if (tax) {
-      tax.hidden = !(VAT || q.discount) || !lines.length;
+      tax.hidden = !(VAT || q.discount || z) || !lines.length;
+      $('.js-co-fee-row').hidden = !z; if (z) { $('.js-co-fee-k').textContent = 'Delivery · ' + z.name; $('.js-co-fee').textContent = z.fee ? fmt(z.fee) : 'Free'; }
       $('.js-co-sub').textContent = fmt(q.subtotal); $('.js-co-vat-row').hidden = !VAT; $('.js-co-vat').textContent = fmt(q.gross - q.subtotal); $('.js-co-vat-k').textContent = 'VAT ' + VAT + '%';
       $('.js-co-offs').innerHTML = q.discounts.map(function (d) { return '<p class="co__off"><span>' + esc(d.name) + '</span><span>− ' + fmt(d.amount) + '</span></p>'; }).join('');
     }
@@ -128,9 +135,10 @@
       $('.js-code-on').hidden = !coupon; if (coupon) { $('.js-code-open').hidden = true; $('.js-code-row').hidden = true; $('.js-code-name').textContent = coupon.code; $('.js-code-msg').textContent = q.couponNote || ''; }
       else if ($('.js-code-row').hidden) $('.js-code-open').hidden = false;
     }
-    payText = lines.length && !(q.total > 0) ? 'Place the order · free' : 'Pay ' + fmt(q.total);
+    var min = $('.js-dlv-min'); if (min) { min.hidden = !less || !lines.length; if (less) min.textContent = 'Delivery to ' + z.name + ' starts at ' + fmt(z.min) + '. Add ' + fmt(less) + ' more, or pick it up at the bar.'; }
+    payText = lines.length && !(due > 0) ? 'Place the order · free' : 'Pay ' + fmt(due);
     $('.js-co-pay').textContent = payText;
-    $('.js-co-pay').disabled = !lines.length || late;
+    $('.js-co-pay').disabled = !lines.length || late || !!less;
   }
   function open() {
     lastFocus = document.activeElement; co.hidden = false; void co.offsetWidth; co.classList.add('is-open');
@@ -153,6 +161,32 @@
     lines = lines.filter(function (x) { return x.qty > 0; }); persist(); paint();
   });
 
+  /* pick up or delivery */
+  var how = $('.js-co-how'), dlv = $('.js-co-dlv'), zsel = dlv && $('.js-dlv-zone', dlv), DKEY = 'refill-delivery';
+  function zonesUi() {
+    if (!zsel) return;
+    var on = !!DLV && !table; how.hidden = !on; $('.js-co-kicker').textContent = on ? 'Order ahead · pick up or delivery' : 'Order ahead · pick up at the bar';
+    if (!on) { delivering = false; }
+    else {
+      if (!DLV.zones.some(function (z) { return z.id === zoneId; })) zoneId = DLV.zones.length === 1 ? DLV.zones[0].id : '';
+      zsel.innerHTML = (DLV.zones.length > 1 ? '<option value="">Choose your area</option>' : '') + DLV.zones.map(function (z) {
+        return '<option value="' + esc(z.id) + '"' + (z.id === zoneId ? ' selected' : '') + '>' + esc(z.name) + ' · ' + (z.fee ? fmt(z.fee) : 'free delivery') + (z.min ? ' · orders from ' + fmt(z.min) : '') + '</option>'; }).join('');
+      var note = $('.js-dlv-note'); note.hidden = !DLV.note; note.textContent = DLV.note || '';
+    }
+    $$('[data-type]', co).forEach(function (x) { var is = (x.getAttribute('data-type') === 'delivery') === delivering; x.classList.toggle('is-on', is); x.setAttribute('aria-checked', is); x.tabIndex = is ? 0 : -1; });
+    dlv.hidden = !delivering; $('.js-co-when').hidden = delivering; $('.js-co-when-h').hidden = delivering;
+  }
+  if (zsel) {
+    try { var kept = JSON.parse(localStorage.getItem(DKEY) || '{}'); zoneId = String(kept.zone || ''); $('.js-co-form').address.value = String(kept.address || '').slice(0, 160); } catch (e) { /* none */ }
+    $('.js-co-type').addEventListener('click', function (e) { var b = e.target.closest('[data-type]'); if (!b) return; delivering = b.getAttribute('data-type') === 'delivery'; zonesUi(); paint(); });
+    $('.js-co-type').addEventListener('keydown', function (e) {   // a radio group: the arrows move the choice
+      if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].indexOf(e.key) < 0) return; e.preventDefault();
+      delivering = !delivering; zonesUi(); paint(); $('[data-type="' + (delivering ? 'delivery' : 'pickup') + '"]', co).focus();
+    });
+    zsel.addEventListener('change', function () { zoneId = zsel.value; paint(); });
+    zonesUi();
+  }
+
   if (table) {
     $('.js-co-when').innerHTML = '<p class="co__table">We will bring it to <b>table ' + (table.length < 2 ? '0' + table : table) + '</b>.</p>';
   } else {
@@ -172,15 +206,19 @@
     var name = form.name.value.trim(), phone = form.phone.value.replace(/[^\d+]/g, '');
     if (name.length < 2) { err.textContent = 'Add your name so we can call it out.'; form.name.focus(); return; }
     if (!/^(\+?20|0)?1[0125]\d{8}$/.test(phone)) { err.textContent = 'Add a mobile number like 01xxxxxxxxx.'; form.phone.focus(); return; }
-    try { localStorage.setItem('refill-me', JSON.stringify({ name: name, phone: phone })); } catch (x) { /* private mode */ }
+    var z = zone(), address = delivering ? form.address.value.replace(/\s+/g, ' ').trim() : '';
+    if (delivering && !z) { err.textContent = 'Choose your area for the delivery.'; zsel.focus(); return; }
+    if (delivering && address.length < 8) { err.textContent = 'Add the address: street, building number, floor and flat.'; form.address.focus(); return; }
+    try { localStorage.setItem('refill-me', JSON.stringify({ name: name, phone: phone })); if (delivering) localStorage.setItem(DKEY, JSON.stringify({ zone: z.id, address: address })); } catch (x) { /* private mode */ }
     pay.disabled = true; pay.textContent = 'Opening secure payment…';
     fetch('/api/checkout', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ items: lines.map(function (l) { return { id: l.id, opt: l.opt, temp: l.temp, qty: l.qty, extras: l.extras || [] }; }),
-        name: name, phone: phone, note: form.note.value, pickup: pickup, table: table, coupon: coupon ? coupon.code : '', expect: total(), card: (function () { try { return JSON.parse(localStorage.getItem('refill-card') || 'null'); } catch (e) { return null; } })() })
+        name: name, phone: phone, note: form.note.value, pickup: pickup, table: table, type: delivering ? 'delivery' : '', zone: delivering ? z.id : '', address: address, coupon: coupon ? coupon.code : '', expect: Math.round((total() + fee()) * 100) / 100, card: (function () { try { return JSON.parse(localStorage.getItem('refill-card') || 'null'); } catch (e) { return null; } })() })
     }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); }).then(function (x) {
       if (!x.ok && x.j.offers) { RULES = x.j.offers; skew = (x.j.now || Date.now()) - Date.now(); }   // an offer started, ended or changed: show the new sum before paying
       if (!x.ok && x.j.coupon) setCoupon(null);
+      if (!x.ok && 'delivery' in x.j) { DLV = x.j.delivery && x.j.delivery.zones && x.j.delivery.zones.length ? x.j.delivery : null; zonesUi(); }   // a fee changed, an area closed, or delivery was switched off
       if (!x.ok || !x.j.url) throw new Error(x.j.error || 'Something went wrong. Try again.');
       try { var mine = JSON.parse(localStorage.getItem('refill-orders') || '{}'); mine[x.j.id] = x.j.token; localStorage.setItem('refill-orders', JSON.stringify(mine)); } catch (y) { /* private mode */ }
       location.href = x.j.url;

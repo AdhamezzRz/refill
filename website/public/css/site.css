@@ -1034,3 +1034,18 @@ html[data-temp="iced"] .serve__iced { background: #4E6470; color: var(--bright);
 .co__code-on button { width: 30px; height: 30px; border: 0; border-radius: 50%; background: none; font-size: 20px; line-height: 1; color: inherit; cursor: pointer; }
 .co__code-msg { min-height: 0; margin: 6px 0 0; font-size: 13px; color: #A0412B; } .co__code-msg:empty { display: none; }
 .pk__off { color: #2f6b47; }
+
+/* delivery at checkout (cart.js): pick up or delivery, the area, the address */
+.co__how { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 12px; }
+.co__how .opt { height: 44px; padding: 0 10px; border-radius: 12px; font-size: 13.5px; font-weight: 500; }
+.co__how .opt:focus-visible, .co__f select:focus-visible { outline: 2px solid var(--espresso); outline-offset: 2px; }
+.co__dlv { margin-top: 4px; }
+.co__dlv-note { margin: 12px 0 0; font-size: 13.5px; color: var(--muted); }
+.co__f select { width: 100%; min-width: 0; height: 46px; padding: 0 38px 0 14px; border: 1px solid var(--line); border-radius: 10px; appearance: none; -webkit-appearance: none; text-overflow: ellipsis; font: 400 16px/1 var(--text); color: var(--espresso);
+  background: var(--plaster) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23352317' stroke-width='1.6'/%3E%3C/svg%3E") right 14px center/11px no-repeat; }
+.co__f select:focus { outline: none; border-color: var(--espresso); }
+.co__f input { width: 100%; min-width: 0; }
+.co__dlv-min { margin: 12px 0 0; padding: 10px 12px; border-radius: 10px; background: #F6E2B8; color: #5A3B0E; font-size: 13.5px; line-height: 1.4; }
+.pk__items .pk__to span:last-child { text-align: right; overflow-wrap: anywhere; max-width: 62%; }
+.tk__to { margin-top: 8px; font-size: 14px; line-height: 1.35; overflow-wrap: anywhere; } .tk__to b { font-weight: 600; }
+.bar__done .tk__to { display: none; }

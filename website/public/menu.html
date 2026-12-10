@@ -160,11 +160,11 @@
   <div class="co__scrim js-co-close"></div>
   <form class="co__card js-co-form" data-lenis-prevent role="dialog" aria-modal="true" aria-labelledby="coTitle" novalidate>
     <button class="sheet__close co__close js-co-close" type="button" aria-label="Close">×</button>
-    <p class="label co__kicker">Order ahead · pick up at the bar</p>
+    <p class="label co__kicker js-co-kicker">Order ahead · pick up at the bar</p>
     <h3 class="co__title" id="coTitle">Your order</h3>
     <p class="co__test js-co-test" hidden>Test mode: use a Kashier test card. No real money is taken.</p>
     <ul class="co__lines js-co-lines"></ul>
-    <div class="co__tax js-co-tax" hidden><p><span>Subtotal</span><span class="js-co-sub"></span></p><p class="js-co-vat-row"><span class="js-co-vat-k">VAT</span><span class="js-co-vat"></span></p><div class="js-co-offs"></div></div>
+    <div class="co__tax js-co-tax" hidden><p><span>Subtotal</span><span class="js-co-sub"></span></p><p class="js-co-vat-row"><span class="js-co-vat-k">VAT</span><span class="js-co-vat"></span></p><div class="js-co-offs"></div><p class="co__fee js-co-fee-row" hidden><span class="js-co-fee-k">Delivery</span><span class="js-co-fee"></span></p></div>
     <div class="co__sum"><span>Total</span><b class="js-co-total"></b></div>
     <div class="co__code js-co-code" hidden>
       <button class="co__code-open js-code-open" type="button">Have a code?</button>
@@ -173,7 +173,24 @@
       <p class="co__code-msg js-code-msg" role="status"></p>
     </div>
 
-    <p class="label co__h">When</p>
+    <div class="js-co-how" hidden>
+      <p class="label co__h" id="coHow">How you get it</p>
+      <div class="co__how js-co-type" role="radiogroup" aria-labelledby="coHow">
+        <button type="button" class="opt is-on" role="radio" aria-checked="true" data-type="pickup">Pick up at the bar</button>
+        <button type="button" class="opt" role="radio" aria-checked="false" tabindex="-1" data-type="delivery">Delivery</button>
+      </div>
+    </div>
+
+    <div class="co__dlv js-co-dlv" hidden>
+      <p class="co__dlv-note js-dlv-note" hidden></p>
+      <div class="co__fields">
+        <label class="co__f co__f--wide"><span>Your area</span><select name="zone" class="js-dlv-zone"></select></label>
+        <label class="co__f co__f--wide"><span>Address</span><input name="address" autocomplete="street-address" maxlength="160" placeholder="Street, building number, floor and flat"></label>
+      </div>
+      <p class="co__dlv-min js-dlv-min" role="status" hidden></p>
+    </div>
+
+    <p class="label co__h js-co-when-h">When</p>
     <div class="co__when js-co-when" role="radiogroup" aria-label="Pick-up time">
       <button type="button" class="opt is-on" role="radio" aria-checked="true" data-pick="asap">As soon as possible</button>
       <button type="button" class="opt" role="radio" aria-checked="false" data-pick="15">In 15 min</button>

@@ -490,3 +490,4 @@ div.it__img svg { width: 22px; height: 22px; fill: none; stroke: var(--taupe); s
   .qrs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6mm; } .qrc { display: grid; justify-items: center; gap: 2mm; padding: 7mm 5mm 6mm; border: 1px solid #000; border-radius: 4mm; text-align: center; break-inside: avoid; }
   .qrc b { font: 600 11pt/1 var(--display); letter-spacing: .2em; } .qrc div { width: 38mm; margin: 2mm 0; } .qrc svg { display: block; width: 100%; height: auto; } .qrc strong { font: 600 15pt/1 var(--display); } .qrc span { font-size: 9pt; } .qrc small { font-size: 7.5pt; letter-spacing: .1em; text-transform: uppercase; }
 }
+.tl-warn { display: block; margin-top: 4px; color: var(--warn); font: inherit; font-weight: 600; }
