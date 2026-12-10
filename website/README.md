@@ -395,6 +395,32 @@ How the sums work:
 Every table downloads as a CSV: items, days, payments, staff, discounts and hours
 (`/api/admin/sales?from=YYYY-MM-DD&to=YYYY-MM-DD&csv=items`). The Reports permission opens the page.
 
+## API and webhooks (`/admin` → API)
+
+For an accountant's spreadsheet, a dashboard, a kitchen printer service or any other program. Only
+owners open this page (the "API and webhooks" permission is never handed out with a custom role).
+The page's "How to use it" tab has the full list with examples.
+
+- **Keys.** Each key has a name and what it may read: Orders, Menu, Customers, Stock, Shifts and
+  sales. A key like `rk_live_…` is shown once; only its fingerprint is kept. Keys only read: nothing
+  can be changed or ordered with one. 120 requests a minute per key; wrong keys from one address are
+  slowed down. A key can be switched off or deleted at once.
+- **Reading.** `GET /api/v1/…` with `Authorization: Bearer rk_live_…`: `ping`, `orders` (by days,
+  status, channel, or everything changed since a time), `orders/{id}`, `menu`, `customers`, `stock`,
+  `shifts` (with the Z summary) and `summary` (sales for any days). Lists come in pages with a cursor.
+  Phone numbers and addresses on orders only come with the Customers scope. Order tokens, card
+  tokens, gift card codes and passwords are never in an answer.
+- **Webhooks.** A public https address and the events to send: an order is paid, ready, collected or
+  refunded; a shift is closed; a stock item runs low; a gift card is sold. Each message is signed
+  (`X-Refill-Signature: t=…,v1=…`, HMAC-SHA256 of `t.body` with the webhook's own secret). A failed
+  delivery is tried 4 times (at once, after 5 seconds, 30 seconds and 2 minutes); after 10 failed
+  deliveries in a row the webhook switches itself off. Addresses inside a private network are
+  refused, also when a name only resolves to one at sending time. "Send a test" checks it at once,
+  and the Deliveries tab keeps the last 100 with what each system answered.
+- Only orders in the current payment mode are seen: test orders while Kashier is in test mode, live
+  ones once it is live. `API_CORS_ORIGINS` (comma-separated) lets named websites call the API from a
+  browser; leave it unset otherwise.
+
 ## Apple Wallet and the Refill Card
 
 - **Order ticket in Apple Wallet.** After paying, the order page offers "Add to Apple Wallet". The pass

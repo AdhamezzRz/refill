@@ -24,6 +24,7 @@ customers.connect(orders, wallet); admin.extend('customers', customers.admin);
 till.connect({ orders, wallet, admin, customers }); admin.extend('pos', till.pos); admin.extend('till', till.back);
 const stock = require('./stock'); stock.connect(orders); admin.extend('stock', stock.admin);
 const reports = require('./reports'); reports.connect({ orders, stock, till }); admin.extend('sales', reports.admin);
+const api = require('./api'); api.connect({ orders, till, stock, customers }); admin.extend('api', api.admin);
 
 const PUB = path.join(__dirname, 'public');
 const PORT = Number(process.env.PORT) || 3000;
@@ -152,6 +153,7 @@ const server = http.createServer((req, res) => {
   let p; try { p = decodeURIComponent(url.pathname); } catch (e) { return text(res, 400, 'Bad request'); }
 
   if (p === '/api/rate') return req.method === 'POST' ? rate(req, res) : text(res, 405, 'Method not allowed', { Allow: 'POST' });
+  if (api.handle(req, res, p, url)) return;
   if (orders.handle(req, res, p, url)) return;
   if (offers.handle(req, res, p)) return;
   if (gifts.handle(req, res, p, url)) return;

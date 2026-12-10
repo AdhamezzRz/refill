@@ -192,6 +192,7 @@ function shiftAct(b, me, tillId) {
     const z = zOf(sh); sh.closedAt = iso(); sh.closedBy = me.name; sh.counted = counted; sh.expected = z.cash.expected; sh.note = str(b.note, 200); save();
     const diff = r2(counted - z.cash.expected);
     store.log('till', [`Shift #${sh.no} closed on ${till.name}: sales ${z.sales} EGP, cash counted ${counted} EGP (${diff === 0 ? 'exact' : diff > 0 ? diff + ' over' : -diff + ' short'})`]);
+    emit('shift.closed', sh);
     return sh;
   }
   throw fail('That did not work. Please try again.');
@@ -370,6 +371,7 @@ function giftSale(b, me, tillId) {
   const card = gifts.issue({ amount: b.amount, to: b.to, phone: b.phone, note: b.note, expires: b.expires, by: me.name, ref: sh ? 'shift ' + sh.no : '', paid: m.name });
   if (sh) { sh.moves.push({ at: iso(), kind: 'gift', amount: card.amount, method: m.id, name: m.name, mkind: m.kind, reason: 'Gift card ' + gifts.pretty(card), by: me.name }); save(); }
   store.log('gift', [`Gift card ${gifts.pretty(card)} sold at the till: ${card.amount} EGP, paid by ${m.name}`]);
+  emit('gift.sold', { amount: card.amount, method: m.name, kind: m.kind, shift: sh ? sh.id : null, by: me.name, to: card.to || '' });
   return { gift: gifts.view(card) };
 }
 
@@ -485,4 +487,8 @@ const back = {
     throw fail('That did not work. Please try again.');
   },
 };
-module.exports = { connect, pos, back, settings, zOf, shifts: () => db.shifts, receipt, TYPE_NAME, _test: { normalize, sale, refund } };
+/* for api.js: 'shift.closed' (the shift) and 'gift.sold'. A listener can never break a sale. */
+const ears = {};
+const on = (ev, fn) => { (ears[ev] = ears[ev] || []).push(fn); };
+function emit(ev, x) { for (const fn of ears[ev] || []) { try { fn(x); } catch (e) { console.error('[till] ' + ev + ': ' + e.message); } } }
+module.exports = { connect, pos, back, settings, zOf, shifts: () => db.shifts, receipt, TYPE_NAME, on, _test: { normalize, sale, refund } };

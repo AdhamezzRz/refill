@@ -54,9 +54,12 @@ const perUse = it => it.cost / it.factor;   // what one recipe unit (1 g, 1 ml) 
 const qtyText = (n, it) => `${r3(n)} ${it.unit}`;
 
 /* ---------- the ledger: every change to the stock goes through here ---------- */
+const watchers = [];   // api.js: told after every change to an item's quantity, with the quantity before
 function move(type, it, qty, o = {}) {
   qty = r3(qty); if (!qty) return null;
-  it.qty = r3((it.qty || 0) + qty);
+  const was = it.qty || 0;
+  it.qty = r3(was + qty);
+  for (const f of watchers) { try { f(it, was); } catch (e) { console.error('[stock] watcher: ' + e.message); } }
   const cost = r2(o.cost != null ? o.cost : it.cost), at = new Date();
   if (type === 'sale') {   // one line for each item and day
     const day = cairoDay(at);
@@ -429,4 +432,5 @@ const admin = {
   },
 };
 function connect(o) { orders = o; o.on('paid', onPaid); o.on('change', onChange); }
-module.exports = { connect, admin, usage, value, low, costOf, summary, costing, _test: { db: () => db, recipeOf, lineUse, move, itemById, onPaid, onChange, saveItem, saveRecipe, purchase, count, waste, adjust, ranOut, write } };
+const items = () => active().map(i => { const s = supplierById(i.supplier); return { ...i, supplierName: s ? s.name : '' }; });
+module.exports = { connect, admin, usage, value, low, costOf, summary, costing, items, watch: fn => { watchers.push(fn); }, _test: { db: () => db, recipeOf, lineUse, move, itemById, onPaid, onChange, saveItem, saveRecipe, purchase, count, waste, adjust, ranOut, write } };

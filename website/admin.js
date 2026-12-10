@@ -358,7 +358,7 @@ function handle(req, res, p, url) {
   if (act === 'settings' && post) { body(req, 4096, b => guard(() => json(res, 200, { settings: store.saveSettings(b || {}) }))); return true; }
   if (act === 'backup') return guard(() => {
     res.writeHead(200, { ...HEAD, 'Content-Type': 'application/json; charset=utf-8', 'Content-Disposition': `attachment; filename="refill-backup-${orders.cairo().day}.json"` });
-    res.end(JSON.stringify({ refillBackup: 1, exportedAt: new Date().toISOString(), menu: store.menu(), settings: store.settings(), offers: store.read('offers.json', { rules: [] }).rules, customers: store.read('customers.json', { people: {} }).people, stock: store.read('stock.json', {}), till: store.read('till.json', {}), gifts: store.read('gifts.json', { cards: [] }).cards, orders: orders.all().map(({ token, passToken, ...o }) => o), cards: wallet.adminCards(), log: store.audit() }, null, 1));
+    res.end(JSON.stringify({ refillBackup: 1, exportedAt: new Date().toISOString(), menu: store.menu(), settings: store.settings(), offers: store.read('offers.json', { rules: [] }).rules, customers: store.read('customers.json', { people: {} }).people, stock: store.read('stock.json', {}), till: store.read('till.json', {}), gifts: store.read('gifts.json', { cards: [] }).cards, api: ext.api && ext.api.backup ? ext.api.backup() : undefined, orders: orders.all().map(({ token, passToken, ...o }) => o), cards: wallet.adminCards(), log: store.audit() }, null, 1));
   }), true;
   return json(res, 404, { error: 'Not found' }), true;
 }

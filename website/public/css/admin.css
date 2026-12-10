@@ -537,3 +537,47 @@ div.it__img svg { width: 22px; height: 22px; fill: none; stroke: var(--taupe); s
   .mx__q { font-size: 9px; letter-spacing: .08em; } .rp-heat-key b { margin-left: 0; flex-basis: 100%; margin-top: 6px; }
 }
 .tl-warn { display: block; margin-top: 4px; color: var(--warn); font: inherit; font-weight: 600; }
+
+/* ---------- API and webhooks (admin-api.js) ---------- */
+.ap .card__b { min-width: 0; }
+.ap .tbl td small { display: block; margin-top: 3px; color: var(--muted); font-size: 12.5px; overflow-wrap: anywhere; }
+.ap .tbl td:first-child { min-width: 150px; } .ap .tbl td:first-child small { overflow-wrap: normal; word-break: normal; }
+.ap .tbl td .pill { margin: 2px 2px 2px 0; }
+.ap-foot { padding: 12px 20px 16px; }
+.ap-bad { color: var(--bad); }
+.ap-del { margin-right: auto; color: var(--bad); }
+.ap-checks { display: grid; gap: 8px; }
+.ap-check { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; cursor: pointer; text-transform: none; letter-spacing: 0; }
+.ap-check input { margin-top: 3px; width: 16px; height: 16px; flex: none; accent-color: var(--brown); }
+.ap-check b { font: 600 14px/1.3 var(--display); color: var(--fg); letter-spacing: 0; }
+.ap-check small { display: block; margin-top: 3px; font: 400 12.5px/1.4 var(--text, inherit); color: var(--muted); letter-spacing: 0; text-transform: none; }
+.ap-check code { font-size: 11.5px; color: var(--faint); }
+.ap-check:has(input:checked) { border-color: var(--brown); background: rgba(101, 61, 38, .04); }
+.ap-check.is-off { opacity: .55; cursor: not-allowed; }
+.ap-secret { display: flex; align-items: center; gap: 10px; margin-top: 16px; padding: 12px 14px; border-radius: 12px; background: var(--espresso); color: var(--plaster); }
+.ap-secret code { flex: 1; min-width: 0; font: 500 13px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; overflow-wrap: anywhere; user-select: all; }
+.ap-secret .btn { flex: none; color: var(--plaster); border-color: rgba(243, 239, 230, .4); }
+.ap code, .modal__box code { font: 500 12.5px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; overflow-wrap: anywhere; }
+.ap-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.ap-test { padding: 10px 12px; border-radius: 10px; font-size: 13.5px; } .ap-test.is-ok { background: var(--good-bg); color: var(--good); } .ap-test.is-bad { background: var(--bad-bg); color: var(--bad); }
+.ap-log { list-style: none; margin: 0; padding: 0; display: grid; }
+.ap-log li { display: flex; justify-content: space-between; gap: 14px; padding: 10px 0 10px 14px; border-bottom: 1px solid var(--line); position: relative; font-size: 13.5px; }
+.ap-log li::before { content: ""; position: absolute; left: 0; top: 16px; width: 7px; height: 7px; border-radius: 50%; background: var(--good); }
+.ap-log li.is-bad::before { background: var(--bad); } .ap-log li.is-wait::before { background: var(--warn); }
+.ap-log li:last-child { border-bottom: 0; }
+.ap-log li > span:first-child { min-width: 0; } .ap-log li > span:last-child { text-align: right; color: var(--muted); overflow-wrap: anywhere; max-width: 55%; }
+.ap-log small { display: block; margin-top: 2px; color: var(--faint); font-size: 12px; }
+.ap-log li.is-bad > span:last-child { color: var(--bad); }
+.ap-log--page { padding: 4px 20px 10px; }
+.ap-docs { display: grid; gap: 30px; padding: 20px; }
+.ap-docs section { display: grid; gap: 12px; min-width: 0; }
+.ap-docs h3 { font: 500 17px/1.2 var(--display); }
+.ap-docs p { font-size: 14px; line-height: 1.55; color: var(--fg); max-width: 72ch; } .ap-docs p.hint { color: var(--faint); font-size: 12.5px; }
+.ap-code { display: grid; gap: 6px; justify-items: end; min-width: 0; }
+.ap-code pre { justify-self: stretch; min-width: 0; margin: 0; padding: 14px 16px; border-radius: 12px; background: var(--espresso); color: var(--plaster); font: 500 12.5px/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; overflow-x: auto; white-space: pre; }
+
+.ap-ep td { vertical-align: top; font-size: 13.5px; line-height: 1.5; } .ap-ep td:first-child { white-space: nowrap; }
+@media (max-width: 560px) {
+  .ap-ep--get th:nth-child(2), .ap-ep--get td:nth-child(2) { display: none; } .ap-ep td { padding: 10px 8px; } .ap-ep td:first-child { min-width: 0; }
+  .ap-docs { padding: 16px; } .ap-log li { flex-direction: column; gap: 4px; } .ap-log li > span:last-child { text-align: left; max-width: none; }
+}

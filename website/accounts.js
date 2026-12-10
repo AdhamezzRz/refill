@@ -38,8 +38,9 @@ const PERMS = [
   ['settings', 'Settings', 'Opening hours, pausing online ordering, how the Refill Card works, and the activity log.'],
   ['backup', 'Backup', 'Download every order, card and customer phone number in one file.'],
   ['team', 'People', 'Invite people, decide what they can open, switch them off or remove them.'],
+  ['api', 'API and webhooks', 'Make keys that let another program read orders, the menu, customers, stock or sales, and send events to other systems.'],
 ];
-const OWNER_ONLY = ['backup', 'team'];   // never handed out with a custom role
+const OWNER_ONLY = ['backup', 'team', 'api'];   // never handed out with a custom role
 const GRANTABLE = PERMS.map(p => p[0]).filter(k => !OWNER_ONLY.includes(k));
 const CAN = {
   owner: PERMS.map(p => p[0]),

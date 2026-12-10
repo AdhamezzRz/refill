@@ -221,4 +221,4 @@ function remember({ name, phone } = {}) {
   return find(p);
 }
 const connect = (o, w) => { orders = o; wallet = w; o.on('paid', stale); o.on('change', stale); };
-module.exports = { connect, admin, find, search, remember, count: () => everyone().length, phoneOf, backup: () => db.people, _test: { everyone, filter, detail, saveOne, stale, birthdayOf, tagsOf } };
+module.exports = { connect, admin, find, search, remember, list: () => everyone(), count: () => everyone().length, phoneOf, backup: () => db.people, _test: { everyone, filter, detail, saveOne, stale, birthdayOf, tagsOf } };
