@@ -28,6 +28,7 @@ const PERMS = [
   ['refund', 'Refunds', 'Mark an order as refunded, which takes it out of the sales figures.'],
   ['menu', 'Menu and prices', 'Change items, prices and photos, mark things sold out, and publish the menu.'],
   ['offers', 'Offers and coupons', 'Make and change happy hours, promotions, coupon codes and the discounts the till can give.'],
+  ['customers', 'Customers', 'See every customer with their mobile number, orders and spending, add tags and notes, and download the list.'],
   ['reports', 'Reports', 'Sales reports and the Excel exports.'],
   ['cards', 'Refill Cards', 'See the loyalty cards with customer names and phone numbers, add or take back stamps, edit or remove a card.'],
   ['settings', 'Settings', 'Opening hours, pausing online ordering, how the Refill Card works, and the activity log.'],
@@ -38,7 +39,7 @@ const OWNER_ONLY = ['backup', 'team'];   // never handed out with a custom role
 const GRANTABLE = PERMS.map(p => p[0]).filter(k => !OWNER_ONLY.includes(k));
 const CAN = {
   owner: PERMS.map(p => p[0]),
-  manager: ['today', 'orders', 'refund', 'menu', 'offers', 'reports', 'cards', 'settings'],
+  manager: ['today', 'orders', 'refund', 'menu', 'offers', 'customers', 'reports', 'cards', 'settings'],
   staff: ['orders', 'cards'],
   accountant: ['today', 'reports'],
 };

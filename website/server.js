@@ -15,8 +15,10 @@ const orders = require('./orders');
 const wallet = require('./wallet');
 const admin = require('./admin');
 const offers = require('./offers');
+const customers = require('./customers');
 orders.connect(wallet); wallet.attach(orders); admin.connect(orders, wallet); offers.connect(orders);
 admin.extend('offers', offers.admin); admin.onMenu(offers.menuChanged);
+customers.connect(orders, wallet); admin.extend('customers', customers.admin);
 
 const PUB = path.join(__dirname, 'public');
 const PORT = Number(process.env.PORT) || 3000;
