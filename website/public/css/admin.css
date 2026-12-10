@@ -316,3 +316,43 @@ div.it__img svg { width: 22px; height: 22px; fill: none; stroke: var(--taupe); s
 .hist { margin-top: 8px; } .hist li { display: grid; grid-template-columns: 128px 1fr auto; gap: 12px; padding: 9px 0; border-top: 1px solid var(--line); font-size: 13.5px; } .hist li:first-child { border-top: 0; } .hist time { color: var(--muted); font-variant-numeric: tabular-nums; }
 @media (max-width: 980px) { .rules { grid-template-columns: minmax(0, 1fr); } .rules__pv { position: static; order: -1; max-width: 420px; } }
 @media (max-width: 560px) { .hist li { grid-template-columns: 1fr auto; } .hist time { grid-column: 1 / -1; } .rules__go .btn { flex: 1; } }
+
+/* ---------- Offers: happy hours, promotions, coupons ---------- */
+.offers { display: grid; padding-top: 4px; }
+.offer { display: flex; align-items: center; gap: 16px; padding: 15px 0; border-top: 1px solid var(--line); }
+.offer:first-child { border-top: 0; }
+.offer__main { flex: 1; min-width: 0; display: grid; gap: 5px; padding: 0; border: 0; background: none; text-align: left; border-radius: 8px; }
+.offer__main b { font: 500 16.5px/1.25 var(--display); letter-spacing: -.005em; }
+.offer__main > span { font-size: 14px; line-height: 1.4; }
+.offer__main small { font-size: 12.5px; line-height: 1.4; color: var(--muted); }
+.offer__main:hover b { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line2); }
+.offer__top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.offer__k { padding: 4px 7px; border-radius: 6px; background: var(--info-bg); color: var(--muted); font: 600 10px/1 var(--display); font-style: normal; letter-spacing: .14em; text-transform: uppercase; }
+.offer__k--event { background: #f5e6c6; color: #77520f; } .offer__k--promo { background: var(--good-bg); color: var(--good); } .offer__k--coupon { background: #e8e1f1; color: #4d3c78; }
+.offer code, .input.code { font: 600 13px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; letter-spacing: .08em; }
+.offer code { padding: 4px 7px; border: 1px dashed var(--line2); border-radius: 6px; font-size: 12px; }
+.input.code { text-transform: uppercase; }
+.offer__side { display: flex; align-items: center; gap: 14px; flex: none; }
+.offer__used { max-width: 24ch; text-align: right; font-size: 12.5px; line-height: 1.4; color: var(--muted); } .offer__used b { color: var(--fg); font-weight: 600; }
+.offer.is-off .offer__main, .offer.is-off .offer__used { opacity: .55; }
+.starters { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 16px 0 4px; }
+.starters button { display: grid; gap: 7px; justify-items: start; align-content: start; padding: 14px; border: 1px solid var(--line2); border-radius: 14px; background: #fff; text-align: left; transition: border-color .2s, box-shadow .2s; }
+.starters button:hover, .starters button:focus-visible { border-color: var(--brown); box-shadow: 0 0 0 3px rgba(101, 61, 38, .12); outline: 0; }
+.starters b { font: 500 15px/1.2 var(--display); } .starters span { font-size: 12.5px; line-height: 1.4; color: var(--muted); }
+.days { display: flex; flex-wrap: wrap; gap: 6px; }
+.days button { min-height: 36px; padding: 0 12px; border: 1px solid var(--line2); border-radius: 99px; background: #fff; font: 600 12.5px/1 var(--display); color: var(--muted); }
+.days button.is-on { background: var(--espresso); border-color: var(--espresso); color: var(--plaster); }
+.scope { display: grid; gap: 10px; justify-items: start; } .scope > * { max-width: 100%; }
+.scope__t { width: 100%; display: grid; gap: 4px; max-height: 330px; overflow-y: auto; padding: 12px 14px; border: 1px solid var(--line2); border-radius: 12px; background: #fff; }
+.scope__t .lbl { margin-top: 10px; } .scope__t .input + .lbl { margin-top: 6px; }
+.scope__r { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.scope__o { padding: 8px 2px; border: 0; background: none; font-size: 12.5px; color: var(--muted); white-space: nowrap; } .scope__o i { margin-left: 4px; font-style: normal; }
+.scope__i { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; padding: 2px 0 8px 28px; }
+.ck { display: flex; align-items: center; gap: 10px; min-height: 36px; font-size: 14px; line-height: 1.25; cursor: pointer; }
+.ck input { width: 18px; height: 18px; flex: none; accent-color: var(--espresso); } .ck em { font-style: normal; font-size: 11px; color: var(--faint); }
+.drawer__b .seg { justify-self: start; }
+@media (max-width: 860px) { .nav { grid-auto-columns: minmax(62px, 1fr); overflow-x: auto; scrollbar-width: none; } .nav::-webkit-scrollbar { display: none; } }
+@media (max-width: 760px) { .offer { flex-direction: column; align-items: stretch; gap: 10px; } .offer__side { justify-content: space-between; } .offer__used { flex: 1; max-width: none; text-align: left; } }
+@media (max-width: 560px) { .starters, .scope__i { grid-template-columns: 1fr; } .scope__i { padding-left: 14px; } }
+.drawer__b .seg { overflow: visible; flex-wrap: wrap; border-radius: 20px; }   /* a scrolling strip would collapse inside the drawer's grid; here it wraps */
+.lines li.off { color: var(--good); } .lines li small { display: block; }

@@ -21,6 +21,7 @@
 'use strict';
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
 const store = require('./store');
+const offers = require('./offers');
 
 const ROOT = __dirname;
 const env = k => String(process.env[k] || '').trim();
@@ -97,9 +98,56 @@ const label = l => [l.temp === 'iced' && l.both ? 'Iced ' + l.name : l.name, l.o
 const charged = l => store.withVat(l.base != null ? l.base : l.unit) + (l.extras || []).reduce((s, x) => s + store.withVat(x.price), 0);
 function publicOrder(o) {
   return { id: o.id, no: o.no, status: o.status, createdAt: o.createdAt, paidAt: o.paidAt || null, readyAt: o.readyAt || null,
-    name: o.name.split(' ')[0], pickup: o.pickup, table: o.table, total: o.total, subtotal: o.subtotal != null ? o.subtotal : o.total, vat: o.vat || 0, vatRate: o.vatRate || 0, currency: o.currency, mode: o.mode,
+    name: o.name.split(' ')[0], pickup: o.pickup, table: o.table, total: o.total, subtotal: o.subtotal != null ? o.subtotal : o.total, vatRate: o.vatRate || 0, currency: o.currency, mode: o.mode,
+    vat: o.discount ? r2(o.gross - o.subtotal) : o.vat || 0, discounts: (o.discounts || []).map(d => ({ name: d.name, amount: d.amount })),   // with a discount, the VAT line is the one before it, so the lines add up
     items: o.items.map(l => ({ label: label(l), qty: l.qty, unit: l.unit })),
     wallet: !!(wallet && wallet.enabled()), stamps: wallet ? wallet.orderCardInfo(o) : null };
+}
+
+/* ---------- the cart, checked against the live menu: order lines, or a message for the customer ---------- */
+const r2 = n => Math.round(n * 100) / 100;
+function buildLines(raw, max = 30) {
+  const fail = store.fail, items = [];
+  for (const l of Array.isArray(raw) ? raw.slice(0, max) : []) {
+    const found = store.item(l && l.id), it = found && found.it;
+    if (!it || it.hidden) throw fail('Something in your order is no longer on the menu.');
+    if ((it.tags || []).includes('soon')) throw fail(`${it.name} is not served yet.`);
+    if (it.soldOut) throw fail(`${it.name} just sold out. Please take it out of your order.`);
+    const qty = Math.trunc(Number(l.qty));
+    if (!(qty >= 1 && qty <= 20)) throw fail('Quantities go from 1 to 20.');
+    const opt = it.options ? Math.trunc(Number(l.opt) || 0) : 0;
+    if (it.options && !(opt >= 0 && opt < it.options.length)) throw fail('Please pick a flavour again.');
+    const temp = it.serve ? (it.serve.includes(l.temp) ? l.temp : it.serve[0]) : null;
+    const base = unitPrice(it, temp, opt);
+    if (base == null || !(base > 0)) throw fail(`${it.name} has no price yet, so it cannot be ordered.`);
+    // extras: only the ones offered with this item right now, at the menu's price, in the menu's order
+    const asked = new Set((Array.isArray(l.extras) ? l.extras : []).slice(0, 20).map(String)), offered = store.extrasFor(it, found.group);
+    const extras = offered.filter(x => asked.has(x.id)).map(x => ({ id: x.id, name: x.name, ar: x.ar, price: x.price }));
+    if (extras.length !== asked.size) throw fail(`An extra on ${it.name} is no longer offered. Take it out of your order and add it again.`);
+    const line = { id: it.id, name: it.name, ar: it.ar, temp, both: !!(it.serve && it.serve.length > 1), option: it.options ? it.options[opt][0] : '', opt, qty,
+      unit: r2(base + extras.reduce((s, x) => s + x.price, 0)), sec: found.section.title, grp: found.group.title, sid: found.section.id, gid: found.group.id, menuBase: base };
+    if (extras.length) { line.base = base; line.extras = extras; }
+    items.push(line);
+  }
+  if (!items.length) throw fail('Your order is empty.');
+  return items;
+}
+/* The prices: happy hours, the best promotion, a coupon, the cashier's discount (offers.js). Fills in the lines, returns the totals.
+   A line keeps: unit (menu price with extras, without VAT, as charged), each (one unit with VAT), was / wasEach / event when a happy hour changed it,
+   off (its share of the discounts) and free (units given as a Refill Card's free drink). */
+function priceLines(items, opt) {
+  const q = offers.quote(items, opt), stop = q.lines.findIndex(x => x.blocked);
+  if (stop > -1) throw store.fail(`${items[stop].name} is only served at certain times (${q.lines[stop].blocked.when}). Please take it out of your order.`);
+  items.forEach((l, i) => {
+    const x = q.lines[i], extras = l.extras || [];
+    if (x.event) { l.was = l.menuBase; l.wasEach = x.wasEach; l.event = x.event; l.eventId = x.eventId; }
+    if (x.event || extras.length) l.base = x.base;
+    l.unit = r2(x.base + extras.reduce((s, e) => s + e.price, 0)); l.each = x.each;
+    if (x.off) l.off = x.off;
+    if (x.free) l.free = x.free;
+    delete l.menuBase;
+  });
+  return { subtotal: q.subtotal, gross: q.gross, discounts: q.discounts, discount: q.discount, total: q.total, vat: q.vat, couponNote: q.couponNote };
 }
 
 /* ---------- 1. checkout ---------- */
@@ -114,30 +162,7 @@ function checkout(req, res) {
     if (K.mode === 'live' && !set.launched && !early) return json(res, 409, { error: 'We are not open yet. Ordering starts on opening day.' });
     if (K.mode === 'live' && !early && (now.minutes < h.open || now.minutes >= h.close - 15)) return json(res, 409, { error: `The bar is closed right now. See you from ${hm(h.open)}.` });
 
-    const lines = Array.isArray(b.items) ? b.items.slice(0, 30) : [];
-    const items = [];
-    for (const l of lines) {
-      const found = store.item(l && l.id), it = found && found.it;
-      if (!it || it.hidden) return json(res, 400, { error: 'Something in your order is no longer on the menu.' });
-      if ((it.tags || []).includes('soon')) return json(res, 400, { error: `${it.name} is not served yet.` });
-      if (it.soldOut) return json(res, 400, { error: `${it.name} just sold out. Please take it out of your order.` });
-      const qty = Math.trunc(Number(l.qty));
-      if (!(qty >= 1 && qty <= 20)) return json(res, 400, { error: 'Quantities go from 1 to 20.' });
-      const opt = it.options ? Math.trunc(Number(l.opt) || 0) : 0;
-      if (it.options && !(opt >= 0 && opt < it.options.length)) return json(res, 400, { error: 'Please pick a flavour again.' });
-      const temp = it.serve ? (it.serve.includes(l.temp) ? l.temp : it.serve[0]) : null;
-      const base = unitPrice(it, temp, opt);
-      if (base == null || !(base > 0)) return json(res, 400, { error: `${it.name} can't be ordered online yet.` });
-      // extras: only the ones offered with this item right now, at the menu's price, in the menu's order
-      const asked = new Set((Array.isArray(l.extras) ? l.extras : []).slice(0, 20).map(String)), offered = store.extrasFor(it, found.group);
-      const extras = offered.filter(x => asked.has(x.id)).map(x => ({ id: x.id, name: x.name, ar: x.ar, price: x.price }));
-      if (extras.length !== asked.size) return json(res, 400, { error: `An extra on ${it.name} is no longer offered. Take it out of your order and add it again.` });
-      const unit = Math.round((base + extras.reduce((s, x) => s + x.price, 0)) * 100) / 100;
-      const line = { id: it.id, name: it.name, ar: it.ar, temp, both: !!(it.serve && it.serve.length > 1), option: it.options ? it.options[opt][0] : '', opt, qty, unit, sec: found.section.title, grp: found.group.title };
-      if (extras.length) { line.base = base; line.extras = extras; }
-      items.push(line);
-    }
-    if (!items.length) return json(res, 400, { error: 'Your order is empty.' });
+    let items; try { items = buildLines(b.items); } catch (e) { if (!e.user) console.error('[order] ' + e.stack); return json(res, e.user ? 400 : 500, { error: e.user ? e.message : 'Something went wrong. Try again.' }); }
 
     const name = clean(b.name, 60), phone = String(b.phone || '').replace(/[^\d+]/g, '').slice(0, 16), note = clean(b.note, 240);
     const table = /^\d{1,3}$/.test(String(b.table || '')) ? String(b.table) : '';
@@ -145,16 +170,28 @@ function checkout(req, res) {
     if (name.length < 2) return json(res, 400, { error: 'Add your name so we can call it out.' });
     if (!/^(\+?20|0)?1[0125]\d{8}$/.test(phone)) return json(res, 400, { error: 'Add a mobile number like 01xxxxxxxxx.' });
 
-    // menu prices are without VAT: each unit is charged with VAT, rounded to a whole pound
-    const subtotal = items.reduce((s, l) => s + l.unit * l.qty, 0), vatRate = store.vat();
-    const total = vatRate ? items.reduce((s, l) => s + charged(l) * l.qty, 0) : subtotal, vat = Math.round((total - subtotal) * 100) / 100;
+    // menu prices are without VAT: each unit is charged with VAT, rounded to a whole pound. Then the offers: the sum the bag showed, done again here.
+    let sums, code = '';
+    try {
+      const c = b.coupon ? offers.coupon(b.coupon, phone, 'online') : null;
+      sums = priceLines(items, { channel: 'online', coupon: c });
+      if (c && sums.discounts.some(d => d.kind === 'coupon')) code = c.code;
+    } catch (e) { if (!e.user) console.error('[order] ' + e.stack); return json(res, e.user ? 400 : 500, { error: e.user ? e.message : 'Something went wrong. Try again.', coupon: !!(e.user && b.coupon) }); }
+    const { subtotal, vat, total } = sums, vatRate = store.vat();
+    // the bag says what it expects to pay; when a price or an offer changed since the page loaded, it gets the new rules instead of a surprise
+    if (b.expect != null && Math.abs(Number(b.expect) - total) > 0.005) return json(res, 409, { error: 'A price or an offer changed just now. Check the new total, then pay.', total, offers: offers.publicRules('online'), now: Date.now() });
     if (total > 20000) return json(res, 400, { error: 'For orders this big, please call us.' });
     const today = [...orders.values()].filter(o => o.day === now.day && o.status !== 'pending' && o.status !== 'failed').length;
     const id = 'RF' + Date.now().toString(36).toUpperCase() + crypto.randomBytes(2).toString('hex').toUpperCase();
     const card = b.card && wallet && wallet.verifyCard(b.card.id, b.card.token) ? String(b.card.id) : null;
     const o = { id, token: crypto.randomBytes(16).toString('hex'), day: now.day, cardId: card, no: null, provisional: String(today + 1).padStart(3, '0'),
-      createdAt: new Date().toISOString(), status: 'pending', name, phone, note, table, pickup, items, subtotal, vat, vatRate, total, currency: CURRENCY, mode: K.mode };
+      createdAt: new Date().toISOString(), status: 'pending', channel: 'online', name, phone, note, table, pickup, items, subtotal, vat, vatRate, total, currency: CURRENCY, mode: K.mode };
+    if (sums.discount) { o.gross = sums.gross; o.discount = sums.discount; o.discounts = sums.discounts; if (code) o.coupon = code; }
     orders.set(id, o); save();
+    if (!(total > 0)) {   // an offer made it free: nothing to pay, so it goes straight to the bar
+      settle(id, true, { via: 'free' }, 'free');
+      return json(res, 200, { id, token: o.token, url: '/pickup?id=' + encodeURIComponent(id) });
+    }
 
     const amount = money(total), site = siteOf(req);
     const q = new URLSearchParams({
@@ -277,6 +314,6 @@ function adminSet(id, to) {
 }
 const connect = w => { wallet = w; };
 
-module.exports = { handle, publicConfig, on, connect, staffOk, label, save, get: id => orders.get(String(id || '')),
+module.exports = { handle, publicConfig, on, connect, staffOk, label, save, buildLines, priceLines, charged, get: id => orders.get(String(id || '')),
   all: () => [...orders.values()], adminSet, cairo, mode: () => K.mode, status: () => ({ configured: configured(), prices: hasPrices(), mode: K.mode, site: K.site, staffKey: K.staff.length >= 6 }),
   _test: { hmac, redirectSignatureOk, webhookSignatureOk, unitPrice, K } };

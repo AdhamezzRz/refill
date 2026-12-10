@@ -10,6 +10,10 @@ const store = require('./store');
 const accounts = require('./accounts');
 
 let orders = null, wallet = null;
+/* More parts of the panel live in their own files (offers.js, …). Each gives { perm, get(ctx), post(ctx, body), limit }:
+   what it returns is sent as JSON; ctx has the signed-in person, the URL and a few helpers. */
+const ext = {}, afterMenu = [];
+const extend = (name, part) => { ext[name] = part; };
 const HEAD = { 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store', 'Referrer-Policy': 'same-origin', 'X-Frame-Options': 'DENY' };
 const json = (res, status, obj, extra = {}) => { res.writeHead(status, { ...HEAD, 'Content-Type': 'application/json; charset=utf-8', ...extra }); res.end(JSON.stringify(obj)); };
 const ipOf = req => String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
@@ -73,7 +77,8 @@ function report(from, to) {
 }
 const adminOrder = o => ({ id: o.id, no: o.no, day: o.day, status: o.status, createdAt: o.createdAt, paidAt: o.paidAt || null, readyAt: o.readyAt || null, refundedAt: o.refundedAt || null,
   name: o.name, phone: o.phone, note: o.note, table: o.table, pickup: o.pickup, total: o.total, vat: o.vat || 0, vatRate: o.vatRate || 0, mode: o.mode, card: !!o.cardId,
-  items: o.items.map(l => ({ label: orders.label(l), ar: l.ar, qty: l.qty, unit: l.unit })),
+  channel: o.channel || 'online', gross: o.gross != null ? o.gross : o.total, discount: o.discount || 0, discounts: o.discounts || [], coupon: o.coupon || '',
+  items: o.items.map(l => ({ label: orders.label(l), ar: l.ar, qty: l.qty, unit: l.unit, was: l.was != null ? r2(l.was + (l.unit - (l.base != null ? l.base : l.unit))) : null, event: l.event || '', free: l.free || 0 })),
   payment: o.kashier ? { transactionId: o.kashier.transactionId || '', card: [o.kashier.cardBrand, o.kashier.maskedCard].filter(Boolean).join(' '), method: o.kashier.method || '' } : null });
 
 function overview() {
@@ -112,9 +117,9 @@ function exportCsv(res, type, from, to) {
     for (const o of list) for (const l of o.items) rows.push([o.day, cairoTime(o.paidAt || o.createdAt), o.no ? '#' + o.no : o.id, l.name, l.sec || '', l.grp || '', l.temp || '', l.option || '', (l.extras || []).map(x => `${x.name} (+${x.price})`).join('; '), l.qty, l.unit, r2(l.unit * l.qty), o.status]);
     return sendCsv(res, `refill-items-sold-${from}-to-${to}.csv`, rows);
   }
-  const rows = [['Date', 'Time', 'Order', 'Reference', 'Status', 'Customer', 'Phone', 'Pick-up', 'Table', 'Items', 'Total (EGP)', 'Refill Card', 'Transaction', 'Note']];
+  const rows = [['Date', 'Time', 'Order', 'Reference', 'Status', 'Customer', 'Phone', 'Pick-up', 'Table', 'Items', 'Before discounts (EGP)', 'Discounts (EGP)', 'Offers', 'Code', 'Total (EGP)', 'Refill Card', 'Transaction', 'Note']];
   for (const o of list) rows.push([o.day, cairoTime(o.paidAt || o.createdAt), o.no ? '#' + o.no : '', o.id, o.status, o.name, o.phone, o.pickup === 'asap' ? 'As soon as ready' : o.pickup === 'table' ? 'Table' : `In ${o.pickup} min`, o.table,
-    o.items.map(l => `${l.qty} × ${orders.label(l)}`).join('; '), o.total, o.cardId ? 'Yes' : '', (o.kashier && o.kashier.transactionId) || '', o.note]);
+    o.items.map(l => `${l.qty} × ${orders.label(l)}`).join('; '), o.gross != null ? o.gross : o.total, o.discount || 0, (o.discounts || []).map(d => d.name).join('; '), o.coupon || '', o.total, o.cardId ? 'Yes' : '', (o.kashier && o.kashier.transactionId) || '', o.note]);
   sendCsv(res, `refill-orders-${from}-to-${to}.csv`, rows);
 }
 
@@ -239,8 +244,9 @@ function handle(req, res, p, url) {
 
   /* what this person may open */
   const NEED = { overview: 'today', report: 'reports', export: 'reports', orders: 'orders', menu: 'menu', image: 'menu', cards: 'cards', settings: 'settings', backup: 'backup', team: 'team' };
-  if (!NEED[act]) return json(res, 404, { error: 'Not found' }), true;
-  if (!accounts.can(me, NEED[act])) return json(res, 403, { error: 'Your account cannot open this part of the panel.' }), true;
+  const X = ext[act];
+  if (!NEED[act] && !X) return json(res, 404, { error: 'Not found' }), true;
+  if (!accounts.can(me, X ? X.perm : NEED[act])) return json(res, 403, { error: 'Your account cannot open this part of the panel.' }), true;
 
   /* people (owners only) */
   const team = extra => ({ users: accounts.list(me), invites: accounts.invites(), roles: accounts.ROLES, perms: accounts.PERMS, presets: accounts.PRESETS, ownerOnly: accounts.OWNER_ONLY,
@@ -280,6 +286,13 @@ function handle(req, res, p, url) {
     return true;
   }
 
+  if (X) {
+    const ctx = { me, url, req, res, can: what => accounts.can(me, what), csv: (name, rows) => sendCsv(res, name, rows), log: (type, lines) => store.log(type, lines) };
+    const done = out => { if (out !== undefined && !res.headersSent) json(res, 200, out); };
+    if (!post) return guard(() => done(X.get(ctx))), true;
+    body(req, X.limit || 64 * 1024, b => guard(() => done(X.post(ctx, b || {})))); return true;
+  }
+
   if (act === 'overview') return guard(() => json(res, 200, overview())), true;
   if (act === 'report') return guard(() => { const [from, to] = range(url); json(res, 200, report(from, to)); }), true;
   if (act === 'export') return guard(() => { const [from, to] = range(url); exportCsv(res, url.searchParams.get('type'), from, to); }), true;
@@ -305,6 +318,7 @@ function handle(req, res, p, url) {
   if (act === 'menu' && post) { body(req, 600 * 1024, b => guard(() => {
     if (!b) throw store.fail('The menu did not arrive in one piece. Please try again.');
     const out = b.restore != null ? store.restoreMenu(b.restore) : store.saveMenu(b.menu, b.rev);
+    afterMenu.forEach(fn => fn());
     json(res, 200, { ...out, savedAt: store.savedAt(), menu: store.menu(), versions: store.versions() });
   })); return true; }
   if (act === 'image' && post) { body(req, 9 * 1024 * 1024, b => guard(() => { if (!b) throw store.fail('That photo is too large.'); json(res, 200, { img: store.saveImage(b.large, b.small) }); })); return true; }
@@ -339,9 +353,9 @@ function handle(req, res, p, url) {
   if (act === 'settings' && post) { body(req, 4096, b => guard(() => json(res, 200, { settings: store.saveSettings(b || {}) }))); return true; }
   if (act === 'backup') return guard(() => {
     res.writeHead(200, { ...HEAD, 'Content-Type': 'application/json; charset=utf-8', 'Content-Disposition': `attachment; filename="refill-backup-${orders.cairo().day}.json"` });
-    res.end(JSON.stringify({ refillBackup: 1, exportedAt: new Date().toISOString(), menu: store.menu(), settings: store.settings(), orders: orders.all().map(({ token, passToken, ...o }) => o), cards: wallet.adminCards(), log: store.audit() }, null, 1));
+    res.end(JSON.stringify({ refillBackup: 1, exportedAt: new Date().toISOString(), menu: store.menu(), settings: store.settings(), offers: store.read('offers.json', { rules: [] }).rules, orders: orders.all().map(({ token, passToken, ...o }) => o), cards: wallet.adminCards(), log: store.audit() }, null, 1));
   }), true;
   return json(res, 404, { error: 'Not found' }), true;
 }
 const connect = (o, w) => { orders = o; wallet = w; };
-module.exports = { handle, connect, enabled: () => true, _test: { report, totals } };
+module.exports = { handle, connect, extend, onMenu: fn => afterMenu.push(fn), enabled: () => true, _test: { report, totals } };

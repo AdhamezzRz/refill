@@ -187,6 +187,39 @@ In the Kashier dashboard, also add a webhook (Integrations → Webhooks) pointin
 `https://<your domain>/api/kashier/webhook` for payment events, in the same mode (test or live). It
 confirms a payment even when a customer closes the tab before coming back to the site.
 
+## Offers: happy hours, promotions and coupons (`/admin` → Offers)
+
+Made and changed in the panel (`offers.js`, saved in `offers.json` in the data folder). Four kinds:
+
+- **Happy hour:** matching items get a lower menu price in a time window: a percentage off, pounds off,
+  or a set price. The menu shows the old price crossed out next to the new one while it runs.
+- **Serving hours:** items that are served only in a window (breakfast until 12:00). Outside it they stay
+  on the menu, say when they are served, and cannot be ordered.
+- **Promotion:** applied by itself. Money off the order or off some items (with a smallest order and a
+  cap), "buy 2, get 1 free" (the cheapest are the free ones), or a set for one price ("a coffee and a
+  croissant for 150").
+- **Coupon:** a code the customer types in the bag. Limits: uses in total, uses for each mobile number,
+  first order only, a smallest order, days, hours and dates.
+
+Each one has days of the week, hours (past midnight works), a first and last day, and an on/off switch.
+
+**How they combine.** Happy-hour prices come first (when two fit one item, the lower wins; a happy hour
+never raises a price). Then **one** promotion: the one that saves the customer most. A coupon replaces
+the promotion when it saves more, unless the coupon is set to work on top. Every discount is rounded to a
+whole pound. Happy-hour prices are menu prices (without VAT, like the menu editor); every other amount is
+money off what the customer pays, VAT included.
+
+**One sum everywhere.** `public/js/offers-core.js` is one file that the bag runs in the browser and the
+server runs again at checkout, so the customer sees the number they will be charged. The bag sends the
+total it expects; when an offer started, ended or changed in between, the server answers with the new
+rules, the bag shows the new total, and nothing is charged until the customer pays again. The browser
+uses the server's clock, so a phone with the wrong time still shows the right prices. An order that an
+offer makes free skips the payment page and goes straight to the bar.
+
+How often an offer was used is counted from the paid orders themselves, so a refunded order gives its
+use back. The order keeps what was taken off (`discounts`, `discount`, `coupon`), and each line keeps a
+happy-hour price next to the menu price.
+
 ## Apple Wallet and the Refill Card
 
 - **Order ticket in Apple Wallet.** After paying, the order page offers "Add to Apple Wallet". The pass

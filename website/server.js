@@ -14,7 +14,9 @@ const store = require('./store');
 const orders = require('./orders');
 const wallet = require('./wallet');
 const admin = require('./admin');
-orders.connect(wallet); wallet.attach(orders); admin.connect(orders, wallet);
+const offers = require('./offers');
+orders.connect(wallet); wallet.attach(orders); admin.connect(orders, wallet); offers.connect(orders);
+admin.extend('offers', offers.admin); admin.onMenu(offers.menuChanged);
 
 const PUB = path.join(__dirname, 'public');
 const PORT = Number(process.env.PORT) || 3000;
@@ -144,6 +146,7 @@ const server = http.createServer((req, res) => {
 
   if (p === '/api/rate') return req.method === 'POST' ? rate(req, res) : text(res, 405, 'Method not allowed', { Allow: 'POST' });
   if (orders.handle(req, res, p, url)) return;
+  if (offers.handle(req, res, p)) return;
   if (admin.handle(req, res, p, url)) return;
   if ((p.startsWith('/wallet/') || p.startsWith('/api/card') || p === '/api/bar/card' || p === '/api/bar/wallet-check') && wallet.handle(req, res, p, url, orders.staffOk)) return;
   if (req.method !== 'GET' && req.method !== 'HEAD') return text(res, 405, 'Method not allowed', { Allow: 'GET, HEAD' });
@@ -151,7 +154,7 @@ const server = http.createServer((req, res) => {
   if (p === '/healthz') return text(res, 200, 'ok');
   if (p === '/api/time') { res.writeHead(200, { ...HEADERS, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); return res.end(JSON.stringify({ now: Date.now(), ...store.version() })); }
   if (p === '/screen/1' || p === '/screen/2' || p === '/screen') return send(req, res, path.join(PUB, 'screen.html'));
-  if (p === '/config.js') { res.writeHead(200, { ...HEADERS, 'Content-Type': TYPES['.js'], 'Cache-Control': 'no-cache' }); return res.end('window.REFILL=' + JSON.stringify({ ...publicCfg(), ...orders.publicConfig(), wallet: wallet.enabled(), card: store.card() }) + ';'); }
+  if (p === '/config.js') { res.writeHead(200, { ...HEADERS, 'Content-Type': TYPES['.js'], 'Cache-Control': 'no-cache' }); return res.end('window.REFILL=' + JSON.stringify({ ...publicCfg(), ...orders.publicConfig(), wallet: wallet.enabled(), card: store.card(), offers: offers.publicRules('online'), now: Date.now() }) + ';'); }
   if (p === '/menu-data.js' || p === '/js/menu-data.js') {   // the live menu (edited at /admin). The second address is the old one.
     const m = store.publicJs(), h = { ...HEADERS, 'Content-Type': TYPES['.js'], 'Cache-Control': 'no-cache', ETag: m.etag };
     if (req.headers['if-none-match'] === m.etag) { res.writeHead(304, h); return res.end(); }

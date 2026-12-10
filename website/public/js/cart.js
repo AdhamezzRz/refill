@@ -25,6 +25,24 @@
     return false;
   }
   var cart = R.cart = { enabled: !!C.ordering, unitPrice: unitPrice, orderable: orderable, extrasFor: extrasFor };
+
+  /* offers: happy hours, promotions and a coupon (made in /admin → Offers). The sum is offers-core.js, the file the server runs too.
+     The clock is the server's, so a phone with the wrong time still sees the right prices. */
+  var O = window.RefillOffers, RULES = C.offers || [], skew = (C.now || Date.now()) - Date.now(), secOf = {};
+  M.sections.forEach(function (s) { s.groups.forEach(function (g) { g.items.forEach(function (it) { secOf[it.id] = s.id; }); }); });
+  function cairoNow() {
+    var p = {}; new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Cairo', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false })
+      .formatToParts(new Date(Date.now() + skew)).forEach(function (x) { p[x.type] = x.value; });
+    var day = p.year + '-' + p.month + '-' + p.day;
+    return { day: day, minutes: (+p.hour % 24) * 60 + +p.minute, weekday: new Date(day + 'T12:00:00Z').getUTCDay() };
+  }
+  var ref = function (it) { return { id: it.id, sec: secOf[it.id], grp: grpOf[it.id] }; };
+  cart.offer = function (it, base) { return O && base != null ? O.eventPrice(RULES, ref(it), +base, cairoNow(), 'online') : { base: base, rule: null }; };   // an item's happy-hour price, when one runs now
+  cart.later = function (it) { return O ? O.blockedBy(RULES, ref(it), cairoNow(), 'online') : null; };                                                    // the rule that says "served only at these times", when it is not time
+  cart.live = function () { var t = cairoNow(); return O ? RULES.filter(function (r) { return r.show !== false && r.mode !== 'only' && O.active(r, t, 'online'); }) : []; };
+  cart.served = function (r) { return 'Served ' + O.whenText(r).replace(/^Every day/, 'every day'); };
+  cart.gives = function (r) { return O.gives(r); };
+  cart.stamp = function () { var t = cairoNow(); return RULES.map(function (r) { return r.id + (O && O.active(r, t, 'online') ? 1 : 0); }).join(''); };   // changes when an offer starts or ends
   if (!cart.enabled) return;
   document.body.classList.add('can-order');
 
@@ -44,13 +62,21 @@
   /* menu prices are without VAT; the server charges each unit with VAT, rounded to a whole pound (same sum here) */
   var VAT = +M.vat || 0;
   function withVat(u) { return VAT ? Math.round(Math.round(u * 100) * (100 + VAT) / 10000) : u; }
-  function subtotal() { return lines.reduce(function (s, l) { return s + lineUnit(l) * l.qty; }, 0); }
-  function total() { return lines.reduce(function (s, l) { return s + lineCharged(l) * l.qty; }, 0); }
+  /* the whole sum: happy-hour prices, the best promotion, the coupon. The server does it again when you pay. */
+  var coupon = null;
+  function quote() {
+    if (O) return O.price({ lines: lines.map(function (l) { return { id: l.id, sec: secOf[l.id], grp: grpOf[l.id], qty: l.qty, base: unitPrice(byId[l.id], l.temp, l.opt || 0) || 0, extras: extrasOf(l).map(function (x) { return x.price; }) }; }),
+      rules: RULES, now: cairoNow(), channel: 'online', vat: VAT, coupon: coupon });
+    var sub = lines.reduce(function (s, l) { return s + lineUnit(l) * l.qty; }, 0), tot = lines.reduce(function (s, l) { return s + lineCharged(l) * l.qty; }, 0);
+    return { lines: lines.map(function (l) { return { base: unitPrice(byId[l.id], l.temp, l.opt || 0) || 0, was: null, blocked: null }; }), subtotal: sub, gross: tot, total: tot, discounts: [], discount: 0, couponNote: null };
+  }
+  function total() { return quote().total; }
   function count() { return lines.reduce(function (s, l) { return s + l.qty; }, 0); }
   var fmt = function (n) { return (Math.round(n * 100) / 100).toLocaleString('en-US') + ' EGP'; };
 
   cart.add = function (it, opt, temp, extras) {
     if (!orderable(it)) return;
+    var late = cart.later(it); if (late) { toast(cart.served(late)); return; }
     temp = it.serve ? (it.serve.indexOf(temp) > -1 ? temp : it.serve[0]) : null; opt = opt || 0;
     if (unitPrice(it, temp, opt) == null) return;
     var nl = { id: it.id, opt: opt, temp: temp, qty: 1, extras: pickExtras(it, extras).map(function (x) { return x.id; }) }; nl.key = keyOf(nl);
@@ -73,23 +99,38 @@
   var table = (new URLSearchParams(location.search).get('table') || '').replace(/\D/g, '').slice(0, 3);
 
   /* ---------- bag + checkout ---------- */
-  var bag = $('.js-bag'), co = $('.js-co'), card = co && $('.co__card', co), pickup = 'asap', lastFocus = null;
+  var bag = $('.js-bag'), co = $('.js-co'), card = co && $('.co__card', co), pickup = 'asap', lastFocus = null, payText = 'Pay';
   function paint() {
     var n = count();
     bag.hidden = !n;
     $('.js-bag-count').textContent = n + (n === 1 ? ' item' : ' items');
     $('.js-bag-total').textContent = fmt(total());
     if (co.hidden) return;
+    var q = quote(), late = false;
     $('.js-co-lines').innerHTML = lines.length ? lines.map(function (l, i) {
-      var u = lineUnit(l), ex = extrasOf(l);
-      return '<li><div><b>' + esc(labelOf(l)) + '</b>' + (ex.length ? '<span class="co__x">' + ex.map(function (x) { return '+ ' + esc(x.name); }).join(' · ') + '</span>' : '') + '<span>' + fmt(u) + '</span></div>' +
+      var x = q.lines[i], ex = extrasOf(l), was = lineUnit(l), u = x.was != null ? Math.round((was - x.was + x.base) * 100) / 100 : was;
+      if (x.blocked) late = true;
+      return '<li><div><b>' + esc(labelOf(l)) + '</b>' + (ex.length ? '<span class="co__x">' + ex.map(function (e) { return '+ ' + esc(e.name); }).join(' · ') + '</span>' : '') +
+        (x.blocked ? '<span class="co__late">' + esc(cart.served(x.blocked)) + '. Take it out to pay.</span>' : '<span>' + (x.was != null ? '<s>' + fmt(was) + '</s> ' + fmt(u) + ' · ' + esc(x.event) : fmt(u)) + '</span>') + '</div>' +
         '<div class="qty"><button type="button" data-q="-1" data-i="' + i + '" aria-label="One less">−</button><output>' + l.qty + '</output>' +
         '<button type="button" data-q="1" data-i="' + i + '" aria-label="One more">+</button></div></li>';
     }).join('') : '<li class="co__empty">Your bag is empty.</li>';
-    $('.js-co-total').textContent = fmt(total());
-    var tax = $('.js-co-tax'); if (tax) { tax.hidden = !VAT || !lines.length; if (VAT) { $('.js-co-sub').textContent = fmt(subtotal()); $('.js-co-vat').textContent = fmt(total() - subtotal()); $('.js-co-vat-k').textContent = 'VAT ' + VAT + '%'; } }
-    $('.js-co-pay').textContent = 'Pay ' + fmt(total());
-    $('.js-co-pay').disabled = !lines.length;
+    $('.js-co-total').textContent = fmt(q.total);
+    var tax = $('.js-co-tax');
+    if (tax) {
+      tax.hidden = !(VAT || q.discount) || !lines.length;
+      $('.js-co-sub').textContent = fmt(q.subtotal); $('.js-co-vat-row').hidden = !VAT; $('.js-co-vat').textContent = fmt(q.gross - q.subtotal); $('.js-co-vat-k').textContent = 'VAT ' + VAT + '%';
+      $('.js-co-offs').innerHTML = q.discounts.map(function (d) { return '<p class="co__off"><span>' + esc(d.name) + '</span><span>− ' + fmt(d.amount) + '</span></p>'; }).join('');
+    }
+    var cc = $('.js-co-code');
+    if (cc) {
+      cc.hidden = !lines.length || !O;
+      $('.js-code-on').hidden = !coupon; if (coupon) { $('.js-code-open').hidden = true; $('.js-code-row').hidden = true; $('.js-code-name').textContent = coupon.code; $('.js-code-msg').textContent = q.couponNote || ''; }
+      else if ($('.js-code-row').hidden) $('.js-code-open').hidden = false;
+    }
+    payText = lines.length && !(q.total > 0) ? 'Place the order · free' : 'Pay ' + fmt(q.total);
+    $('.js-co-pay').textContent = payText;
+    $('.js-co-pay').disabled = !lines.length || late;
   }
   function open() {
     lastFocus = document.activeElement; co.hidden = false; void co.offsetWidth; co.classList.add('is-open');
@@ -136,13 +177,38 @@
     fetch('/api/checkout', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ items: lines.map(function (l) { return { id: l.id, opt: l.opt, temp: l.temp, qty: l.qty, extras: l.extras || [] }; }),
-        name: name, phone: phone, note: form.note.value, pickup: pickup, table: table, card: (function () { try { return JSON.parse(localStorage.getItem('refill-card') || 'null'); } catch (e) { return null; } })() })
+        name: name, phone: phone, note: form.note.value, pickup: pickup, table: table, coupon: coupon ? coupon.code : '', expect: total(), card: (function () { try { return JSON.parse(localStorage.getItem('refill-card') || 'null'); } catch (e) { return null; } })() })
     }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); }).then(function (x) {
+      if (!x.ok && x.j.offers) { RULES = x.j.offers; skew = (x.j.now || Date.now()) - Date.now(); }   // an offer started, ended or changed: show the new sum before paying
+      if (!x.ok && x.j.coupon) setCoupon(null);
       if (!x.ok || !x.j.url) throw new Error(x.j.error || 'Something went wrong. Try again.');
       try { var mine = JSON.parse(localStorage.getItem('refill-orders') || '{}'); mine[x.j.id] = x.j.token; localStorage.setItem('refill-orders', JSON.stringify(mine)); } catch (y) { /* private mode */ }
       location.href = x.j.url;
-    }).catch(function (x) { err.textContent = x.message; pay.disabled = false; pay.textContent = 'Pay ' + fmt(total()); });
+    }).catch(function (x) { paint(); err.textContent = x.message; });
   });
+
+  /* ---------- a coupon code ---------- */
+  function setCoupon(c) { coupon = c; try { if (c) sessionStorage.setItem('refill-coupon', c.code); else sessionStorage.removeItem('refill-coupon'); } catch (e) { /* private mode */ } }
+  function checkCode(code, quiet) {
+    var msg = $('.js-code-msg'), go = $('.js-code-go'); code = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (code.length < 3) { if (!quiet) msg.textContent = 'Type the code first.'; return; }
+    go.disabled = true; if (!quiet) msg.textContent = '';
+    fetch('/api/coupon', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: code, phone: form.phone.value.replace(/[^\d+]/g, '') }) })
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+      .then(function (x) {
+        go.disabled = false;
+        if (!x.ok || !x.j.coupon) { setCoupon(null); if (!quiet) msg.textContent = x.j.error || 'That code is not valid.'; paint(); return; }
+        setCoupon(x.j.coupon); $('.js-code-in').value = ''; paint();
+      }).catch(function () { go.disabled = false; if (!quiet) msg.textContent = 'No connection. Try again.'; });
+  }
+  if ($('.js-co-code')) {
+    $('.js-code-open').addEventListener('click', function () { this.hidden = true; $('.js-code-row').hidden = false; $('.js-code-in').focus(); });
+    $('.js-code-go').addEventListener('click', function () { checkCode($('.js-code-in').value); });
+    $('.js-code-in').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); checkCode(this.value); } });   // Enter applies the code, it does not pay
+    $('.js-code-x').addEventListener('click', function () { setCoupon(null); $('.js-code-msg').textContent = ''; paint(); });
+    try { var saved = sessionStorage.getItem('refill-coupon'); if (saved) checkCode(saved, true); } catch (e) { /* private mode */ }
+  }
+  setInterval(function () { if (!bag.hidden) paint(); }, 30000);   // a happy hour starting or ending changes the total
 
   paint();
 })();

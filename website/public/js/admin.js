@@ -89,7 +89,7 @@
 
   /* ---------- router ---------- */
   let timer = null, current = '';
-  const NAMES = ['today', 'orders', 'menu', 'reports', 'cards', 'settings', 'team'], TITLE = { account: 'Your account' };
+  const NAMES = ['today', 'orders', 'menu', 'offers', 'reports', 'cards', 'settings', 'team'], TITLE = { account: 'Your account' };
   async function route() {
     if (!RA.me) return;
     const open = NAMES.filter(n => RA.can(n)).concat('account'), want = location.hash.slice(1).split('/')[0];
@@ -206,7 +206,7 @@
           ${o.paidAt ? `<dt>Paid</dt><dd>${esc(cairoStamp(o.paidAt))}</dd>` : ''}${o.readyAt ? `<dt>Ready</dt><dd>${esc(cairoStamp(o.readyAt))}</dd>` : ''}${o.refundedAt ? `<dt>Refund noted</dt><dd>${esc(cairoStamp(o.refundedAt))}</dd>` : ''}
           ${o.payment && o.payment.card ? `<dt>Paid with</dt><dd>${esc(o.payment.card)}</dd>` : ''}${o.payment && o.payment.transactionId ? `<dt>Kashier transaction</dt><dd>${esc(o.payment.transactionId)}</dd>` : ''}</dl>
         ${o.note ? `<div class="note"><b>Note from the customer:</b> ${esc(o.note)}</div>` : ''}<hr>
-        <ul class="lines">${o.items.map(l => `<li><span>${l.qty} × ${esc(l.label)}<small class="ar" lang="ar">${esc(l.ar || '')}</small></span><b class="num">${egp(l.unit * l.qty)}</b></li>`).join('')}${o.vat ? `<li><span>VAT ${o.vatRate}%</span><b class="num">${egp(o.vat)}</b></li>` : ''}<li><b>Total${o.vat ? ' with VAT' : ''}</b><b class="num">${egp(o.total)} EGP</b></li></ul>
+        <ul class="lines">${o.items.map(l => `<li><span>${l.qty} × ${esc(l.label)}${l.event ? `<small>${esc(l.event)}: ${egp(l.unit)} in place of ${egp(l.was)}</small>` : ''}<small class="ar" lang="ar">${esc(l.ar || '')}</small></span><b class="num">${egp(l.unit * l.qty)}</b></li>`).join('')}${o.vat || o.discount ? `<li><span>VAT ${o.vatRate}%</span><b class="num">${egp(o.discount ? o.gross - o.items.reduce((s, l) => s + l.unit * l.qty, 0) : o.vat)}</b></li>` : ''}${o.discounts.map(x => `<li class="off"><span>${esc(x.name)}${x.kind === 'coupon' && o.coupon ? ` <small>Code ${esc(o.coupon)}</small>` : ''}</span><b class="num">− ${egp(x.amount)}</b></li>`).join('')}<li><b>Total${o.vat ? ' with VAT' : ''}</b><b class="num">${egp(o.total)} EGP</b></li></ul>
         ${['paid', 'ready', 'collected'].includes(o.status) && RA.can('refund') ? '<hr><div><button class="btn btn--bad btn--sm" data-to="refunded" type="button">Mark as refunded</button><p class="hint" style="margin-top:8px">This takes the order out of your sales figures. It does not send money back: do the refund itself in the Kashier dashboard.</p></div>' : ''}</div>
       ${acts.length ? `<div class="drawer__f">${acts.map(a => `<button class="btn ${a[2] ? 'btn--ghost' : ''}" data-to="${a[0]}" type="button">${a[1]}</button>`).join('')}</div>` : ''}`);
     p.onclick = async e => {
