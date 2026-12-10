@@ -340,6 +340,22 @@ What it does not do: it needs the internet (there is no offline queue), it print
 browser (no direct printer or cash-drawer control), refunds are for the whole bill, a kept bill
 reaches the bar screen only when it is paid, and it does not send e-receipts to the tax authority.
 
+### Delivery on the website
+
+Off until you switch it on: `/admin` → Till → Setup → Delivery zones → "Offer delivery on the
+website". The same zones serve the till and the website; only the zones switched on are offered,
+and an optional line ("About 45 minutes") is shown with them. At checkout the customer picks
+"Pick up at the bar" or "Delivery", chooses the area and types the address. The fee is added to the
+total and paid online with the order; offers and codes apply to the items only. Below an area's
+smallest order the Pay button waits and says how much is missing. The server checks the area, the
+fee, the smallest order and the address again, so a changed fee or a closed area is caught before
+paying.
+
+The bar screen shows "Delivery · area" and the address, with "Out for delivery" and "Delivered" in
+place of Ready and Collected; the customer's order page and Apple Wallet pass say "On its way". The
+admin order, the orders CSV (area, address, fee) and Reports (kind "Delivery") show it too. Your
+own rider delivers it: nothing is sent to a delivery company, and there is no map or live tracking.
+
 ## Reports (`/admin` → Reports)
 
 One page for every sale, from the website and from the till. Pick a period (today, yesterday, the

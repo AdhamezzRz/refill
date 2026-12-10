@@ -114,10 +114,11 @@ const cairoNextMorning = () => { const d = new Date(Date.now() + 24 * 3600e3); d
 
 /* order ticket */
 const STATUS = { paid: ['Being made', 'making'], ready: ['Ready at the bar', 'ready'], collected: ['Collected · enjoy', 'done'], refunded: ['Refunded', 'done'] };
+const STATUS_DELIVERY = { paid: ['Being made', 'making'], ready: ['On its way to you', 'ready'], collected: ['Delivered · enjoy', 'done'], refunded: ['Refunded', 'done'] };
 function orderPass(o, label) {
-  const [statusText, strip] = STATUS[o.status] || STATUS.paid;
+  const away = o.type === 'delivery', [statusText, strip] = (away ? STATUS_DELIVERY : STATUS)[o.status] || STATUS.paid;
   const summary = o.items.map(l => (l.qty > 1 ? l.qty + '× ' : '') + label(l)).join(', ');
-  const where = o.table ? ['TABLE', String(o.table).padStart(2, '0')] : ['PICK-UP', o.pickup === 'asap' ? 'At the bar' : 'In ' + (o.pickup === '60' ? '1 hour' : o.pickup + ' min')];
+  const where = away ? ['DELIVERY', o.zone || 'To your door'] : o.table ? ['TABLE', String(o.table).padStart(2, '0')] : ['PICK-UP', o.pickup === 'asap' ? 'At the bar' : 'In ' + (o.pickup === '60' ? '1 hour' : o.pickup + ' min')];
   return pkpass({
     ...base('o-' + o.id, o.passToken, 'Refill order #' + o.no),
     relevantDate: o.paidAt || new Date().toISOString(), expirationDate: cairoNextMorning(),
@@ -134,8 +135,9 @@ function orderPass(o, label) {
       backFields: [
         { key: 'b-items', label: 'Order', value: o.items.map(l => l.qty + ' × ' + label(l)).join('\n') },
         { key: 'b-name', label: 'Name', value: o.name },
-        { key: 'b-how', label: 'How it works', value: 'We start making it as soon as it is paid. This pass changes to "Ready at the bar" the moment it is ready, and your iPhone lets you know. Show the order number at the bar.' },
-        { key: 'b-ar', label: 'بالعربي', value: 'هنبعتلك إشعار أول ما طلبك يجهز. وريّ رقم الطلب للباريستا.' },
+        { key: 'b-how', label: 'How it works', value: away ? 'We start making it as soon as it is paid. This pass changes to "On its way to you" the moment it leaves the bar, and your iPhone lets you know.' : 'We start making it as soon as it is paid. This pass changes to "Ready at the bar" the moment it is ready, and your iPhone lets you know. Show the order number at the bar.' },
+        ...(away && o.address ? [{ key: 'b-to', label: 'Delivered to', value: o.address + (o.zone ? ' · ' + o.zone : '') }] : []),
+        { key: 'b-ar', label: 'بالعربي', value: away ? 'هنبعتلك إشعار أول ما طلبك يطلع في الطريق ليك.' : 'هنبعتلك إشعار أول ما طلبك يجهز. وريّ رقم الطلب للباريستا.' },
         { key: 'b-web', label: 'Live status', value: W.site + '/pickup?id=' + o.id, attributedValue: `<a href="${W.site}/pickup?id=${o.id}">Open your order</a>` },
         { key: 'b-ref', label: 'Reference', value: o.id }],
     },

@@ -186,7 +186,9 @@
       <div class="tl-sec"><h3>Ways to pay</h3><p class="hint">The buttons on the till's pay screen. The kind decides where the money is counted: only a cash drawer kind is counted in the drawer at the end of a shift.</p>
         <div class="tl-rows">${W.methods.map((m, i) => `<div class="tl-row tl-row--pay">${inp('methods', i, 'name', m.name, { ph: 'Name', max: 30 })}${sel('methods', i, 'kind', m.kind, kinds, i === firstCash)}${rowSw('methods', i, 'on', m.on !== false, 'On', i === firstCash)}${del('methods', i, m.name, i === firstCash)}</div>`).join('')}</div>
         <button class="btn btn--ghost btn--sm js-add" type="button" data-list="methods">Add a way to pay</button></div>
-      <div class="tl-sec"><h3>Delivery zones</h3><p class="hint">For an order the till sends out with your own rider. The fee is added to the bill; the smallest order is what the bill must reach before the fee.</p>
+      <div class="tl-sec"><h3>Delivery zones</h3><p class="hint">For an order sent out with your own rider. The fee is added to the bill; the smallest order is what the bill must reach before the fee.</p>
+        ${set('Offer delivery on the website', 'Customers choose their area at checkout and pay the fee online with the order. Only the zones switched on are offered. Off: the website stays pick-up only, and the zones are for the till.' + (W.online && !W.zones.some(z => z.on !== false && String(z.name || '').trim()) ? ' <b class="tl-warn">Add a zone first: with none, the website offers no delivery.</b>' : ''), sw('online', W.online))}
+        ${W.online ? set('A line shown with it', 'Optional. What the customer should expect, shown under the delivery choice.', `<input class="input tl-quick" data-v="onlineNote" maxlength="60" value="${esc(W.onlineNote || '')}" placeholder="About 45 minutes" aria-label="A line shown with delivery on the website">`) : ''}
         <div class="tl-rows">${W.zones.length ? `<div class="tl-row tl-row--zone tl-row--h"><span>Area</span><span>Fee (EGP)</span><span>Smallest order</span><span></span><span></span></div>` : ''}${W.zones.map((z, i) => `<div class="tl-row tl-row--zone">${inp('zones', i, 'name', z.name, { ph: 'El Shorouk', max: 30 })}${inp('zones', i, 'fee', z.fee, { ph: '0', num: 1, max: 4, label: 'Fee' })}${inp('zones', i, 'min', z.min || '', { ph: 'None', num: 1, max: 5, label: 'Smallest order' })}${rowSw('zones', i, 'on', z.on !== false, 'On')}${del('zones', i, z.name)}</div>`).join('')}</div>
         <button class="btn btn--ghost btn--sm js-add" type="button" data-list="zones">Add a zone</button></div>
       <div class="tl-sec"><h3>Delivery apps</h3><p class="hint">Talabat, elmenus and the like. The cashier types the order into the till and picks the app, so the reports show what each one brought and what it kept. Nothing is sent to the app.</p>
@@ -220,6 +222,7 @@
       if (t.type === 'checkbox' || t.tagName === 'SELECT') return;
       if (t.dataset.list) { const row = at(t.dataset.list)[t.dataset.i], f = t.dataset.f; row[f] = f === 'name' ? t.value : Number(t.value.replace(',', '.')) || 0; if (f === 'seats' && !t.value.trim()) row[f] = ''; keep(); }
       else if (t.dataset.v === 'service') { W.service = t.value.trim() === '' ? 0 : Number(t.value); keep(); }
+      else if (t.dataset.v === 'onlineNote') { W.onlineNote = t.value; keep(); }
       else if (t.dataset.v === 'quick') { W.quick = t.value.split(/[,\s]+/).map(Number).filter(n => Number.isInteger(n) && n > 0); keep(); }
       else if (t.dataset.r) { W.receipt[t.dataset.r] = t.dataset.r === 'lines' ? t.value.split('\n').map(l => l.trim()).filter(Boolean).slice(0, 4) : t.value; const pv = $('.js-rc'); if (pv) pv.innerHTML = receiptPv(); keep(); }
     };

@@ -21,7 +21,7 @@ const accounts = require('./accounts');
 
 const FILE = 'till.json', fail = store.fail;
 let orders = null, wallet = null, admin = null, customers = null;
-const connect = x => { orders = x.orders; wallet = x.wallet; admin = x.admin; customers = x.customers || null; };
+const connect = x => { orders = x.orders; wallet = x.wallet; admin = x.admin; customers = x.customers || null; if (orders.setDelivery) orders.setDelivery(onlineDelivery); };
 
 const r2 = n => Math.round(n * 100) / 100;
 const str = (s, max) => String(s == null ? '' : s).replace(/[\u0000-\u001f\u007f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
@@ -43,6 +43,8 @@ const DEFAULTS = () => ({
   sources: [],     // delivery apps: { id, name, paid (the customer paid the app), fee (% the app keeps) }
   areas: [],       // { id, name, tables: [{ id, name, seats }] }
   zones: [],       // delivery zones: { id, name, fee, min, on }
+  online: false,   // the website offers delivery to these zones too (orders.js checkout)
+  onlineNote: '',  // a short line the website shows with it, e.g. "About 45 minutes"
   service: 0,      // % added to a dine-in bill; 0 = none
   tips: true,      // the till asks for a tip
   bar: false,      // till orders also show on the bar screen (/bar) as "being made"
@@ -93,6 +95,7 @@ function normalize(x, strict) {
     if (isNaN(min)) throw fail(`The smallest order for ${name} must be a number of pounds.`);
     return { id, name, fee, min, on: z.on !== false };
   });
+  s.online = !!x.online; s.onlineNote = str(x.onlineNote, 60);
   s.service = whole(x.service, 0, 30, 0, 'The service charge goes from 0 to 30 percent.');
   s.tips = x.tips == null ? d.tips : !!x.tips; s.bar = !!x.bar; s.shift = x.shift == null ? d.shift : !!x.shift; s.blind = !!x.blind; s.gift = x.gift == null ? d.gift : !!x.gift;
   s.quick = [...new Set((Array.isArray(x.quick) ? x.quick : d.quick).map(Number).filter(n => Number.isInteger(n) && n > 0 && n <= 5000))].sort((a, b) => a - b).slice(0, 6);
@@ -103,6 +106,8 @@ function normalize(x, strict) {
 }
 let cfg = null;
 const settings = () => cfg || (cfg = normalize(db.settings, false));
+/* what the website may offer: the zones that are switched on, when the owner offers delivery online. null = no delivery on the website */
+const onlineDelivery = () => { const S = settings(), zones = S.zones.filter(z => z.on); return S.online && zones.length ? { note: S.onlineNote, zones: zones.map(z => ({ id: z.id, name: z.name, fee: z.fee, min: z.min })) } : null; };
 const methodsOn = S => [...S.methods.filter(m => m.on), ...(S.gift ? [GIFT] : [])];
 const tableOf = (S, id) => { for (const a of S.areas) for (const t of a.tables) if (t.id === id) return { ...t, area: a.name }; return null; };
 function saveSetup(x) {
@@ -112,6 +117,7 @@ function saveSetup(x) {
   if (names(was.tills) !== names(next.tills)) lines.push('Tills: ' + names(next.tills));
   if (JSON.stringify(was.areas) !== JSON.stringify(next.areas)) lines.push(`Tables: ${next.areas.reduce((n, a) => n + a.tables.length, 0)} in ${next.areas.length} ${next.areas.length === 1 ? 'area' : 'areas'}`);
   if (JSON.stringify(was.zones) !== JSON.stringify(next.zones)) lines.push('Delivery zones: ' + (next.zones.map(z => `${z.name} ${z.fee} EGP`).join(', ') || 'none'));
+  if (was.online !== next.online) lines.push(next.online ? 'Delivery offered on the website' : 'Delivery no longer offered on the website');
   if (JSON.stringify(was.sources) !== JSON.stringify(next.sources)) lines.push('Delivery apps: ' + names(next.sources));
   if (was.service !== next.service) lines.push(`Service charge on dine-in: ${was.service}% → ${next.service}%`);
   if (was.bar !== next.bar) lines.push(next.bar ? 'Till orders show on the bar screen' : 'Till orders no longer show on the bar screen');

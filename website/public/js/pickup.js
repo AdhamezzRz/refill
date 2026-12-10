@@ -10,6 +10,7 @@
   function set(title, lede, kicker) { $('.js-pk-title').textContent = title; $('.js-pk-lede').textContent = lede; if (kicker) $('.js-pk-kicker').textContent = kicker; }
   function actions(html) { $('.js-pk-actions').innerHTML = html; }
   var when = function (o) {
+    if (o.type === 'delivery') return 'We will bring it to you' + (o.zone ? ' in ' + o.zone : '') + '.';
     if (o.table) return 'We will bring it to table ' + (o.table.length < 2 ? '0' + o.table : o.table) + '.';
     return o.pickup === 'asap' ? 'Pick it up at the bar as soon as it is ready.' : 'Pick it up at the bar in about ' + (o.pickup === '60' ? 'an hour' : o.pickup + ' minutes') + '.';
   };
@@ -27,6 +28,8 @@
     $('.js-pk-items').innerHTML = o.items.map(function (l) { return '<li><span>' + l.qty + ' × ' + esc(l.label) + '</span><span>' + (l.unit * l.qty) + ' ' + o.currency + '</span></li>'; }).join('') +
       (o.vat ? '<li><span>VAT ' + o.vatRate + '%</span><span>' + o.vat + ' ' + o.currency + '</span></li>' : '') +
       (o.discounts || []).map(function (d) { return '<li class="pk__off"><span>' + esc(d.name) + '</span><span>− ' + d.amount + ' ' + o.currency + '</span></li>'; }).join('') +
+      (o.charges || []).map(function (c) { return '<li><span>' + esc(c.name) + '</span><span>' + c.amount + ' ' + o.currency + '</span></li>'; }).join('') +
+      (o.type === 'delivery' && o.address ? '<li class="pk__to"><span>Delivered to</span><span>' + esc(o.address) + '</span></li>' : '') +
       '<li class="pk__total"><span>Total</span><span>' + o.total + ' ' + o.currency + '</span></li>';
     if (o.status === 'pending') {
       set('Waiting for the payment', 'This usually takes a few seconds. Keep this page open.', 'Your order');
@@ -41,11 +44,12 @@
     try { localStorage.removeItem('refill-cart'); } catch (e) { /* private mode */ }
     $('.js-pk-no').hidden = false; $('.js-pk-num').textContent = '#' + o.no;
     $('.js-pk-steps').hidden = false;
-    var stage = o.status === 'paid' ? 1 : 2;
+    var stage = o.status === 'paid' ? 1 : 2, away = o.type === 'delivery';
+    if (away) $('[data-step="ready"] span', $('.js-pk-steps')).textContent = o.status === 'collected' ? 'Delivered' : 'On its way';
     [].forEach.call($('.js-pk-steps').children, function (li, i) { li.classList.toggle('is-done', i <= stage); li.classList.toggle('is-now', i === stage); });
     if (o.status === 'paid') set('Thank you, ' + o.name + '.', 'Paid. We are making it now. ' + when(o), o.mode === 'test' ? 'Test order · no real money' : 'Order confirmed');
-    else if (o.status === 'ready') set('It\'s ready!', o.table ? 'On its way to your table.' : 'Come to the bar and say order #' + o.no + '.', 'Ready');
-    else set('Enjoy it, ' + o.name + '.', 'Collected. See you for the next refill.', 'Done');
+    else if (o.status === 'ready') set(away ? 'It\'s on its way!' : 'It\'s ready!', away ? 'Order #' + o.no + ' has left the bar. Keep your phone close: the rider may call.' : o.table ? 'On its way to your table.' : 'Come to the bar and say order #' + o.no + '.', away ? 'On its way' : 'Ready');
+    else set('Enjoy it, ' + o.name + '.', (away ? 'Delivered' : 'Collected') + '. See you for the next refill.', 'Done');
     $('.js-pk-meta').textContent = o.mode === 'test' ? 'This was a test payment.' : '';
     actions('<a class="btn btn--ghost" href="/menu">Order something else</a>');
     extras(o);

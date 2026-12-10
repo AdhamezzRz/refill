@@ -79,7 +79,8 @@ const adminOrder = o => ({ id: o.id, no: o.no, day: o.day, status: o.status, cre
   name: o.name, phone: o.phone, note: o.note, table: o.table, pickup: o.pickup, total: o.total, vat: o.vat || 0, vatRate: o.vatRate || 0, mode: o.mode, card: !!o.cardId,
   channel: o.channel || 'online', gross: o.gross != null ? o.gross : r2(o.total - (o.charges || []).reduce((s, c) => s + c.amount, 0)), discount: o.discount || 0, discounts: o.discounts || [], coupon: o.coupon || '',
   ...(o.channel === 'till' ? { type: o.type || 'takeaway', by: (o.by && o.by.name) || '', source: o.source || '', address: o.address || '', zone: o.zone || '', charges: o.charges || [], tip: o.tip || 0, change: o.change || 0, bar: !!o.bar,
-    payments: (o.payments || []).map(p => ({ name: p.name, amount: p.amount, tendered: p.tendered || 0 })), refund: o.refund ? { at: o.refund.at, by: o.refund.by, reason: o.refund.reason, wasted: !!o.refund.wasted } : null } : {}),
+    payments: (o.payments || []).map(p => ({ name: p.name, amount: p.amount, tendered: p.tendered || 0 })), refund: o.refund ? { at: o.refund.at, by: o.refund.by, reason: o.refund.reason, wasted: !!o.refund.wasted } : null }
+    : o.type === 'delivery' ? { type: 'delivery', address: o.address || '', zone: o.zone || '', charges: o.charges || [] } : {}),
   items: o.items.map(l => ({ label: orders.label(l), ar: l.ar, qty: l.qty, unit: l.unit, was: l.was != null ? r2(l.was + (l.unit - (l.base != null ? l.base : l.unit))) : null, event: l.event || '', free: l.free || 0 })),
   payment: o.kashier ? { transactionId: o.kashier.transactionId || '', card: [o.kashier.cardBrand, o.kashier.maskedCard].filter(Boolean).join(' '), method: o.kashier.method || '' } : null });
 
@@ -119,9 +120,9 @@ function exportCsv(res, type, from, to) {
     for (const o of list) for (const l of o.items) rows.push([o.day, cairoTime(o.paidAt || o.createdAt), o.no ? '#' + o.no : o.id, l.name, l.sec || '', l.grp || '', l.temp || '', l.option || '', (l.extras || []).map(x => `${x.name} (+${x.price})`).join('; '), l.qty, l.unit, r2(l.unit * l.qty), o.status]);
     return sendCsv(res, `refill-items-sold-${from}-to-${to}.csv`, rows);
   }
-  const rows = [['Date', 'Time', 'Order', 'Reference', 'Status', 'Customer', 'Phone', 'Pick-up', 'Table', 'Items', 'Before discounts (EGP)', 'Discounts (EGP)', 'Offers', 'Code', 'Total (EGP)', 'Refill Card', 'Transaction', 'Note']];
-  for (const o of list) rows.push([o.day, cairoTime(o.paidAt || o.createdAt), o.no ? '#' + o.no : '', o.id, o.status, o.name, o.phone, o.pickup === 'asap' ? 'As soon as ready' : o.pickup === 'table' ? 'Table' : `In ${o.pickup} min`, o.table,
-    o.items.map(l => `${l.qty} × ${orders.label(l)}`).join('; '), o.gross != null ? o.gross : o.total, o.discount || 0, (o.discounts || []).map(d => d.name).join('; '), o.coupon || '', o.total, o.cardId ? 'Yes' : '', (o.kashier && o.kashier.transactionId) || '', o.note]);
+  const rows = [['Date', 'Time', 'Order', 'Reference', 'Status', 'Customer', 'Phone', 'Pick-up', 'Table', 'Items', 'Before discounts (EGP)', 'Discounts (EGP)', 'Offers', 'Code', 'Total (EGP)', 'Refill Card', 'Transaction', 'Note', 'Delivery area', 'Address', 'Delivery fee (EGP)']];
+  for (const o of list) rows.push([o.day, cairoTime(o.paidAt || o.createdAt), o.no ? '#' + o.no : '', o.id, o.status, o.name, o.phone, o.type === 'delivery' ? 'Delivery' : o.pickup === 'asap' ? 'As soon as ready' : o.pickup === 'table' ? 'Table' : `In ${o.pickup} min`, o.table,
+    o.items.map(l => `${l.qty} × ${orders.label(l)}`).join('; '), o.gross != null ? o.gross : o.total, o.discount || 0, (o.discounts || []).map(d => d.name).join('; '), o.coupon || '', o.total, o.cardId ? 'Yes' : '', (o.kashier && o.kashier.transactionId) || '', o.note, o.zone || '', o.address || '', (o.charges || []).filter(c => c.kind === 'delivery').reduce((s, c) => s + c.amount, 0) || '']);
   sendCsv(res, `refill-orders-${from}-to-${to}.csv`, rows);
 }
 

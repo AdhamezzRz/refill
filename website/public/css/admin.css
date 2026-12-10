@@ -536,3 +536,4 @@ div.it__img svg { width: 22px; height: 22px; fill: none; stroke: var(--taupe); s
   .mx-key { grid-template-columns: minmax(0, 1fr); } .mx__plot { height: 260px; margin-left: 30px; } .mx { grid-template-columns: 16px minmax(0, 1fr); gap: 6px 4px; }
   .mx__q { font-size: 9px; letter-spacing: .08em; } .rp-heat-key b { margin-left: 0; flex-basis: 100%; margin-top: 6px; }
 }
+.tl-warn { display: block; margin-top: 4px; color: var(--warn); font: inherit; font-weight: 600; }

@@ -19,16 +19,18 @@
   }
   var hhmm = function (iso) { return iso ? new Date(iso).toLocaleTimeString('en-GB', { timeZone: 'Africa/Cairo', hour: '2-digit', minute: '2-digit' }) : ''; };
   function when(o) {
+    if (o.type === 'delivery') return 'Delivery' + (o.zone ? ' · ' + o.zone : '');
     if (o.table) return 'Table ' + (o.table.length < 2 ? '0' + o.table : o.table);
     if (o.pickup === 'asap') return 'ASAP';
     var t = new Date(new Date(o.paidAt).getTime() + (+o.pickup) * 60000);
     return 'At ' + hhmm(t.toISOString());
   }
   function card(o) {
-    var next = o.status === 'paid' ? ['ready', 'Ready'] : o.status === 'ready' ? ['collected', 'Collected'] : ['ready', 'Undo'];
+    var away = o.type === 'delivery', next = o.status === 'paid' ? ['ready', away ? 'Out for delivery' : 'Ready'] : o.status === 'ready' ? ['collected', away ? 'Delivered' : 'Collected'] : ['ready', 'Undo'];
     return '<article class="tk tk--' + o.status + '"><header><b>#' + esc(o.no) + '</b><span>' + esc(when(o)) + '</span></header>' +
       '<p class="tk__who">' + esc(o.name) + ' <a href="tel:' + esc(o.phone) + '">' + esc(o.phone) + '</a></p>' +
       '<ul>' + o.items.map(function (l) { return '<li><b>' + l.qty + '×</b> ' + esc(l.label) + '</li>'; }).join('') + '</ul>' +
+      (away && o.address ? '<p class="tk__to"><b>Deliver to</b> ' + esc(o.address) + '</p>' : '') +
       (o.note ? '<p class="tk__note">' + esc(o.note) + '</p>' : '') +
       '<footer><span>Paid ' + hhmm(o.paidAt) + ' · ' + o.total + ' ' + o.currency + '</span><button type="button" data-id="' + esc(o.id) + '" data-to="' + next[0] + '">' + next[1] + '</button></footer></article>';
   }

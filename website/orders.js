@@ -99,7 +99,8 @@ const charged = l => store.withVat(l.base != null ? l.base : l.unit) + (l.extras
 function publicOrder(o) {
   return { id: o.id, no: o.no, status: o.status, createdAt: o.createdAt, paidAt: o.paidAt || null, readyAt: o.readyAt || null,
     name: o.name.split(' ')[0], pickup: o.pickup, table: o.table, total: o.total, subtotal: o.subtotal != null ? o.subtotal : o.total, vatRate: o.vatRate || 0, currency: o.currency, mode: o.mode,
-    vat: o.discount ? r2(o.gross - o.subtotal) : o.vat || 0, discounts: (o.discounts || []).map(d => ({ name: d.name, amount: d.amount })),   // with a discount, the VAT line is the one before it, so the lines add up
+    vat: o.discount || (o.charges && o.charges.length && o.gross != null) ? r2(o.gross - o.subtotal) : o.vat || 0, discounts: (o.discounts || []).map(d => ({ name: d.name, amount: d.amount })),   // with a discount or a delivery fee, the VAT line is the one on the items, so the lines add up
+    charges: (o.charges || []).map(c => ({ name: c.name, amount: c.amount })), ...(o.type === 'delivery' ? { type: 'delivery', zone: o.zone || '', address: o.address || '' } : {}),
     items: o.items.map(l => ({ label: label(l), qty: l.qty, unit: l.unit })),
     wallet: !!(wallet && wallet.enabled()), stamps: wallet ? wallet.orderCardInfo(o) : null };
 }
@@ -166,7 +167,17 @@ function checkout(req, res) {
 
     const name = clean(b.name, 60), phone = String(b.phone || '').replace(/[^\d+]/g, '').slice(0, 16), note = clean(b.note, 240);
     const table = /^\d{1,3}$/.test(String(b.table || '')) ? String(b.table) : '';
-    const pickup = table ? 'table' : (['asap', '15', '30', '45', '60'].includes(String(b.pickup)) ? String(b.pickup) : 'asap');
+    /* delivery (only when the owner offers it: /admin → Till → Setup). The zone and its fee are the server's, never the page's. */
+    const deliver = !table && String(b.type || '') === 'delivery', offer = deliver ? delivery() : null;
+    let zone = null, address = '';
+    if (deliver) {
+      if (!offer) return json(res, 409, { error: 'We are not delivering right now. Choose pick-up instead.', delivery: null });
+      zone = offer.zones.find(z => z.id === String(b.zone || ''));
+      if (!zone) return json(res, 409, { error: 'Choose your area for the delivery.', delivery: offer });
+      address = clean(b.address, 160);
+      if (address.length < 8) return json(res, 400, { error: 'Add the address: street, building number, floor and flat.' });
+    }
+    const pickup = table ? 'table' : deliver ? 'asap' : (['asap', '15', '30', '45', '60'].includes(String(b.pickup)) ? String(b.pickup) : 'asap');
     if (name.length < 2) return json(res, 400, { error: 'Add your name so we can call it out.' });
     if (!/^(\+?20|0)?1[0125]\d{8}$/.test(phone)) return json(res, 400, { error: 'Add a mobile number like 01xxxxxxxxx.' });
 
@@ -177,9 +188,13 @@ function checkout(req, res) {
       sums = priceLines(items, { channel: 'online', coupon: c });
       if (c && sums.discounts.some(d => d.kind === 'coupon')) code = c.code;
     } catch (e) { if (!e.user) console.error('[order] ' + e.stack); return json(res, e.user ? 400 : 500, { error: e.user ? e.message : 'Something went wrong. Try again.', coupon: !!(e.user && b.coupon) }); }
-    const { subtotal, vat, total } = sums, vatRate = store.vat();
+    // offers and coupons are on the items only; the delivery fee is added after them, and the smallest order is what the items come to
+    if (zone && zone.min && sums.total < zone.min) return json(res, 400, { error: `Delivery to ${zone.name} starts at ${zone.min} EGP. Add ${r2(zone.min - sums.total)} EGP more, or choose pick-up.`, delivery: offer });
+    const charges = zone && zone.fee ? [{ kind: 'delivery', name: 'Delivery · ' + zone.name, amount: zone.fee }] : [];
+    const vatRate = store.vat(), subtotal = sums.subtotal, total = r2(sums.total + charges.reduce((s, c) => s + c.amount, 0));
+    const vat = charges.length ? r2(total * vatRate / (100 + vatRate)) : sums.vat;   // the fee is charged with VAT in it, as at the till
     // the bag says what it expects to pay; when a price or an offer changed since the page loaded, it gets the new rules instead of a surprise
-    if (b.expect != null && Math.abs(Number(b.expect) - total) > 0.005) return json(res, 409, { error: 'A price or an offer changed just now. Check the new total, then pay.', total, offers: offers.publicRules('online'), now: Date.now() });
+    if (b.expect != null && Math.abs(Number(b.expect) - total) > 0.005) return json(res, 409, { error: 'A price or an offer changed just now. Check the new total, then pay.', total, offers: offers.publicRules('online'), now: Date.now(), delivery: delivery() });
     if (total > 20000) return json(res, 400, { error: 'For orders this big, please call us.' });
     const today = [...orders.values()].filter(o => o.day === now.day && o.status !== 'pending' && o.status !== 'failed').length;
     const id = 'RF' + Date.now().toString(36).toUpperCase() + crypto.randomBytes(2).toString('hex').toUpperCase();
@@ -187,6 +202,7 @@ function checkout(req, res) {
     const o = { id, token: crypto.randomBytes(16).toString('hex'), day: now.day, cardId: card, no: null, provisional: String(today + 1).padStart(3, '0'),
       createdAt: new Date().toISOString(), status: 'pending', channel: 'online', name, phone, note, table, pickup, items, subtotal, vat, vatRate, total, currency: CURRENCY, mode: K.mode };
     if (sums.discount) { o.gross = sums.gross; o.discount = sums.discount; o.discounts = sums.discounts; if (code) o.coupon = code; }
+    if (deliver) { o.type = 'delivery'; o.zone = zone.name; o.address = address; o.gross = sums.gross; if (charges.length) o.charges = charges; }
     orders.set(id, o); save();
     if (!(total > 0)) {   // an offer made it free: nothing to pay, so it goes straight to the bar
       settle(id, true, { via: 'free' }, 'free');
@@ -278,7 +294,8 @@ function bar(req, res) {
   const day = cairo().day;
   const list = [...orders.values()].filter(o => o.day === day && ['paid', 'ready', 'collected'].includes(o.status) && (o.channel !== 'till' || o.bar))   // a till order shows here only when the till sends its orders to the bar
     .sort((a, b) => (a.paidAt || '').localeCompare(b.paidAt || ''))
-    .map(o => ({ ...publicOrder(o), name: o.name || (o.channel === 'till' ? 'Till order' : ''), phone: o.phone, note: o.note, items: o.items.map(l => ({ label: label(l), qty: l.qty })) }));
+    .map(o => ({ ...publicOrder(o), name: o.name || (o.channel === 'till' ? 'Till order' : ''), phone: o.phone, note: o.note, items: o.items.map(l => ({ label: label(l), qty: l.qty })),
+      ...(o.type === 'delivery' ? { type: 'delivery', zone: o.zone || '', address: o.address || '' } : {}) }));
   json(res, 200, { mode: K.mode, orders: list });
 }
 function barUpdate(req, res) {
@@ -302,7 +319,11 @@ function handle(req, res, p, url) {
   if (p === '/api/bar/orders') { if (req.method === 'POST') barUpdate(req, res); else bar(req, res); return true; }
   return false;
 }
-const publicConfig = () => { const set = store.settings(); return { ordering: enabled() && !set.paused, payMode: K.mode, paused: set.paused, pausedNote: set.paused ? set.pausedNote : '' }; };
+/* delivery on the website: till.js owns the zones and the switch, and hands them over through setDelivery. null = not offered */
+let deliveryOffer = () => null;
+const setDelivery = fn => { deliveryOffer = fn; };
+function delivery() { try { return deliveryOffer() || null; } catch (e) { console.error('[order] delivery zones: ' + e.message); return null; } }
+const publicConfig = () => { const set = store.settings(); return { ordering: enabled() && !set.paused, payMode: K.mode, paused: set.paused, pausedNote: set.paused ? set.pausedNote : '', delivery: delivery() }; };
 /* for /admin: every order, and a status change made by the owner */
 const ADMIN_MOVES = { paid: ['ready', 'collected', 'refunded'], ready: ['paid', 'collected', 'refunded'], collected: ['ready', 'refunded'], refunded: ['collected'] };
 function adminSet(id, to) {
@@ -319,6 +340,6 @@ function add(o) {
   orders.set(o.id, o); save(); emit('paid', o); emit('change', o); return o;
 }
 
-module.exports = { handle, publicConfig, on, connect, staffOk, label, save, add, buildLines, priceLines, charged, get: id => orders.get(String(id || '')),
+module.exports = { handle, publicConfig, on, connect, setDelivery, staffOk, label, save, add, buildLines, priceLines, charged, get: id => orders.get(String(id || '')),
   all: () => [...orders.values()], adminSet, cairo, mode: () => K.mode, status: () => ({ configured: configured(), prices: hasPrices(), mode: K.mode, site: K.site, staffKey: K.staff.length >= 6 }),
   _test: { hmac, redirectSignatureOk, webhookSignatureOk, unitPrice, K } };
