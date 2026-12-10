@@ -263,6 +263,41 @@ tick it for a custom role). There is no public address. The backup file includes
 birthday, card, favourites), `remember({ name, phone })` keeps a name typed at the till for a number that
 has never ordered, and `count()` is how many customers there are.
 
+## Inventory: stock, recipes and costs (`/admin` → Inventory)
+
+One stock room (`stock.js`, saved in `stock.json` in the data folder). People need the "Inventory"
+permission; managers have it.
+
+- **Items** are what you buy and keep: beans, milk, syrups, cups. Each has the unit you buy and count in
+  (a bag) and the unit recipes measure in (grams), with how many of one are in the other (1 bag = 1000 g).
+  The stock on hand is kept in the buying unit. The cost of one unit either follows your purchases (a
+  weighted average of what is on the shelf and what just arrived) or stays what you typed. A low level
+  says when to order, "order up to" says how many you like to have. An item with history is archived
+  instead of deleted, so old reports stay right.
+- **Recipes** say what one serving of a menu item uses. There is a main recipe, and changes for hot or
+  iced and for each choice (flavour): a change sets one ingredient for that variant, 0 takes it out, the
+  rest comes from the main recipe. Extras have recipes too. The page shows what each item costs to make,
+  the menu price before VAT, what you keep and the food cost %.
+- **Sales use stock by themselves.** When an order is paid, its recipes come off the shelf once, and the
+  order keeps what it took and what it cost that day (`cost` on each line and on the order). A refund
+  puts exactly that back; "not refunded after all" takes it again. Items with no recipe are skipped.
+  Stock may go below zero (shown in red): a sale is never blocked.
+- **Purchases** add stock and move the average cost. Extra costs on the invoice (delivery) are shared
+  over the items by their value. A purchase entered by mistake can be cancelled.
+- **Waste** (an ingredient, or a drink that was made: its recipe is what is wasted), **adjustments** (set,
+  add or take out, with a reason) and **counts** (type what is on the shelf; the difference is kept in
+  pounds) all go into one history, with who did it. Sales are one line for each item and day. The newest
+  20,000 lines are kept.
+- **Running low** lists what is at or under its low level, grouped by supplier, with how many to order
+  and the order as text for WhatsApp.
+- **Sold out by itself** (a switch on the Overview, off at the start): when an ingredient reaches zero,
+  the menu items made with it are marked sold out. They are never switched back on automatically.
+- Excel files: the items and levels, the history for any dates, and the menu costing. The backup file
+  includes the stock room.
+
+For reports and other modules, `stock.js` exports `usage(from, to)`, `summary(from, to)`, `value()`,
+`low()`, `costOf(line)` and `costing()`.
+
 ## Apple Wallet and the Refill Card
 
 - **Order ticket in Apple Wallet.** After paying, the order page offers "Add to Apple Wallet". The pass
