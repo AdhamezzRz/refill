@@ -314,11 +314,10 @@ function sale(b, me, tillId) {
   const now = orders.cairo(), at = iso(), id = 'RT' + Date.now().toString(36).toUpperCase() + crypto.randomBytes(2).toString('hex').toUpperCase();
   const vatRate = store.vat(), pre = sums.discount || charges.length;
   const o = { id, uid, token: crypto.randomBytes(16).toString('hex'), day: now.day, no: null, createdAt: at, paidAt: at, status: S.bar ? 'paid' : 'collected', channel: 'till', type,
-    name: name || (table ? 'Table ' + table.name : 'Guest'), phone, note: str(b.note, 240), table: table ? table.name : '', pickup: type === 'dinein' ? 'table' : 'asap',
+    name, phone, note: str(b.note, 240), table: table ? table.name : '', pickup: type === 'dinein' ? 'table' : 'asap',
     items, subtotal: sums.subtotal, vat: pre ? r2(total * vatRate / (100 + vatRate)) : sums.vat, vatRate, total, currency: 'EGP', mode: orders.mode(),
     cardId: card ? card.id : null, by: { id: me.id, name: me.name }, till: till.id, shift: sh ? sh.id : null, payments: pays };
   if (card) o.cardByPhone = true;
-  if (!name) o.guest = true;
   if (S.bar) o.bar = true;
   if (sums.discount) { o.gross = sums.gross; o.discount = sums.discount; o.discounts = sums.discounts; if (coupon && sums.discounts.some(d => d.kind === 'coupon')) o.coupon = coupon.code; }
   else if (charges.length) o.gross = sums.total;
@@ -331,6 +330,7 @@ function sale(b, me, tillId) {
   if (free) { wallet.till.redeem(card, free, 'till ' + id); o.redeemed = free; }
   for (const p of pays) if (p.code) gifts.spend(p.code, p.amount, id, me.name);
   byUid.set(uid, id);
+  if (customers && customers.remember && phone && name.length > 1) { try { customers.remember({ name, phone }); } catch (e) { console.error('[till] customers: ' + e.message); } }
   orders.add(o);
   if (b.tab) { const n = db.tabs.length; db.tabs = db.tabs.filter(t => t.id !== String(b.tab)); if (db.tabs.length !== n) save(); }
   console.log(`[till] ${id} #${o.no} · ${items.length} lines · ${total} EGP · ${pays.map(p => p.name).join(' + ') || 'free'} · ${me.name}`);
@@ -371,7 +371,7 @@ function giftSale(b, me, tillId) {
 const receipt = o => {
   const info = o.cardId && wallet.till.byId(o.cardId);
   return { id: o.id, no: o.no, day: o.day, at: o.paidAt || o.createdAt, status: o.status, channel: o.channel || 'online', source: o.source || '', type: o.type || (o.table ? 'dinein' : 'takeaway'), table: o.table || '',
-    name: o.guest ? '' : o.name, phone: o.phone || '', address: o.address || '', zone: o.zone || '', note: o.note || '', by: (o.by && o.by.name) || '', ref: o.ref || '',
+    name: o.name || '', phone: o.phone || '', address: o.address || '', zone: o.zone || '', note: o.note || '', by: (o.by && o.by.name) || '', ref: o.ref || '',
     items: o.items.map(l => ({ label: orders.label(l), ar: l.ar, qty: l.qty, each: l.each != null ? l.each : orders.charged(l), was: l.wasEach || null, event: l.event || '', free: l.free || 0, note: l.note || '' })),
     gross: o.gross != null ? o.gross : r2(o.total - sum(o.charges || [], c => c.amount)), discounts: (o.discounts || []).map(d => ({ name: d.name, amount: d.amount })), charges: o.charges || [],
     total: o.total, vat: o.vat || 0, vatRate: o.vatRate || 0, tip: o.tip || 0, change: o.change || 0,
@@ -402,7 +402,7 @@ function people(q) {
   const hit = (phone, name) => byPhone ? String(phone || '').replace(/\D/g, '').includes(digits.replace(/^20(?=1)/, '')) : String(name || '').toLowerCase().includes(q);
   for (const c of wallet.adminCards()) if (c.phone && hit(c.phone, c.name)) add(c.phone, c.name);
   const all = orders.all().filter(o => PAID.has(o.status) && o.mode === orders.mode() && o.phone);
-  for (const o of all) if (!o.guest && hit(o.phone, o.name)) add(o.phone, o.name);
+  for (const o of all) if (hit(o.phone, o.name)) add(o.phone, o.name);
   if (customers && customers.search) { try { for (const c of customers.search(q, 8) || []) if (c && c.phone) { const x = add(c.phone, c.name); if (x) { if (c.name) x.name = c.name; x.note = str(c.note, 120); x.tags = Array.isArray(c.tags) ? c.tags.slice(0, 6) : []; if (c.blocked) x.blocked = true; } } } catch (e) { console.error('[till] customers: ' + e.message); } }
   for (const o of all) { const x = found.get(wallet.till.phoneOf(o.phone)); if (!x) continue; x.orders++; x.spent = r2(x.spent + o.total); if ((o.paidAt || '') > x.last) x.last = o.paidAt || ''; for (const l of o.items) x.items.set(l.name, (x.items.get(l.name) || 0) + l.qty); }
   return [...found.values()].sort((a, b) => b.orders - a.orders).slice(0, 6).map(x => { const c = wallet.till.find(x.phone); return { ...x, items: undefined, usual: [...x.items.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(e => e[0]), card: c ? wallet.till.brief(c) : null }; });

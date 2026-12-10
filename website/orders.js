@@ -278,7 +278,7 @@ function bar(req, res) {
   const day = cairo().day;
   const list = [...orders.values()].filter(o => o.day === day && ['paid', 'ready', 'collected'].includes(o.status) && (o.channel !== 'till' || o.bar))   // a till order shows here only when the till sends its orders to the bar
     .sort((a, b) => (a.paidAt || '').localeCompare(b.paidAt || ''))
-    .map(o => ({ ...publicOrder(o), name: o.name, phone: o.phone, note: o.note, items: o.items.map(l => ({ label: label(l), qty: l.qty })) }));
+    .map(o => ({ ...publicOrder(o), name: o.name || (o.channel === 'till' ? 'Till order' : ''), phone: o.phone, note: o.note, items: o.items.map(l => ({ label: label(l), qty: l.qty })) }));
   json(res, 200, { mode: K.mode, orders: list });
 }
 function barUpdate(req, res) {

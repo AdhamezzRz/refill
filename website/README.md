@@ -298,6 +298,48 @@ permission; managers have it.
 For reports and other modules, `stock.js` exports `usage(from, to)`, `summary(from, to)`, `value()`,
 `low()`, `costOf(line)` and `costing()`.
 
+## The till (`/pos`) and gift cards
+
+`/pos` is the till: a full-screen page for a tablet or a phone at the counter (it can be added to the
+home screen). People sign in with their admin account; they need the "The till" permission.
+The server side is `till.js` (saved in `till.json`) and `gifts.js` (`gifts.json`); the screen is
+`public/pos.html`, `public/js/pos.js`, `public/css/pos.css`. A till order is saved with the website's
+orders, with `channel: 'till'`, so every report, the customer list and the stock room see it.
+
+- **Selling.** Tap items (a choice sheet opens when an item has sizes, hot or iced, or extras),
+  search by name, add a note to a line. Takeaway, dine in (pick a table) or delivery (your own
+  zones and fees, or a delivery app such as Talabat, which is only recorded, nothing is sent to it).
+- **The same prices as the website.** Happy hours, promotions and coupon codes come from Offers and
+  are worked out by the same file (`public/js/offers-core.js`). The server works every bill out
+  again; if a price or an offer changed while the order was open, the till shows the new total and
+  asks again.
+- **Customers and the Refill Card.** Type a mobile number: the till shows the name, the usual
+  order, the stamps and a free drink that is ready. A card can be started at the till.
+- **Discounts.** From the list made in Offers → Till discounts, or typed in with a reason (this
+  needs the "Free discounts" permission).
+- **Paying.** Cash with change, card machine, InstaPay or wallet, gift card, any mix of them, and a
+  tip on top (a tip is never counted as a sale). The receipt prints on 80 mm paper through the
+  browser's print dialog, or goes on WhatsApp.
+- **Open bills and tables.** "Keep" parks a bill, for a table or by name. Bills can be split. Two
+  screens editing the same bill are told so.
+- **Shifts.** A shift starts by counting the drawer. Cash in, cash out and cash moved to the safe are
+  written down with a reason. Closing counts the drawer again (optionally blind) and gives the Z
+  report: sales, refunds, discounts, VAT, tips, each way of paying, and what the drawer should hold.
+- **Refunds.** A till order is refunded at the till (needs the "Refund" permission and a reason).
+  The money goes back the way it came: cash from the drawer, a gift card back onto the card. Free
+  drinks and stamps are put right. "Already made" counts the ingredients as waste.
+- **Gift cards.** A code like `RG-7K2M-9XQP` with money on it. Sold at the till (cash in the shift,
+  not a sale until it is spent) or made in the admin panel. The holder checks the balance at
+  `/gift?code=…`. Looking codes up is limited to 30 tries in 10 minutes for each address.
+
+`/admin` → Till (the "Shifts and till setup" permission) has every shift with its Z report and a
+CSV download, the gift cards, the tables with printable QR codes, and the setup: ways to pay,
+delivery zones, delivery apps, tills, service charge, tips, the bar screen, and the receipt text.
+
+What it does not do: it needs the internet (there is no offline queue), it prints through the
+browser (no direct printer or cash-drawer control), refunds are for the whole bill, a kept bill
+reaches the bar screen only when it is paid, and it does not send e-receipts to the tax authority.
+
 ## Apple Wallet and the Refill Card
 
 - **Order ticket in Apple Wallet.** After paying, the order page offers "Add to Apple Wallet". The pass

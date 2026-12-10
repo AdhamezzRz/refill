@@ -77,7 +77,9 @@ function report(from, to) {
 }
 const adminOrder = o => ({ id: o.id, no: o.no, day: o.day, status: o.status, createdAt: o.createdAt, paidAt: o.paidAt || null, readyAt: o.readyAt || null, refundedAt: o.refundedAt || null,
   name: o.name, phone: o.phone, note: o.note, table: o.table, pickup: o.pickup, total: o.total, vat: o.vat || 0, vatRate: o.vatRate || 0, mode: o.mode, card: !!o.cardId,
-  channel: o.channel || 'online', gross: o.gross != null ? o.gross : o.total, discount: o.discount || 0, discounts: o.discounts || [], coupon: o.coupon || '',
+  channel: o.channel || 'online', gross: o.gross != null ? o.gross : r2(o.total - (o.charges || []).reduce((s, c) => s + c.amount, 0)), discount: o.discount || 0, discounts: o.discounts || [], coupon: o.coupon || '',
+  ...(o.channel === 'till' ? { type: o.type || 'takeaway', by: (o.by && o.by.name) || '', source: o.source || '', address: o.address || '', zone: o.zone || '', charges: o.charges || [], tip: o.tip || 0, change: o.change || 0, bar: !!o.bar,
+    payments: (o.payments || []).map(p => ({ name: p.name, amount: p.amount, tendered: p.tendered || 0 })), refund: o.refund ? { at: o.refund.at, by: o.refund.by, reason: o.refund.reason, wasted: !!o.refund.wasted } : null } : {}),
   items: o.items.map(l => ({ label: orders.label(l), ar: l.ar, qty: l.qty, unit: l.unit, was: l.was != null ? r2(l.was + (l.unit - (l.base != null ? l.base : l.unit))) : null, event: l.event || '', free: l.free || 0 })),
   payment: o.kashier ? { transactionId: o.kashier.transactionId || '', card: [o.kashier.cardBrand, o.kashier.maskedCard].filter(Boolean).join(' '), method: o.kashier.method || '' } : null });
 

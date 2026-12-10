@@ -128,6 +128,14 @@ function onPaid(o) {
 }
 function onChange(o) {
   if (!o.stock || !o.stock.length) return;
+  if (o.status === 'refunded' && o.refund && o.refund.wasted) {   // refunded at the till after it was made: nothing goes back on the shelf, and it counts as waste, not as a sale
+    if (!o.stockWasted && !o.stockBack) {
+      o.stockWasted = true;
+      for (const [k, n] of o.stock) { const it = itemById(k); if (it) { move('sale', it, n, { by: '' }); move('waste', it, -n, { by: o.refund.by, reason: 'Refunded order', note: `Order ${o.no ? '#' + o.no : o.id}${o.refund.reason ? ' · ' + o.refund.reason : ''}`, ref: o.id }); } }
+      save(true); orders.save();
+    }
+    return;
+  }
   if (o.status === 'refunded' && !o.stockBack) { o.stockBack = true; apply(o, 1, ''); save(true); orders.save(); }
   else if (PAID.has(o.status) && o.stockBack) { o.stockBack = false; const t = apply(o, -1, ''); save(true); orders.save(); ranOut(t); }   // "not refunded after all"
 }

@@ -89,7 +89,7 @@
 
   /* ---------- router ---------- */
   let timer = null, current = '';
-  const NAMES = ['today', 'orders', 'menu', 'offers', 'customers', 'stock', 'till', 'reports', 'cards', 'settings', 'team'], TITLE = { account: 'Your account' };
+  const NAMES = ['today', 'orders', 'menu', 'offers', 'customers', 'stock', 'shifts', 'reports', 'cards', 'settings', 'team'], TITLE = { account: 'Your account' };
   async function route() {
     if (!RA.me) return;
     const open = NAMES.filter(n => RA.can(n)).concat('account'), want = location.hash.slice(1).split('/')[0];
@@ -126,7 +126,7 @@
         <header class="head"><div><p class="eyebrow">${esc(fmtDay(d.today, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }))}</p><h1>${hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'}</h1></div>
           <div class="head__r"><span class="pill pill--${s.launched ? 'good' : 'warn'}">${s.launched ? 'Site open' : 'Opening soon'}</span><span class="pill pill--${s.ordering ? 'good' : 'bad'}">${s.ordering ? 'Online ordering on' : s.paused ? 'Ordering paused' : 'Ordering off'}</span>${s.configured ? `<span class="pill pill--${s.mode === 'live' ? 'mute' : 'warn'}">${s.mode === 'live' ? 'Live payments' : 'Test payments'}</span>` : ''}</div></header>
         <div class="grid g4">
-          ${k('Online sales today', egp(d.now.revenue), 'EGP', delta(d.now.revenue, d.before.revenue, 'yesterday'))}
+          ${k('Sales today', egp(d.now.revenue), 'EGP', delta(d.now.revenue, d.before.revenue, 'yesterday'))}
           ${k('Orders', d.now.orders, '', delta(d.now.orders, d.before.orders, 'yesterday'))}
           ${k('Average order', egp(d.now.average), 'EGP', delta(d.now.average, d.before.average, 'yesterday'))}
           ${k('Items sold', d.now.items, '', delta(d.now.items, d.before.items, 'yesterday'))}
@@ -134,8 +134,8 @@
         <div class="grid g12">
           <section class="card"><div class="card__h"><h2>At the bar now</h2><a href="/bar" target="_blank" rel="noopener">Bar screen ↗</a></div><div class="card__b"><div class="bar3">
             <div class="${d.live.paid ? 'hot' : ''}"><b class="num">${d.live.paid}</b><span>To make</span></div><div><b class="num">${d.live.ready}</b><span>Ready</span></div><div><b class="num">${d.live.collected}</b><span>Collected</span></div></div>
-            <p class="hint" style="margin-top:12px">Updates every 30 seconds. Online orders only: sales taken at the till are not in this panel.</p></div></section>
-          <section class="card"><div class="card__h"><h2>Online sales, last 14 days</h2><a href="#reports">Full report</a></div><div class="card__b">
+            <p class="hint" style="margin-top:12px">Updates every 30 seconds. Website and till orders together.</p></div></section>
+          <section class="card"><div class="card__h"><h2>Sales, last 14 days</h2><a href="#reports">Full report</a></div><div class="card__b">
             ${bars(d.series.map(x => ({ v: x.revenue, label: fmtDay(x.day, { day: 'numeric', month: 'short' }), tip: `${dayShort(x.day)}|${egp(x.revenue)} EGP · ${plural(x.orders, 'order')}`, soft: x.day !== d.today })), 150)}</div></section>
         </div>
         <div class="grid g3">
@@ -179,11 +179,11 @@
       const chips = [['all', 'All'], ['paid', 'To make'], ['ready', 'Ready'], ['collected', 'Collected'], ['refunded', 'Refunded'], ['unpaid', 'Not paid']];
       const body = list.length ? `<div class="scroll"><table class="tbl"><thead><tr><th>Order</th><th>Customer</th><th class="hide-s">Items</th><th class="r">Total</th><th>Status</th></tr></thead><tbody>${list.map(o =>
         `<tr class="go" data-id="${esc(o.id)}" tabindex="0"><td><b class="num">${o.no ? '#' + esc(o.no) : '—'}</b><small>${esc(from === to ? cairoTime(o.paidAt || o.createdAt) : cairoStamp(o.paidAt || o.createdAt))}</small></td>
-          <td><b>${esc(o.name)}</b><small class="num">${esc(o.phone)}</small></td><td class="hide-s">${esc(o.items.map(l => l.qty + ' × ' + l.label).join(', '))}</td>
+          <td><b>${esc(o.name || (o.channel === 'till' ? 'Walk-in' : ''))}</b><small class="num">${o.channel === 'till' ? 'Till · ' + esc(kindOf(o)) + (o.phone ? ' · ' : '') : ''}${esc(o.phone)}</small></td><td class="hide-s">${esc(o.items.map(l => l.qty + ' × ' + l.label).join(', '))}</td>
           <td class="r"><b class="num">${egp(o.total)}</b><small>EGP</small></td><td>${pill(o.status)}</td></tr>`).join('')}</tbody></table></div>${d.total > list.length ? `<p class="hint" style="padding:12px 20px">Showing the newest ${list.length} of ${d.total}. Narrow the dates or search to see the rest.</p>` : ''}`
         : `<p class="empty"><b>No orders here</b>${O.q ? 'Nothing matches that search.' : 'Nothing for ' + esc(rangeText(from, to)) + ' with this filter.'}</p>`;
       if (keep && $('.js-olist')) { $('.js-olist').innerHTML = body; $$('.js-ochips button').forEach(b => { $('b', b).textContent = d.counts[b.dataset.s]; }); return; }
-      view.innerHTML = `<header class="head"><div><h1>Orders</h1><p>Orders paid on the website. Tap one for the details.</p></div><div class="head__r">${rangeUi(O)}${RA.can('reports') ? `<a class="btn btn--ghost btn--sm" href="/api/admin/export?type=orders&from=${from}&to=${to}">Download CSV</a>` : ''}</div></header>
+      view.innerHTML = `<header class="head"><div><h1>Orders</h1><p>Every order, from the website and from the till. Tap one for the details.</p></div><div class="head__r">${rangeUi(O)}${RA.can('reports') ? `<a class="btn btn--ghost btn--sm" href="/api/admin/export?type=orders&from=${from}&to=${to}">Download CSV</a>` : ''}</div></header>
         <div class="mtools"><div class="seg js-ochips">${chips.map(c => `<button type="button" data-s="${c[0]}" class="${O.status === c[0] ? 'is-on' : ''}">${c[1]}<b>${d.counts[c[0]]}</b></button>`).join('')}</div><span class="gap"></span>
           <label class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input class="input js-oq" type="search" placeholder="Name, phone, order number, item" value="${esc(O.q)}" aria-label="Search orders"></label></div>
         <section class="card js-olist">${body}</section>`;
@@ -195,19 +195,22 @@
     };
     await paint(); every(30000, () => paint(true).catch(() => {}));
   };
+  const kindOf = o => o.source ? 'Delivery · ' + o.source : o.type === 'dinein' ? (o.table ? 'Table ' + o.table : 'Dine in') : o.type === 'delivery' ? 'Delivery' : 'Takeaway';
   function openOrder(o, after) {
     if (!o) return;
+    const till = o.channel === 'till';
     const wa = '20' + String(o.phone).replace(/\D/g, '').replace(/^20/, '').replace(/^0/, '');
-    const acts = { paid: [['ready', 'Mark ready']], ready: [['collected', 'Mark collected'], ['paid', 'Back to “to make”', 1]], collected: [['ready', 'Back to ready', 1]], refunded: [['collected', 'Undo the refund', 1]] }[o.status] || [];
+    const acts = (till && !['paid', 'ready'].includes(o.status) ? null : { paid: [['ready', 'Mark ready']], ready: [['collected', 'Mark collected'], ['paid', 'Back to “to make”', 1]], collected: [['ready', 'Back to ready', 1]], refunded: [['collected', 'Undo the refund', 1]] }[o.status]) || [];
     const p = drawer(`<div class="drawer__h"><div><h2>${o.no ? 'Order #' + esc(o.no) : 'Unpaid order'}</h2><p>${esc(cairoStamp(o.createdAt))} · ${esc(o.id)}</p></div><button class="icon js-x" type="button" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
-      <div class="drawer__b"><div>${pill(o.status)}${o.mode !== 'live' ? ' <span class="pill pill--warn">Test order</span>' : ''}${o.card ? ' <span class="pill pill--plain">Refill Card</span>' : ''}</div>
-        <dl class="dl"><dt>Customer</dt><dd><b>${esc(o.name)}</b></dd><dt>Phone</dt><dd><a href="tel:${esc(o.phone)}">${esc(o.phone)}</a> · <a href="https://wa.me/${esc(wa)}" target="_blank" rel="noopener">WhatsApp</a></dd>
-          <dt>Pick-up</dt><dd>${o.pickup === 'table' ? 'Table ' + esc(o.table) : o.pickup === 'asap' ? 'As soon as it is ready' : 'About ' + esc(o.pickup) + ' minutes after ordering'}</dd>
+      <div class="drawer__b"><div>${pill(o.status)}${o.mode !== 'live' ? ' <span class="pill pill--warn">Test order</span>' : ''}${o.card ? ' <span class="pill pill--plain">Refill Card</span>' : ''}${till ? ' <span class="pill pill--plain">Till</span>' : ''}</div>
+        <dl class="dl"><dt>Customer</dt><dd><b>${esc(o.name || 'Walk-in')}</b></dd>${o.phone ? `<dt>Phone</dt><dd><a href="tel:${esc(o.phone)}">${esc(o.phone)}</a> · <a href="https://wa.me/${esc(wa)}" target="_blank" rel="noopener">WhatsApp</a></dd>` : ''}
+          ${till ? `<dt>Kind</dt><dd>${esc(kindOf(o))}</dd>${o.address ? `<dt>Deliver to</dt><dd>${esc(o.address)}${o.zone ? ' · ' + esc(o.zone) : ''}</dd>` : ''}${o.by ? `<dt>Cashier</dt><dd>${esc(o.by)}</dd>` : ''}${o.payments.length ? `<dt>Paid with</dt><dd>${o.payments.map(x => esc(x.name) + ' ' + egp(x.amount)).join(' + ')}${o.change ? ` <span class="hint">· ${egp(o.change)} change</span>` : ''}</dd>` : ''}${o.tip ? `<dt>Tip</dt><dd>${egp(o.tip)} EGP, on top of the bill</dd>` : ''}`
+          : `<dt>Pick-up</dt><dd>${o.pickup === 'table' ? 'Table ' + esc(o.table) : o.pickup === 'asap' ? 'As soon as it is ready' : 'About ' + esc(o.pickup) + ' minutes after ordering'}</dd>`}
           ${o.paidAt ? `<dt>Paid</dt><dd>${esc(cairoStamp(o.paidAt))}</dd>` : ''}${o.readyAt ? `<dt>Ready</dt><dd>${esc(cairoStamp(o.readyAt))}</dd>` : ''}${o.refundedAt ? `<dt>Refund noted</dt><dd>${esc(cairoStamp(o.refundedAt))}</dd>` : ''}
           ${o.payment && o.payment.card ? `<dt>Paid with</dt><dd>${esc(o.payment.card)}</dd>` : ''}${o.payment && o.payment.transactionId ? `<dt>Kashier transaction</dt><dd>${esc(o.payment.transactionId)}</dd>` : ''}</dl>
-        ${o.note ? `<div class="note"><b>Note from the customer:</b> ${esc(o.note)}</div>` : ''}<hr>
-        <ul class="lines">${o.items.map(l => `<li><span>${l.qty} × ${esc(l.label)}${l.event ? `<small>${esc(l.event)}: ${egp(l.unit)} in place of ${egp(l.was)}</small>` : ''}<small class="ar" lang="ar">${esc(l.ar || '')}</small></span><b class="num">${egp(l.unit * l.qty)}</b></li>`).join('')}${o.vat || o.discount ? `<li><span>VAT ${o.vatRate}%</span><b class="num">${egp(o.discount ? o.gross - o.items.reduce((s, l) => s + l.unit * l.qty, 0) : o.vat)}</b></li>` : ''}${o.discounts.map(x => `<li class="off"><span>${esc(x.name)}${x.kind === 'coupon' && o.coupon ? ` <small>Code ${esc(o.coupon)}</small>` : ''}</span><b class="num">− ${egp(x.amount)}</b></li>`).join('')}<li><b>Total${o.vat ? ' with VAT' : ''}</b><b class="num">${egp(o.total)} EGP</b></li></ul>
-        ${['paid', 'ready', 'collected'].includes(o.status) && RA.can('refund') ? '<hr><div><button class="btn btn--bad btn--sm" data-to="refunded" type="button">Mark as refunded</button><p class="hint" style="margin-top:8px">This takes the order out of your sales figures. It does not send money back: do the refund itself in the Kashier dashboard.</p></div>' : ''}</div>
+        ${o.note ? `<div class="note"><b>${till ? 'Note on the order' : 'Note from the customer'}:</b> ${esc(o.note)}</div>` : ''}${till && o.refund ? `<div class="note note--bad"><b>Refunded at the till${o.refund.by ? ' by ' + esc(o.refund.by) : ''}:</b> ${esc(o.refund.reason || '')}${o.refund.wasted ? ' · already made, counted as waste' : ''}</div>` : ''}<hr>
+        <ul class="lines">${o.items.map(l => `<li><span>${l.qty} × ${esc(l.label)}${l.event ? `<small>${esc(l.event)}: ${egp(l.unit)} in place of ${egp(l.was)}</small>` : ''}<small class="ar" lang="ar">${esc(l.ar || '')}</small></span><b class="num">${egp(l.unit * l.qty)}</b></li>`).join('')}${o.vat || o.discount ? `<li><span>VAT ${o.vatRate}%</span><b class="num">${egp(o.discount || till ? o.gross - o.items.reduce((s, l) => s + l.unit * l.qty, 0) : o.vat)}</b></li>` : ''}${o.discounts.map(x => `<li class="off"><span>${esc(x.name)}${x.kind === 'coupon' && o.coupon ? ` <small>Code ${esc(o.coupon)}</small>` : ''}</span><b class="num">− ${egp(x.amount)}</b></li>`).join('')}${(o.charges || []).map(x => `<li><span>${esc(x.name)}</span><b class="num">${egp(x.amount)}</b></li>`).join('')}<li><b>Total${o.vat ? ' with VAT' : ''}</b><b class="num">${egp(o.total)} EGP</b></li></ul>
+        ${till ? (o.status === 'refunded' ? '' : '<hr><p class="hint">A till order is refunded at the till, on its Orders screen, so the money goes back the way it came and the shift stays right.</p>') : ['paid', 'ready', 'collected'].includes(o.status) && RA.can('refund') ? '<hr><div><button class="btn btn--bad btn--sm" data-to="refunded" type="button">Mark as refunded</button><p class="hint" style="margin-top:8px">This takes the order out of your sales figures. It does not send money back: do the refund itself in the Kashier dashboard.</p></div>' : ''}</div>
       ${acts.length ? `<div class="drawer__f">${acts.map(a => `<button class="btn ${a[2] ? 'btn--ghost' : ''}" data-to="${a[0]}" type="button">${a[1]}</button>`).join('')}</div>` : ''}`);
     p.onclick = async e => {
       if (e.target.closest('.js-x')) return closeDrawer();
@@ -230,9 +233,9 @@
       const items = R.all ? d.items : d.items.slice(0, 12), topQty = d.items.length ? d.items[0].qty : 0, catMax = d.categories.length ? d.categories[0].revenue : 0;
       const drinks = d.temps.hot + d.temps.iced, pk = d.pickup.asap + d.pickup.later + d.pickup.table, pct = (v, t) => t ? Math.round(v / t * 100) : 0;
       const split = parts => { const t = parts.reduce((s, p) => s + p[1], 0); return t ? `<div class="split">${parts.map(p => `<i style="width:${p[1] / t * 100}%;background:${p[2]}" data-tip="${esc(p[0])}|${p[1]} · ${pct(p[1], t)}%"></i>`).join('')}</div><div class="legend">${parts.map(p => `<span><i style="background:${p[2]}"></i>${esc(p[0])} <b>${p[1]}</b> (${pct(p[1], t)}%)</span>`).join('')}</div>` : '<p class="hint">No data for this period.</p>'; };
-      view.innerHTML = `<header class="head"><div><h1>Sales reports</h1><p>${esc(rangeText(d.from, d.to))} · online orders paid on the website${d.mode !== 'live' ? ' · <b>test mode</b>' : ''}</p></div>
+      view.innerHTML = `<header class="head"><div><h1>Sales reports</h1><p>${esc(rangeText(d.from, d.to))} · website and till orders together${d.mode !== 'live' ? ' · <b>test mode</b>' : ''}</p></div>
           <div class="head__r">${rangeUi(R)}</div></header>
-        <div class="grid g4">${k('Online sales', egp(n.revenue), 'EGP', n.revenue, b.revenue)}${k('Orders', n.orders, '', n.orders, b.orders)}${k('Average order', egp(n.average), 'EGP', n.average, b.average)}${k('Items sold', n.items, '', n.items, b.items)}</div>
+        <div class="grid g4">${k('Sales', egp(n.revenue), 'EGP', n.revenue, b.revenue)}${k('Orders', n.orders, '', n.orders, b.orders)}${k('Average order', egp(n.average), 'EGP', n.average, b.average)}${k('Items sold', n.items, '', n.items, b.items)}</div>
         ${d.days > 1 ? `<section class="card"><div class="card__h"><h2>Sales by day</h2><span class="hint">Best day: ${(() => { const m = [...d.byDay].sort((x, y) => y.revenue - x.revenue)[0]; return m && m.revenue ? esc(dayShort(m.day)) + ', ' + egp(m.revenue) + ' EGP' : 'none yet'; })()}</span></div><div class="card__b">
           ${bars(d.byDay.map(x => ({ v: x.revenue, label: fmtDay(x.day, { day: 'numeric', month: 'short' }), tip: `${dayShort(x.day)}|${egp(x.revenue)} EGP · ${plural(x.orders, 'order')}` })), 200)}</div></section>` : ''}
         <div class="grid g2">

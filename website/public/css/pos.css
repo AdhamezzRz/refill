@@ -71,14 +71,14 @@ s { color: var(--faint); font-weight: 400; }
 .gate__alt { display: inline-block; margin-top: 16px; font-size: 13.5px; color: var(--brown); text-underline-offset: 3px; }
 
 /* ---------- the frame ---------- */
-.pos { height: 100dvh; display: grid; grid-template-rows: var(--top) 1fr; }
+.pos { height: 100dvh; display: grid; grid-template-rows: var(--top) 1fr; grid-template-columns: minmax(0, 1fr); overflow: hidden; }
 .top { display: flex; align-items: center; gap: 14px; padding: 0 14px 0 16px; padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(14px, env(safe-area-inset-right)); background: var(--espresso); color: var(--bright); }
 .top__brand { display: flex; align-items: center; gap: 10px; text-decoration: none; flex: none; }
 .top__brand svg { width: 26px; height: 26px; stroke-width: 6.7; }
 .top__brand span { font: 600 13px/1.1 var(--display); letter-spacing: .34em; } .top__brand small { display: block; margin-top: 3px; font: 500 10.5px/1 var(--text); letter-spacing: .04em; opacity: .62; }
-.top__search { flex: 1; max-width: 420px; display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px; border-radius: 11px; background: rgba(255, 255, 255, .1); }
+.top__search { flex: 1 1 0; min-width: 0; max-width: 420px; display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px; border-radius: 11px; background: rgba(255, 255, 255, .1); }
 .top__search svg { width: 18px; height: 18px; opacity: .7; }
-.top__search input { flex: 1; min-width: 0; border: 0; background: none; outline: 0; color: inherit; font-size: 15px; } .top__search input::placeholder { color: rgba(251, 249, 244, .55); }
+.top__search input { flex: 1; width: 0; min-width: 0; border: 0; background: none; outline: 0; color: inherit; font-size: 15px; } .top__search input::placeholder { color: rgba(251, 249, 244, .55); }
 .top__search input::-webkit-search-cancel-button { filter: invert(1); opacity: .6; }
 .top__nav { margin-left: auto; display: flex; align-items: center; gap: 6px; }
 .tb { position: relative; display: inline-flex; align-items: center; gap: 7px; height: 40px; padding: 0 12px; border-radius: 11px; color: inherit; font: 600 13.5px/1 var(--text); white-space: nowrap; }
