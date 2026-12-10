@@ -220,6 +220,49 @@ How often an offer was used is counted from the paid orders themselves, so a ref
 use back. The order keeps what was taken off (`discounts`, `discount`, `coupon`), and each line keeps a
 happy-hour price next to the menu price.
 
+## Customers (`/admin` → Customers)
+
+A customer is a mobile number, kept as `01xxxxxxxxx` (`+20`, `0020`, spaces, dashes and Arabic digits all
+end up as the same number). Nothing is copied: `customers.js` puts a profile together when it is asked
+for, from three places.
+
+1. **The paid orders of every channel:** how many, how much, the average, the first and the last, the
+   three favourite items, the usual time of day, website or till, money saved with offers, coupons used.
+   A refunded order stays in the history but leaves the money.
+2. **The Refill Card** for that number: the code, the stamps and the free drinks waiting.
+3. **Details saved by hand** in `customers.json` in the data folder: a name (only when it differs from
+   the one on their orders), an email, a birthday (the year is optional), up to 8 tags, a note, and
+   **Blocked**. Blocked is a warning for the staff: the name shows in red. It never stops an order.
+
+So a customer appears by themselves after their first paid order or their first Refill Card. Someone who
+has not ordered yet can be added by hand with **Add a customer**.
+
+**Groups** (the chips above the list, each with its count):
+
+| Group | Who is in it |
+|---|---|
+| New | First order in the last 30 days |
+| Regulars | 3 orders or more in the last 60 days |
+| Lapsed | 2 orders or more, none in the last 45 days |
+| Top spenders | The top tenth by money spent (at least one person) |
+| Refill Card | Holds a card |
+| Birthday this month | The saved birthday is in this month |
+| Blocked | Marked blocked |
+
+The list can be searched by name, number, tag or card code, narrowed to one tag, and sorted by last
+order, money spent, number of orders or name. **Export** downloads the list as it is filtered right now,
+as a CSV that opens in Excel. Opening a customer shows everything above, their latest 30 orders, and
+**Remove the saved details**, which deletes what was typed by hand and leaves the orders and the card.
+Every change is written to the activity log.
+
+**Privacy.** All of it is behind the **Customers** permission (owners and managers have it; an owner can
+tick it for a custom role). There is no public address. The backup file includes the saved details.
+
+**For the till.** Other parts of the server ask `customers.js` directly: `find(phone)` and
+`search(text, limit)` give a short profile (name, number, orders, spent, last day, tags, note, blocked,
+birthday, card, favourites), `remember({ name, phone })` keeps a name typed at the till for a number that
+has never ordered, and `count()` is how many customers there are.
+
 ## Apple Wallet and the Refill Card
 
 - **Order ticket in Apple Wallet.** After paying, the order page offers "Add to Apple Wallet". The pass
