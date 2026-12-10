@@ -25,6 +25,7 @@ till.connect({ orders, wallet, admin, customers }); admin.extend('pos', till.pos
 const stock = require('./stock'); stock.connect(orders); admin.extend('stock', stock.admin);
 const reports = require('./reports'); reports.connect({ orders, stock, till }); admin.extend('sales', reports.admin);
 const api = require('./api'); api.connect({ orders, till, stock, customers }); admin.extend('api', api.admin);
+const attendance = require('./attendance'); admin.extend('clock', attendance.clock); admin.extend('attendance', { ...attendance.admin, backup: attendance.backup });
 
 const PUB = path.join(__dirname, 'public');
 const PORT = Number(process.env.PORT) || 3000;
@@ -188,6 +189,7 @@ const server = http.createServer((req, res) => {
   if (p === '/bar') return send(req, res, path.join(PUB, 'bar.html'));
   if (p === '/pos' || p === '/pos/') return send(req, res, path.join(PUB, 'pos.html'));
   if (p === '/gift') return send(req, res, path.join(PUB, 'gift.html'));
+  if (p === '/clock' || p === '/clock/') return send(req, res, path.join(PUB, 'clock.html'));
   if (p === '/card') return send(req, res, path.join(PUB, 'card.html'));
   if (p.endsWith('/')) p += 'index.html';
   const fp = path.normalize(path.join(PUB, p));

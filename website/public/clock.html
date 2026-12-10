@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>REFILL · Clock in</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#352317">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="REFILL Clock">
+<link rel="manifest" href="/clock.webmanifest.json">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/assets/favicon.svg">
+<link rel="stylesheet" href="/assets/fonts/fonts.css">
+<link rel="stylesheet" href="/css/clock.css">
+</head>
+<body>
+
+<header class="bar">
+  <span class="bar__brand"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M16 4h68"/><path d="M16.7 27h66.6v28.5a33.3 33.3 0 0 1-66.6 0Z"/></svg>REFILL</span>
+  <span class="bar__r">
+    <button class="bar__lang js-lang" type="button" aria-label="العربية">ع</button>
+    <button class="bar__me js-menu" type="button" hidden aria-haspopup="true"><i class="js-initials"></i></button>
+  </span>
+</header>
+
+<!-- sign in -->
+<main class="gate js-gate" hidden>
+  <form class="card gate__card js-login" novalidate>
+    <h1 data-t="signin.title">Clock in</h1>
+    <p class="lede js-gate-lede" data-t="signin.lede">Sign in once with your REFILL account. This phone remembers you.</p>
+    <label class="field"><span data-t="email">Email</span><input class="input" name="email" type="email" autocomplete="username" inputmode="email" dir="ltr" required></label>
+    <label class="field"><span data-t="password">Password</span><input class="input" name="password" type="password" autocomplete="current-password" dir="ltr" required></label>
+    <p class="err js-gate-err" role="alert" hidden></p>
+    <button class="btn btn--primary btn--big" type="submit" data-t="signin.go">Sign in</button>
+  </form>
+</main>
+
+<!-- the clock -->
+<main class="app js-app" hidden>
+  <section class="hello">
+    <p class="hello__hi js-hi"></p>
+    <p class="hello__time"><b class="js-time">--:--</b><small class="js-sec"></small></p>
+    <p class="hello__day js-date"></p>
+  </section>
+
+  <section class="status js-status"></section>
+
+  <!-- first time on this phone -->
+  <section class="card setup js-setup" hidden>
+    <div class="setup__art" aria-hidden="true"><svg viewBox="0 0 64 64" class="fp"><path d="M20 12a24 24 0 0 1 28 2"/><path d="M14 22a24 24 0 0 1 38-4"/><path d="M12 34a20 20 0 0 1 40-6"/><path d="M18 46c3-4 4-9 4-14a10 10 0 0 1 20 0"/><path d="M26 54c4-6 6-13 6-22"/><path d="M40 52c2-5 3-11 2-18"/><path d="M48 44c1-3 1-7 1-10"/></svg></div>
+    <h2 data-t="setup.title">Set up your fingerprint</h2>
+    <p data-t="setup.text">Once, on your own phone. After that you clock in with your fingerprint or face, only at the café.</p>
+    <ol class="setup__steps"><li data-t="setup.s1">Press the button below.</li><li data-t="setup.s2">Your phone asks for your fingerprint or face. Use it.</li><li data-t="setup.s3">A manager approves the phone, once.</li></ol>
+    <button class="btn btn--primary btn--big js-register" type="button" data-t="setup.go">Use my fingerprint</button>
+    <p class="err js-setup-err" role="alert" hidden></p>
+  </section>
+
+  <section class="card wait js-wait" hidden>
+    <h2 data-t="wait.title">Waiting for a manager's OK</h2>
+    <p data-t="wait.text">Your phone is set up. A manager approves it once in Attendance → Phones, then you can clock in. This page checks by itself.</p>
+  </section>
+
+  <section class="card nogo js-nogo" hidden>
+    <h2 data-t="nogo.title">This browser cannot use your fingerprint</h2>
+    <p data-t="nogo.text">Open this page in Safari on iPhone, or Chrome on Android, and make sure a fingerprint or Face ID is set up in the phone's settings.</p>
+  </section>
+
+  <!-- where you are, and the button -->
+  <section class="where js-where" hidden>
+    <div class="radar js-radar" aria-hidden="true"><i></i><i></i><i></i><b class="js-dot"></b></div>
+    <div class="where__txt"><p class="where__h js-where-h"></p><p class="where__s js-where-s"></p></div>
+  </section>
+
+  <div class="go js-gowrap" hidden>
+    <button class="go__btn js-go" type="button" disabled>
+      <svg viewBox="0 0 64 64" class="fp" aria-hidden="true"><path d="M20 12a24 24 0 0 1 28 2"/><path d="M14 22a24 24 0 0 1 38-4"/><path d="M12 34a20 20 0 0 1 40-6"/><path d="M18 46c3-4 4-9 4-14a10 10 0 0 1 20 0"/><path d="M26 54c4-6 6-13 6-22"/><path d="M40 52c2-5 3-11 2-18"/><path d="M48 44c1-3 1-7 1-10"/><path d="M32 32c0 8-2 15-6 21"/></svg>
+      <span class="js-go-t"></span>
+    </button>
+    <p class="go__why js-go-why" role="status"></p>
+  </div>
+
+  <section class="card today js-today" hidden>
+    <h2 data-t="today">Today</h2>
+    <ul class="tl js-tl"></ul>
+  </section>
+
+  <section class="facts js-facts"></section>
+</main>
+
+<!-- done -->
+<div class="done js-done" hidden role="dialog" aria-modal="true" aria-labelledby="doneT">
+  <div class="done__in">
+    <svg class="done__tick" viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="24"/><path d="M15 27l7 7 15-16"/></svg>
+    <h2 id="doneT" class="js-done-h"></h2>
+    <p class="js-done-p"></p>
+    <button class="btn btn--light btn--big js-done-x" type="button" data-t="ok">OK</button>
+  </div>
+</div>
+
+<!-- menu -->
+<div class="sheet js-sheet" hidden>
+  <div class="sheet__veil js-sheet-x"></div>
+  <div class="sheet__box" role="dialog" aria-modal="true" aria-labelledby="menuT">
+    <h2 id="menuT" class="js-sheet-name"></h2>
+    <p class="lede js-sheet-role"></p>
+    <h3 data-t="phones">Phones set up for you</h3>
+    <ul class="phones js-phones"></ul>
+    <button class="btn btn--ghost btn--big js-addphone" type="button" data-t="phones.add">Set up this phone too</button>
+    <button class="btn btn--ghost btn--big js-out" type="button" data-t="signout">Sign out</button>
+    <button class="btn btn--primary btn--big js-sheet-x" type="button" data-t="close">Close</button>
+  </div>
+</div>
+
+<div class="toast js-toast" role="status" aria-live="polite"></div>
+<script src="/js/clock.js"></script>
+</body>
+</html>

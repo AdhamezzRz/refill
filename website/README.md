@@ -421,6 +421,45 @@ The page's "How to use it" tab has the full list with examples.
   ones once it is live. `API_CORS_ORIGINS` (comma-separated) lets named websites call the API from a
   browser; leave it unset otherwise.
 
+## Staff attendance: fingerprint clock-in within 100 m (`/clock`, `/admin` → Attendance)
+
+The team clocks in and out on their own phone, with their fingerprint or Face ID, and only at the café.
+
+- **Set it up once.** In Attendance → Setup, stand inside REFILL and press “Use where I am now”, or paste
+  the café from Google Maps (the long link, or the two numbers). The circle is 100 m by default (20 to
+  1000). Print the QR code by the bar or send the link `/clock` to the team.
+- **Each person, once.** They open `/clock` on their own phone (Safari on iPhone, Chrome on Android),
+  sign in with their REFILL account (People → invite), press “Use my fingerprint”, and add the page to
+  the home screen. A new phone works after a manager approves it in Attendance → Phones (a setting, on
+  by default), so nobody can set up their phone for a colleague. Up to three phones per person.
+- **Every day.** One big button: Clock in or Clock out. The phone asks for the fingerprint or face, then
+  sends where it is. The server accepts it only when the phone is within the circle **and** its
+  position is sure enough (±60 m by default) **and** fresh (under two minutes). The page shows the
+  distance live and keeps the button off outside the circle. English and Arabic.
+- **How the fingerprint is checked.** A web page cannot read a fingerprint. The phone makes a passkey
+  (WebAuthn) that stays inside it and signs each clock-in only after its owner's fingerprint or face
+  matched. `attendance.js` checks the signature against the key saved at setup, that the challenge is
+  ours, single-use and two minutes old at most, that it was made on this site, that the phone says the
+  person was verified, and that the key's counter never goes back (a copied key would). No library.
+- **What the manager sees.** Right now: who is in, who is late, who is absent, refused tries, and a map
+  of the circle with every clock-in and refused try. Timesheets for any period: hours, planned hours,
+  late (after the grace minutes, 10 by default), left early, overtime, absences and forgotten
+  clock-outs, per person and per day, with a CSV. Schedule: each person's week (Saturday to Friday,
+  overnight shifts allowed); without a plan, people are only counted for the hours they work.
+  A manager can add a missing clock-in or out, change a time or remove one; each change needs a reason
+  and keeps who made it and the old time. A clock-in left open more than 16 hours shows as “no
+  clock-out” to fix.
+- **Extra safety.** “Only on the café Wi-Fi” also requires the café's internet address (added with “Add
+  this network” from inside the café). Positions that look fake (under 3 m, or exactly the saved point)
+  are flagged. Every refused try is kept with the person, distance and reason.
+- **What it cannot do.** A phone can be made to report a false position (developer settings, fake-GPS
+  apps); the Wi-Fi lock, the flags and the refused-try log make that visible, not impossible. On some
+  phones “verified” can also mean the phone's PIN instead of the fingerprint. A passkey kept in iCloud
+  Keychain or Google Password Manager also works on that person's other devices (the Phones tab says
+  so); those devices still have to be at the café.
+- Permission: “Attendance” (managers and accountants by default). Everyone signed in can use `/clock`.
+  The backup includes settings, plans, clock-ins and the phone list (no keys).
+
 ## Apple Wallet and the Refill Card
 
 - **Order ticket in Apple Wallet.** After paying, the order page offers "Add to Apple Wallet". The pass

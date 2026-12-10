@@ -33,6 +33,7 @@ const PERMS = [
   ['shifts', 'Shifts and till setup', 'See every shift and its cash count, gift cards, tables, delivery zones, ways to pay and the receipt.'],
   ['customers', 'Customers', 'See every customer with their mobile number, orders and spending, add tags and notes, and download the list.'],
   ['stock', 'Inventory', 'Stock, recipes and costs, purchases, waste and counts.'],
+  ['attendance', 'Attendance', 'See who is in, timesheets, lateness and hours, set the team\'s schedule, fix a clock-in, approve phones and set where the café is.'],
   ['reports', 'Reports', 'Sales reports and the Excel exports.'],
   ['cards', 'Refill Cards', 'See the loyalty cards with customer names and phone numbers, add or take back stamps, edit or remove a card.'],
   ['settings', 'Settings', 'Opening hours, pausing online ordering, how the Refill Card works, and the activity log.'],
@@ -44,9 +45,9 @@ const OWNER_ONLY = ['backup', 'team', 'api'];   // never handed out with a custo
 const GRANTABLE = PERMS.map(p => p[0]).filter(k => !OWNER_ONLY.includes(k));
 const CAN = {
   owner: PERMS.map(p => p[0]),
-  manager: ['today', 'orders', 'refund', 'menu', 'offers', 'till', 'discount', 'shifts', 'customers', 'stock', 'reports', 'cards', 'settings'],
+  manager: ['today', 'orders', 'refund', 'menu', 'offers', 'till', 'discount', 'shifts', 'customers', 'stock', 'attendance', 'reports', 'cards', 'settings'],
   staff: ['orders', 'till', 'cards'],
-  accountant: ['today', 'reports'],
+  accountant: ['today', 'reports', 'attendance'],
 };
 const INVITE_DAYS = 7, RESET_HOURS = 24;
 const env = k => String(process.env[k] || '').trim();

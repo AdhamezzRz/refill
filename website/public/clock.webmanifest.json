@@ -1,0 +1,11 @@
+{
+  "name": "REFILL Clock in",
+  "short_name": "REFILL Clock",
+  "start_url": "/clock",
+  "scope": "/clock",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F3EFE6",
+  "theme_color": "#352317",
+  "icons": [{ "src": "/assets/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}
