@@ -67,6 +67,11 @@
     var box = $('.js-pk-card'), st = o.stamps || { added: 0 };
     if (!st.added && !st.stamped) { box.hidden = true; return; }
     box.hidden = false;
+    var elsewhere = function (n) {   // the stamps went to the card that already belongs to this order's number
+      return '<p class="label">The Refill Card</p><h2 class="pk__card-t">' + (n ? '+' + n + (n === 1 ? ' stamp' : ' stamps') + ' on your Refill Card' : 'Your Refill Card') + '</h2>' +
+        '<p class="pk__card-l">Your number already has a card, so they went there. Open it on the phone you started it on, or give your number at the bar.</p>';
+    };
+    if (st.stamped && !st.card) { if (st.byPhone) box.innerHTML = elsewhere(st.added); else box.hidden = true; return; }
     if (st.stamped && st.card) {
       box.innerHTML = cardHtml(st.card, st.added ? '+' + st.added + (st.added === 1 ? ' stamp' : ' stamps') + ' on your Refill Card' : 'Your Refill Card');
       return;
@@ -83,7 +88,7 @@
       fetch('/api/card', { method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id: mine && mine.id, token: mine && mine.token, name: name, order: id, orderToken: token }) })
         .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'Try again.'); return j; }); })
-        .then(function (c) { try { localStorage.setItem('refill-card', JSON.stringify({ id: c.id, token: c.token })); } catch (e) { /* */ } box.innerHTML = cardHtml(c, c.added ? '+' + c.added + (c.added === 1 ? ' stamp' : ' stamps') + ' added' : 'Your Refill Card'); })
+        .then(function (c) { if (c.other) { box.innerHTML = elsewhere(c.added); return; } try { localStorage.setItem('refill-card', JSON.stringify({ id: c.id, token: c.token })); } catch (e) { /* */ } box.innerHTML = cardHtml(c, c.added ? '+' + c.added + (c.added === 1 ? ' stamp' : ' stamps') + ' added' : 'Your Refill Card'); })
         .catch(function (e) { $('.js-card-err').textContent = e.message; })
         .then(function () { cardBusy = false; });
     };

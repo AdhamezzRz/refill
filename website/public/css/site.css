@@ -972,6 +972,7 @@ html[data-temp="iced"] .serve__iced { background: #4E6470; color: var(--bright);
 .pass__qr p { margin-top: 8px; font: 600 12px/1 var(--display); letter-spacing: .18em; color: #2f1a0f; }
 .rc__actions { margin-top: 22px; align-items: center; }
 .rc__hint { margin-top: 14px; font-size: 12.5px; color: var(--muted); max-width: 42ch; }
+.rc__phone { margin-top: 22px; padding: 16px 18px 6px; border-radius: 14px; background: rgba(101, 61, 38, .08); max-width: 460px; font-size: 14px; } .rc__phone .rc__row { margin-top: 12px; }
 .rc__terms { margin-top: 10px; font-size: 13.5px; color: var(--muted); max-width: 44ch; }
 .rc__pause { margin-top: 22px; padding: 16px 18px; border-radius: 14px; background: rgba(101, 61, 38, .08); max-width: 44ch; font-size: 14.5px; }
 .rcb__rule { margin-top: 6px; font-size: 13px; color: rgba(243, 239, 230, .6); }

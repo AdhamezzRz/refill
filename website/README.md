@@ -173,8 +173,9 @@ People sign in with an email address and a password (`accounts.js`).
   - Changing the number of stamps never takes a free drink away: every card keeps its stamps and each
     free drink already earned stays earned. Making the card shorter can fill some cards at once; the
     panel says how many before you confirm.
-  - **Cards**: look up a card, add or remove a stamp, give the free drink; **Edit** opens the card to
-    rename it, set its stamps to any number, read its history, or remove it.
+  - **Cards**: look up a card by name, mobile number or code, add or remove a stamp, give the free
+    drink; **Edit** opens the card to change its name, number or stamps, read its history, call or
+    WhatsApp the customer, or remove the card.
 - **Settings**: open the café, opening hours, pause online ordering, backup download, activity log.
 
 The published menu lives in `data/menu.json` and overrides `menu-data.js`, which stays the
@@ -200,6 +201,11 @@ confirms a payment even when a customer closes the tab before coming back to the
   (`RF-XXXXX`), and add stamps or give the free drink; when stamps are earned by money spent, the bar
   types the bill and the rules work out the stamps. Customers get their card at `/card` or on the
   order page, in Apple Wallet or in the browser (works on Android too).
+- **Name and mobile number.** A new card needs a first name and an Egyptian mobile number, and there
+  is one card for each number (kept as `01xxxxxxxxx`). On the order page the number comes from the
+  order itself. If the number already has a card on another phone, an online order's stamps go to
+  that card; nobody is handed someone else's card. The bar can find a card by typing the number
+  instead of scanning. Cards made before this are asked for their number on `/card`.
 - **Artwork:** `node website/tools/build-wallet.js` renders `wallet/assets/` (icon, logo, order and
   card strips) in the Refill identity. There is a card strip for every stamp count and every state,
   `card-<stamps>-<have>.png` (`card-5-3` is three of five); `build-wallet.js cards` redraws only those.

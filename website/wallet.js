@@ -197,10 +197,15 @@ function push(serial) {
 /* ---------- Refill Card data ---------- */
 const ALPH = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const newCode = () => { let c; do { c = 'RF-' + Array.from(crypto.randomBytes(5), b => ALPH[b % 32]).join(''); } while ([...cards.values()].some(x => x.code === c)); return c; };
-function createCard(name) {
+/* A card is taken out with a first name and a mobile number; one card for each number. Numbers are kept in one
+   shape, 01xxxxxxxxx, whatever was typed (+20…, spaces, Arabic digits). */
+const phoneOf = v => { const m = /^(?:\+?20|0020|0)?(1[0125]\d{8})$/.exec(String(v == null ? '' : v).replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[^\d+]/g, '').slice(0, 16)); return m ? '0' + m[1] : ''; };
+const byPhone = p => p ? [...cards.values()].find(c => c.phone === p) : undefined;
+const TAKEN = 'This number already has a Refill Card. Open it on the phone you started it on, or give your number at the bar.';
+function createCard(name, phone) {
   const id = crypto.randomBytes(9).toString('base64url');
   const c = { id, code: newCode(), token: crypto.randomBytes(16).toString('hex'), passToken: crypto.randomBytes(16).toString('hex'),
-    name: name || 'Friend', stamps: 0, total: 0, redeemed: 0, createdAt: new Date().toISOString(), history: [] };
+    name: name || 'Friend', phone: phone || '', stamps: 0, total: 0, redeemed: 0, createdAt: new Date().toISOString(), history: [] };
   cards.set(id, c); saveCards(); return c;
 }
 function stamp(c, n, by) {
@@ -217,7 +222,7 @@ const same = (a, b) => { a = Buffer.from(String(a || '')); b = Buffer.from(Strin
 const cardFor = (id, token) => { const c = cards.get(String(id || '')); return c && same(c.token, token) ? c : null; };
 const publicCard = c => {
   const w = store.card(), f = free(c), have = f ? w.of : left(c);
-  return { id: c.id, code: c.code, name: c.name, stamps: c.stamps, have, free: f, of: w.of, total: c.total || 0, wallet: enabled(),
+  return { id: c.id, code: c.code, name: c.name, hasPhone: !!c.phone, stamps: c.stamps, have, free: f, of: w.of, total: c.total || 0, wallet: enabled(),
     on: w.on, art: '/wallet/art/card-' + w.of + '-' + have + '@2x.png', next: nextText(c, w).replace(/[^.]$/, '$&.'), unit: w.unit, earn: w.earn, per: w.per, how: w.how, reward: w.reward, note: w.note };
 };
 /* How many stamps something earns under the owner's rules. A drink is a line with a hot/iced choice; prices are the
@@ -312,18 +317,27 @@ function handle(req, res, p, url, staffOk) {
     body(req, 2048, b => {
       if (!b) return json(res, 400, { error: 'Bad request' });
       const name = String(b.name || '').replace(/[\u0000-\u001f<>]/g, ' ').trim().slice(0, 40);
-      let c = b.id ? cardFor(b.id, b.token) : null;
-      if (!c) {
+      let c = b.id ? cardFor(b.id, b.token) : null, o = null, other = false;
+      const typed = phoneOf(b.phone);
+      if (b.order) { const x = O.get(String(b.order)); if (x && same(x.token, b.orderToken) && ['paid', 'ready', 'collected'].includes(x.status)) o = x; }
+      if (!c) {   // a new card: a first name and a mobile number, both needed
         if (!rules().on) return json(res, 403, { error: 'The Refill Card is taking a short break, so no new cards for now.' });
-        if (name.length < 2) return json(res, 400, { error: 'Add your first name.' }); c = createCard(name);
+        if (name.length < 2) return json(res, 400, { error: 'Add your first name.' });
+        const phone = typed || (o ? phoneOf(o.phone) : '');   // an online order already carries the number
+        if (!phone) return json(res, 400, { error: 'Add your mobile number, like 010 1234 5678.' });
+        const has = byPhone(phone);
+        if (!has) c = createCard(name, phone);
+        else if (o && !o.stamped && phoneOf(o.phone) === phone) { c = has; other = true; }   // the order was placed with that card's own number: its stamps go there, and the card stays on its own phone
+        else return json(res, 409, { error: TAKEN });
+      } else if (typed && !c.phone) {   // a card from before numbers were asked for adds its number
+        if (byPhone(typed)) return json(res, 409, { error: TAKEN });
+        c.phone = typed; c.updatedAt = new Date().toISOString(); saveCards();
       }
       let added = 0;
-      if (b.order && rules().on) {   // claim the stamps of a paid online order (once)
-        const o = O.get(String(b.order));
-        if (o && same(o.token, b.orderToken) && ['paid', 'ready', 'collected'].includes(o.status) && !o.stamped) {
-          added = earned(o); o.stamped = true; o.stampsGiven = added; o.cardId = c.id; O.save(); if (added) stamp(c, added, 'order ' + o.id);
-        }
+      if (o && rules().on && !o.stamped) {   // claim the stamps of a paid online order (once)
+        added = earned(o); o.stamped = true; o.stampsGiven = added; o.cardId = c.id; if (other) o.cardByPhone = true; O.save(); if (added) stamp(c, added, 'order ' + o.id);
       }
+      if (other) return json(res, 200, { other: true, added });
       json(res, 200, { ...publicCard(c), token: c.token, added });
     });
     return true;
@@ -349,10 +363,13 @@ function handle(req, res, p, url, staffOk) {
   /* the bar: look up a card, stamp it, redeem */
   if (p === '/api/bar/card') {
     if (!staffOk(req)) return json(res, 401, { error: 'Wrong staff key.' }), true;
-    const find = code => { code = String(code || '').toUpperCase().replace(/^RFC:/, '').replace(/\s/g, ''); if (/^[A-Z0-9]{5}$/.test(code)) code = 'RF-' + code; return [...cards.values()].find(c => c.code === code); };
-    if (req.method === 'GET') { const c = find(url.searchParams.get('code')); return json(res, c ? 200 : 404, c ? publicCard(c) : { error: 'No card with that code.' }), true; }
+    const find = code => {   // by the code under the QR, or by the customer's mobile number
+      const p = phoneOf(code); if (p) return byPhone(p);
+      code = String(code || '').toUpperCase().replace(/^RFC:/, '').replace(/\s/g, ''); if (/^[A-Z0-9]{5}$/.test(code)) code = 'RF-' + code; return [...cards.values()].find(c => c.code === code);
+    };
+    if (req.method === 'GET') { const c = find(url.searchParams.get('code')); return json(res, c ? 200 : 404, c ? publicCard(c) : { error: 'No card with that code or number.' }), true; }
     body(req, 1024, b => {
-      const c = b && find(b.code); if (!c) return json(res, 404, { error: 'No card with that code.' });
+      const c = b && find(b.code); if (!c) return json(res, 404, { error: 'No card with that code or number.' });
       if (b.action === 'stamp') {
         const r = rules(); let n;
         if (!r.on) return json(res, 409, { error: 'The Refill Card is paused in the admin panel. A free drink already earned can still be given.' });
@@ -385,10 +402,13 @@ function attach(orders) {
   });
 }
 const verifyCard = (id, token) => !!cardFor(id, token);
-const orderCardInfo = o => { const c = o.cardId && cards.get(o.cardId), added = o.stamped ? given(o) : earned(o); return c ? { stamped: !!o.stamped, added, card: publicCard(c) } : { stamped: false, added }; };
+const orderCardInfo = o => {   // a card reached through the order's number is not shown on the order page: it lives on another phone
+  const c = o.cardId && cards.get(o.cardId), added = o.stamped ? given(o) : earned(o);
+  return c && !o.cardByPhone ? { stamped: !!o.stamped, added, card: publicCard(c) } : { stamped: !!(c && o.stamped), added, byPhone: !!(c && o.cardByPhone) };
+};
 
 /* for /admin: every card, and a correction made by the owner */
-const adminRow = c => ({ id: c.id, code: c.code, name: c.name, stamps: c.stamps, have: free(c) ? N() : left(c), free: free(c), total: c.total || 0, redeemed: c.redeemed || 0,
+const adminRow = c => ({ id: c.id, code: c.code, name: c.name, phone: c.phone || '', stamps: c.stamps, have: free(c) ? N() : left(c), free: free(c), total: c.total || 0, redeemed: c.redeemed || 0,
   createdAt: c.createdAt, updatedAt: c.updatedAt || c.createdAt });
 const adminCards = () => [...cards.values()].map(adminRow);
 const adminCardDetail = id => { const c = cards.get(String(id || '')); return c ? { ...adminRow(c), inWallet: Object.values(reg.devices).some(d => d.serials['c-' + c.id]), history: (c.history || []).slice(-40).reverse() } : null; };
@@ -412,11 +432,14 @@ function adminCard(id, action, b) {
     const name = b.name == null ? c.name : String(b.name).replace(/[\u0000-\u001f<>]/g, ' ').trim().slice(0, 40), to = b.stamps == null ? c.stamps : Number(b.stamps);
     if (name.length < 2) throw store.fail('A card needs a name of at least two letters.');
     if (!Number.isInteger(to) || to < 0 || to > 999) throw store.fail('Stamps must be a whole number from 0 to 999.');
-    const d = to - c.stamps, was = c.name; if (!d && name === was) return { card: c, lines: [] };
-    c.name = name; c.stamps = to; c.total = Math.max(0, (c.total || 0) + d); c.updatedAt = new Date().toISOString();
+    const phone = b.phone == null ? c.phone || '' : String(b.phone).trim() ? phoneOf(b.phone) : '', had = c.phone || '';
+    if (b.phone != null && String(b.phone).trim() && !phone) throw store.fail('That is not a mobile number. Write it like 010 1234 5678.');
+    if (phone && phone !== had && byPhone(phone)) throw store.fail('Another card already has this number: ' + byPhone(phone).name + ', ' + byPhone(phone).code + '.');
+    const d = to - c.stamps, was = c.name; if (!d && name === was && phone === had) return { card: c, lines: [] };
+    c.name = name; c.phone = phone; c.stamps = to; c.total = Math.max(0, (c.total || 0) + d); c.updatedAt = new Date().toISOString();
     if (d) { c.history.push({ at: c.updatedAt, d, by: 'admin' }); c.history = c.history.slice(-100); }
     saveCards(); push('c-' + c.id);
-    return { card: c, lines: [name !== was && `renamed ${was} → ${name}`, d && `stamps set to ${to} (${d > 0 ? '+' : ''}${d})`].filter(Boolean) };
+    return { card: c, lines: [name !== was && `renamed ${was} → ${name}`, phone !== had && (phone ? 'mobile number changed' : 'mobile number removed'), d && `stamps set to ${to} (${d > 0 ? '+' : ''}${d})`].filter(Boolean) };
   }
   if (action === 'remove') {
     cards.delete(c.id); saveCards();
@@ -429,4 +452,4 @@ function adminCard(id, action, b) {
   else return null;
   return c;
 }
-module.exports = { handle, attach, enabled, verifyCard, orderCardInfo, adminCards, adminCard, adminCardDetail, rulesChanged, earned, _test: { zip, crc32, orderPass, cardPass, createCard, W } };
+module.exports = { handle, attach, enabled, verifyCard, orderCardInfo, adminCards, adminCard, adminCardDetail, rulesChanged, earned, _test: { zip, crc32, orderPass, cardPass, createCard, phoneOf, W } };

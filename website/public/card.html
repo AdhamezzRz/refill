@@ -24,7 +24,8 @@
     <form class="rc__join js-rc-join" hidden>
       <p class="rc__lede"><span data-card="how">One stamp for every drink</span>. Order online and the stamps land on your card by themselves; at the bar, show the card before you pay.</p>
       <p class="rc__terms js-rc-terms" hidden></p>
-      <div class="rc__row"><input class="field" name="name" maxlength="40" placeholder="Your first name" autocomplete="given-name" required><button class="btn" type="submit">Get my card</button></div>
+      <div class="rc__row"><input class="field" name="name" maxlength="40" placeholder="Your first name" autocomplete="given-name" aria-label="Your first name" required><input class="field" name="phone" type="tel" inputmode="tel" maxlength="20" placeholder="Mobile number" autocomplete="tel" aria-label="Mobile number" required><button class="btn" type="submit">Get my card</button></div>
+      <p class="rc__hint">One card for each number. If you ever lose this page, give your number at the bar and we find your card.</p>
       <p class="rc__err js-rc-err" role="alert"></p>
     </form>
     <p class="rc__pause js-rc-pause" hidden>The Refill Card is taking a short break, so there are no new cards for now. If you already have one, open this page on the phone you started it on.</p>
@@ -38,6 +39,8 @@
         <div class="pass__qr"><div class="js-rc-qr"></div><p class="js-rc-code"></p></div>
       </article>
       <div class="pg__actions rc__actions"><a class="wbadge js-rc-wallet" hidden><img src="/assets/wallet-badge.svg" alt="Add to Apple Wallet" width="220" height="64"></a><a class="btn btn--ghost" href="/menu">Order ahead</a></div>
+      <form class="rc__phone js-rc-phone" hidden><p>Add your mobile number, so we can find your card at the bar if you ever lose this page.</p>
+        <div class="rc__row"><input class="field" name="phone" type="tel" inputmode="tel" maxlength="20" placeholder="Mobile number" autocomplete="tel" aria-label="Mobile number" required><button class="btn" type="submit">Save</button></div><p class="rc__err js-rc-perr" role="alert"></p></form>
       <p class="rc__terms js-rc-how"></p>
       <p class="rc__hint">Show this code at the bar to collect a stamp. Save this page to your home screen, or add the card to Apple Wallet.</p>
     </div>
