@@ -167,6 +167,7 @@
     const f = $('.js-from'), t = $('.js-to'); if (f) f.onchange = () => { st.from = f.value; again(); }; if (t) t.onchange = () => { st.to = t.value; again(); };
   }
   const rangeText = (from, to) => from === to ? dayShort(from) : dayShort(from) + ' to ' + dayShort(to);
+  Object.assign(RA, { bars, meter, delta, fmtDay, rangeOf, rangeUi, bindRange, rangeText, every: (ms, fn) => every(ms, fn) });
 
   /* ---------- Orders ---------- */
   const O = { preset: 'today', status: 'all', q: '' };
@@ -220,53 +221,7 @@
     };
   }
 
-  /* ---------- Reports ---------- */
-  const R = { preset: '7', all: false };
-  RA.views.reports = async function () {
-    loading(); if (!RA.today) RA.today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
-    const paint = async () => {
-      const [from, to] = rangeOf(R), d = await api(`report?from=${from}&to=${to}`); if (current !== 'reports') return;
-      const n = d.now, b = d.before, vs = d.days === 1 ? 'the day before' : 'the ' + d.days + ' days before';
-      const k = (label, val, unit, a, c) => `<div class="card kpi"><p>${label}</p><b class="num">${val}${unit ? `<small>${unit}</small>` : ''}</b>${delta(a, c, vs)}</div>`;
-      const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], open = d.byHour.findIndex(h => h.orders), last = 23 - [...d.byHour].reverse().findIndex(h => h.orders);
-      const hours = open < 0 ? d.byHour.slice(7, 24) : d.byHour.slice(Math.min(open, 7), Math.max(last, 22) + 1);
-      const items = R.all ? d.items : d.items.slice(0, 12), topQty = d.items.length ? d.items[0].qty : 0, catMax = d.categories.length ? d.categories[0].revenue : 0;
-      const drinks = d.temps.hot + d.temps.iced, pk = d.pickup.asap + d.pickup.later + d.pickup.table, pct = (v, t) => t ? Math.round(v / t * 100) : 0;
-      const split = parts => { const t = parts.reduce((s, p) => s + p[1], 0); return t ? `<div class="split">${parts.map(p => `<i style="width:${p[1] / t * 100}%;background:${p[2]}" data-tip="${esc(p[0])}|${p[1]} · ${pct(p[1], t)}%"></i>`).join('')}</div><div class="legend">${parts.map(p => `<span><i style="background:${p[2]}"></i>${esc(p[0])} <b>${p[1]}</b> (${pct(p[1], t)}%)</span>`).join('')}</div>` : '<p class="hint">No data for this period.</p>'; };
-      view.innerHTML = `<header class="head"><div><h1>Sales reports</h1><p>${esc(rangeText(d.from, d.to))} · website and till orders together${d.mode !== 'live' ? ' · <b>test mode</b>' : ''}</p></div>
-          <div class="head__r">${rangeUi(R)}</div></header>
-        <div class="grid g4">${k('Sales', egp(n.revenue), 'EGP', n.revenue, b.revenue)}${k('Orders', n.orders, '', n.orders, b.orders)}${k('Average order', egp(n.average), 'EGP', n.average, b.average)}${k('Items sold', n.items, '', n.items, b.items)}</div>
-        ${d.days > 1 ? `<section class="card"><div class="card__h"><h2>Sales by day</h2><span class="hint">Best day: ${(() => { const m = [...d.byDay].sort((x, y) => y.revenue - x.revenue)[0]; return m && m.revenue ? esc(dayShort(m.day)) + ', ' + egp(m.revenue) + ' EGP' : 'none yet'; })()}</span></div><div class="card__b">
-          ${bars(d.byDay.map(x => ({ v: x.revenue, label: fmtDay(x.day, { day: 'numeric', month: 'short' }), tip: `${dayShort(x.day)}|${egp(x.revenue)} EGP · ${plural(x.orders, 'order')}` })), 200)}</div></section>` : ''}
-        <div class="grid g2">
-          <section class="card"><div class="card__h"><h2>Busiest hours</h2><span class="hint">Orders by the hour they were paid</span></div><div class="card__b">${bars(hours.map(h => ({ v: h.orders, label: String(h.hour).padStart(2, '0'), tip: `${String(h.hour).padStart(2, '0')}:00 to ${String(h.hour + 1).padStart(2, '0')}:00|${plural(h.orders, 'order')} · ${egp(h.revenue)} EGP` })), 150)}</div></section>
-          <section class="card"><div class="card__h"><h2>Days of the week</h2><span class="hint">Sales in this period</span></div><div class="card__b">${bars([1, 2, 3, 4, 5, 6, 0].map(i => d.byWeekday[i]).map(w => ({ v: w.revenue, label: WD[w.weekday], tip: `${WD[w.weekday]}|${egp(w.revenue)} EGP · ${plural(w.orders, 'order')}` })), 150)}</div></section>
-        </div>
-        <section class="card"><div class="card__h"><h2>Best sellers</h2><a href="/api/admin/export?type=items&from=${d.from}&to=${d.to}">Download every item sold (CSV)</a></div>
-          ${d.items.length ? `<div class="scroll"><table class="tbl"><thead><tr><th>#</th><th>Item</th><th class="hide-s">Category</th><th class="r">Sold</th><th class="r">Sales</th><th class="r hide-s">Share</th></tr></thead><tbody>${items.map((t, i) =>
-            `<tr><td class="num">${i + 1}</td><td><b>${esc(t.name)}</b>${t.hot + t.iced ? `<small>${t.hot ? t.hot + ' hot' : ''}${t.hot && t.iced ? ' · ' : ''}${t.iced ? t.iced + ' iced' : ''}</small>` : ''}${meter(t.qty, topQty)}</td><td class="hide-s">${esc(t.category)}</td><td class="r num"><b>${t.qty}</b></td><td class="r num">${egp(t.revenue)} EGP</td><td class="r num hide-s">${pct(t.revenue, n.revenue)}%</td></tr>`).join('')}</tbody></table></div>
-            ${d.items.length > 12 ? `<p style="padding:12px 20px"><button class="link js-all" type="button">${R.all ? 'Show the top 12 only' : 'Show all ' + d.items.length + ' items'}</button></p>` : ''}` : '<p class="empty"><b>No sales in this period</b>Pick other dates, or check back after the first online orders.</p>'}</section>
-        <div class="grid g2">
-          <section class="card"><div class="card__h"><h2>Sales by category</h2></div><div class="card__b">${d.categories.length ? `<ol class="rank">${d.categories.map((c, i) => `<li><i>${i + 1}</i><span>${esc(c.name)}<small>${esc(c.section)} · ${plural(c.qty, 'item')}</small>${meter(c.revenue, catMax)}</span><b>${egp(c.revenue)}<small>${pct(c.revenue, n.revenue)}%</small></b></li>`).join('')}</ol>` : '<p class="hint">No data for this period.</p>'}</div></section>
-          <div class="grid" style="align-content:start">
-            ${(d.extras || []).length ? `<section class="card"><div class="card__h"><h2>Extras</h2><span class="hint">Included in the sales above</span></div><div class="card__b"><ol class="rank">${d.extras.map((x, i) => `<li><i>${i + 1}</i><span>${esc(x.name)}<small>added ${plural(x.qty, 'time')}</small>${meter(x.qty, d.extras[0].qty)}</span><b>${egp(x.revenue)}<small>EGP</small></b></li>`).join('')}</ol></div></section>` : ''}
-            <section class="card"><div class="card__h"><h2>By section</h2></div><div class="card__b">${split(d.sections.map((s, i) => [s.name, Math.round(s.revenue), ['#352317', '#653D26', '#A39077', '#C7AD91', '#5C6050'][i % 5]]))}</div></section>
-            <section class="card"><div class="card__h"><h2>Hot or iced</h2><span class="hint">${drinks} drinks</span></div><div class="card__b">${split([['Hot', d.temps.hot, '#653D26'], ['Iced', d.temps.iced, '#C7AD91']])}</div></section>
-            <section class="card"><div class="card__h"><h2>When people collect</h2><span class="hint">${plural(pk, 'order')}</span></div><div class="card__b">${split([['As soon as ready', d.pickup.asap, '#352317'], ['Scheduled for later', d.pickup.later, '#A39077'], ['At the table', d.pickup.table, '#5C6050']])}</div></section>
-          </div>
-        </div>
-        <div class="grid g2">
-          <section class="card"><div class="card__h"><h2>Customers</h2></div><div class="card__b"><dl class="dl"><dt>People who ordered</dt><dd><b>${d.customers.total}</b></dd><dt>First time ordering</dt><dd>${d.customers.fresh}</dd><dt>Came back</dt><dd>${d.customers.returning}</dd><dt>Orders with a Refill Card</dt><dd>${d.customers.withCard} of ${n.orders}</dd></dl>
-            <hr style="margin:14px 0"><dl class="dl"><dt>Checkouts started</dt><dd>${n.attempts}</dd><dt>Paid</dt><dd>${n.orders + n.refunds} (${pct(n.orders + n.refunds, n.attempts)}%)</dd><dt>Left before paying</dt><dd>${n.unpaid}</dd><dt>Refunded</dt><dd>${n.refunds ? n.refunds + ' · ' + egp(n.refunded) + ' EGP' : 'None'}</dd></dl>
-            <p class="hint" style="margin-top:10px">Customers are counted by phone number. Unpaid checkouts are kept for two weeks, so the “started” figures only cover recent dates.</p></div></section>
-          <section class="card"><div class="card__h"><h2>Top customers</h2><a href="/api/admin/export?type=orders&from=${d.from}&to=${d.to}">Download orders (CSV)</a></div>${d.regulars.length ? `<div class="scroll"><table class="tbl"><thead><tr><th>Customer</th><th class="r">Orders</th><th class="r">Spent</th></tr></thead><tbody>${d.regulars.map(c => `<tr><td><b>${esc(c.name)}</b><small class="num">${esc(c.phone)}</small></td><td class="r num">${c.orders}</td><td class="r num">${egp(c.revenue)} EGP</td></tr>`).join('')}</tbody></table></div>` : '<p class="empty">No customers in this period.</p>'}</section>
-        </div>
-        <p class="note" style="margin-top:16px"><b>What these numbers cover.</b> Orders placed and paid on therefillcafe.com. Sales rung up at the till are not recorded here, and refunded orders are left out of sales.</p>`;
-      bindRange(R, () => paint().catch(oops));
-      const all = $('.js-all'); if (all) all.onclick = () => { R.all = !R.all; paint().catch(oops); };
-    };
-    await paint();
-  };
+  /* ---------- Reports: public/js/admin-reports.js ---------- */
 
   /* ---------- Refill Card ---------- */
   let cardQ = '';

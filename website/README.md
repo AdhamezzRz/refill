@@ -160,8 +160,8 @@ People sign in with an email address and a password (`accounts.js`).
   "Extras" is the list of add-ons: name, Arabic name, the price it adds, an Offered switch for when
   you run out, and which categories or single items it is offered with. Extras show on the bar
   screen and the order ("Caffè Latte · + Extra shot"), in the items CSV and in Reports.
-- **Reports**: sales by day, hour and weekday, best sellers, categories, hot against iced, customers.
-  Online orders only: sales taken at the till are not recorded here.
+- **Reports**: website and till sales together, by day, hour, channel, payment, person and item,
+  with what each item earns. See "Reports" below.
 - **Refill Card**: how the card works, and every card.
   - **How the card works** (needs the Settings permission): switch the card on or off; stamps for a free
     drink (3 to 10); what earns a stamp (every drink, everything ordered, or money spent); the lowest
@@ -339,6 +339,45 @@ delivery zones, delivery apps, tills, service charge, tips, the bar screen, and 
 What it does not do: it needs the internet (there is no offline queue), it prints through the
 browser (no direct printer or cash-drawer control), refunds are for the whole bill, a kept bill
 reaches the bar screen only when it is paid, and it does not send e-receipts to the tax authority.
+
+## Reports (`/admin` → Reports)
+
+One page for every sale, from the website and from the till. Pick a period (today, yesterday, the
+last 7 or 30 days, this month, last month, or your own dates up to a year); every number is compared with the period just
+before it. Test-mode orders are never counted. Four tabs:
+
+- **Overview**: sales, orders, the average order and gross profit (or items sold, when no item has a
+  recipe yet). Sales by day split into website, till and delivery apps (by hour for a single day).
+  "When orders come in": a week from Saturday to Friday by hour, darker for busier. How sales split
+  by channel and by kind (takeaway, dine in, delivery, delivery app).
+- **Menu**: "What sells and what earns". Each item is placed by its share of the items sold and the
+  profit on each one sold (price without VAT, minus the recipe cost). The lines are the menu's usual
+  share (70% of an equal share) and the average profit per item, so items fall in four groups:
+  **Stars** (keep), **Workhorses** (sell a lot, earn little: look at the cost or the price),
+  **Hidden gems** (earn well, sell little: show them more) and **Rethink**. Compare items that do
+  the same job by picking a section. The table sorts by sold, profit on each, margin or profit in
+  all. Items without a recipe are listed apart, not placed. Best sellers, hot against iced, extras.
+- **Money**: sales without VAT, discounts, refunds and tips; a list from menu prices down to gross
+  profit; each way of paying; each discount, offer and code with how much it gave; delivery apps
+  with their commission; refund reasons.
+- **Team**: who sold what at the till (orders, sales, average, discounts, refunds, tips), cash counts
+  by the person who closed the drawer (exact, over, short), customers (first time, came back, with a
+  Refill Card), website checkouts left unpaid, and the top customers.
+
+How the sums work:
+
+- **Sales** is what customers paid, VAT included, after every discount, with delivery and service
+  charges. Tips are not sales. Refunded orders are taken out and shown apart.
+- **Item sales** is each line after its share of any discount. Charges (delivery, service) are not
+  part of any item, so items plus charges equal sales.
+- **Without VAT** takes the 14% VAT out of each order.
+- **Gross profit** is item sales without VAT minus the ingredients, for the items that have a recipe
+  only; the page says how much of the sales that covers. It is not net profit: rent, wages, bills
+  and the delivery apps' commission are not in it. A line sold before costs were kept uses today's
+  recipe cost, and the page says so.
+
+Every table downloads as a CSV: items, days, payments, staff, discounts and hours
+(`/api/admin/sales?from=YYYY-MM-DD&to=YYYY-MM-DD&csv=items`). The Reports permission opens the page.
 
 ## Apple Wallet and the Refill Card
 

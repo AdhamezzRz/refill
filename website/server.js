@@ -23,6 +23,7 @@ admin.extend('offers', offers.admin); admin.onMenu(offers.menuChanged);
 customers.connect(orders, wallet); admin.extend('customers', customers.admin);
 till.connect({ orders, wallet, admin, customers }); admin.extend('pos', till.pos); admin.extend('till', till.back);
 const stock = require('./stock'); stock.connect(orders); admin.extend('stock', stock.admin);
+const reports = require('./reports'); reports.connect({ orders, stock, till }); admin.extend('sales', reports.admin);
 
 const PUB = path.join(__dirname, 'public');
 const PORT = Number(process.env.PORT) || 3000;
