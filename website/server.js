@@ -15,8 +15,11 @@ const orders = require('./orders');
 const wallet = require('./wallet');
 const admin = require('./admin');
 const offers = require('./offers');
+const gifts = require('./gifts');
+const till = require('./till');
 orders.connect(wallet); wallet.attach(orders); admin.connect(orders, wallet); offers.connect(orders);
 admin.extend('offers', offers.admin); admin.onMenu(offers.menuChanged);
+till.connect({ orders, wallet, admin }); admin.extend('pos', till.pos); admin.extend('till', till.back);
 
 const PUB = path.join(__dirname, 'public');
 const PORT = Number(process.env.PORT) || 3000;
@@ -147,6 +150,7 @@ const server = http.createServer((req, res) => {
   if (p === '/api/rate') return req.method === 'POST' ? rate(req, res) : text(res, 405, 'Method not allowed', { Allow: 'POST' });
   if (orders.handle(req, res, p, url)) return;
   if (offers.handle(req, res, p)) return;
+  if (gifts.handle(req, res, p, url)) return;
   if (admin.handle(req, res, p, url)) return;
   if ((p.startsWith('/wallet/') || p.startsWith('/api/card') || p === '/api/bar/card' || p === '/api/bar/wallet-check') && wallet.handle(req, res, p, url, orders.staffOk)) return;
   if (req.method !== 'GET' && req.method !== 'HEAD') return text(res, 405, 'Method not allowed', { Allow: 'GET, HEAD' });
@@ -176,6 +180,8 @@ const server = http.createServer((req, res) => {
   if (p === '/menu' || p === '/menu/') return send(req, res, path.join(PUB, 'menu.html'));
   if (p === '/pickup') return send(req, res, path.join(PUB, 'pickup.html'));
   if (p === '/bar') return send(req, res, path.join(PUB, 'bar.html'));
+  if (p === '/pos' || p === '/pos/') return send(req, res, path.join(PUB, 'pos.html'));
+  if (p === '/gift') return send(req, res, path.join(PUB, 'gift.html'));
   if (p === '/card') return send(req, res, path.join(PUB, 'card.html'));
   if (p.endsWith('/')) p += 'index.html';
   const fp = path.normalize(path.join(PUB, p));

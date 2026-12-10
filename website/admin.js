@@ -54,7 +54,7 @@ function report(from, to) {
     const d = days.get(o.day); if (d) { d.revenue += o.total; d.orders++; }
     const h = Math.floor(orders.cairo(new Date(o.paidAt || o.createdAt)).minutes / 60); hours[h].revenue += o.total; hours[h].orders++;
     const w = week[new Date(o.day + 'T12:00:00Z').getUTCDay()]; w.revenue += o.total; w.orders++;
-    pickup[o.pickup === 'table' ? 'table' : o.pickup === 'asap' ? 'asap' : 'later']++;
+    if (o.channel !== 'till') pickup[o.pickup === 'table' ? 'table' : o.pickup === 'asap' ? 'asap' : 'later']++;
     if (o.cardId) withCard++;
     const k = phoneKey(o.phone); if (k) { const p = people.get(k) || { name: o.name, phone: o.phone, orders: 0, revenue: 0 }; p.orders++; p.revenue += o.total; people.set(k, p); }
     for (const l of o.items) {
@@ -308,6 +308,8 @@ function handle(req, res, p, url) {
   }), true;
   if (act === 'orders' && post) { body(req, 2048, b => guard(() => {
     if (b && b.status === 'refunded' && !accounts.can(me, 'refund')) throw store.fail('Your account cannot mark an order refunded. Ask an owner.');
+    const cur = b && orders.get(b.id);
+    if (cur && cur.channel === 'till' && (b.status === 'refunded' || cur.status === 'refunded')) throw store.fail('A till order is refunded at the till (Orders → Refund), so the cash drawer and the stock stay right.');
     const o = b && orders.adminSet(b.id, String(b.status || ''));
     if (!o) throw store.fail('That order cannot be changed that way.');
     if (b.status === 'refunded') store.log('order', [`Order ${o.no ? '#' + o.no : o.id} (${o.total} EGP) marked refunded`]);
@@ -358,4 +360,4 @@ function handle(req, res, p, url) {
   return json(res, 404, { error: 'Not found' }), true;
 }
 const connect = (o, w) => { orders = o; wallet = w; };
-module.exports = { handle, connect, extend, onMenu: fn => afterMenu.push(fn), enabled: () => true, _test: { report, totals } };
+module.exports = { handle, connect, extend, onMenu: fn => afterMenu.push(fn), published: () => afterMenu.forEach(fn => fn()), enabled: () => true, _test: { report, totals } };

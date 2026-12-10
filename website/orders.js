@@ -93,7 +93,7 @@ function limited(req, max) {
   list.push(now); hits.set(ip, list); if (hits.size > 5000) hits.clear();
   return list.length > max;
 }
-const label = l => [l.temp === 'iced' && l.both ? 'Iced ' + l.name : l.name, l.option, ...(l.extras || []).map(x => '+ ' + x.name)].filter(Boolean).join(' · ');
+const label = l => [l.temp === 'iced' && l.both ? 'Iced ' + l.name : l.name, l.option, ...(l.extras || []).map(x => '+ ' + x.name), l.note ? '“' + l.note + '”' : ''].filter(Boolean).join(' · ');
 /* what one unit is charged: the item with VAT, plus each extra with VAT, every part rounded to a whole pound */
 const charged = l => store.withVat(l.base != null ? l.base : l.unit) + (l.extras || []).reduce((s, x) => s + store.withVat(x.price), 0);
 function publicOrder(o) {
@@ -276,7 +276,7 @@ const staffOk = req => K.staff.length >= 6 && same(crypto.createHash('sha256').u
 function bar(req, res) {
   if (!staffOk(req)) return json(res, 401, { error: 'Wrong staff key.' });
   const day = cairo().day;
-  const list = [...orders.values()].filter(o => o.day === day && ['paid', 'ready', 'collected'].includes(o.status))
+  const list = [...orders.values()].filter(o => o.day === day && ['paid', 'ready', 'collected'].includes(o.status) && (o.channel !== 'till' || o.bar))   // a till order shows here only when the till sends its orders to the bar
     .sort((a, b) => (a.paidAt || '').localeCompare(b.paidAt || ''))
     .map(o => ({ ...publicOrder(o), name: o.name, phone: o.phone, note: o.note, items: o.items.map(l => ({ label: label(l), qty: l.qty })) }));
   json(res, 200, { mode: K.mode, orders: list });
@@ -313,7 +313,12 @@ function adminSet(id, to) {
   save(); emit('change', o); return o;
 }
 const connect = w => { wallet = w; };
+/* an order taken and paid at the till (till.js): it gets the day's next number and everything that listens hears about it */
+function add(o) {
+  o.no = String([...orders.values()].filter(x => x.day === o.day && x.no).length + 1).padStart(3, '0');
+  orders.set(o.id, o); save(); emit('paid', o); emit('change', o); return o;
+}
 
-module.exports = { handle, publicConfig, on, connect, staffOk, label, save, buildLines, priceLines, charged, get: id => orders.get(String(id || '')),
+module.exports = { handle, publicConfig, on, connect, staffOk, label, save, add, buildLines, priceLines, charged, get: id => orders.get(String(id || '')),
   all: () => [...orders.values()], adminSet, cairo, mode: () => K.mode, status: () => ({ configured: configured(), prices: hasPrices(), mode: K.mode, site: K.site, staffKey: K.staff.length >= 6 }),
   _test: { hmac, redirectSignatureOk, webhookSignatureOk, unitPrice, K } };

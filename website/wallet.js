@@ -231,7 +231,7 @@ const capped = n => { const r = rules(); return r.cap ? Math.min(n, r.cap) : n; 
 function earned(o) {
   const r = rules(); if (!r.on) return 0;
   if (r.earn === 'spend') return capped(Math.floor((Number(o.total) || 0) / r.per));
-  return capped(o.items.reduce((s, l) => s + ((r.earn === 'item' || l.temp) && (l.base != null ? l.base : l.unit) >= r.min ? l.qty : 0), 0));
+  return capped(o.items.reduce((s, l) => s + ((r.earn === 'item' || l.temp) && (l.base != null ? l.base : l.unit) >= r.min ? l.qty - (l.free || 0) : 0), 0));   // a free drink earns no stamp
 }
 const given = o => o.stampsGiven != null ? o.stampsGiven : earned(o);   // what a stamped order really got, whatever the rules are today
 
@@ -452,4 +452,23 @@ function adminCard(id, action, b) {
   else return null;
   return c;
 }
-module.exports = { handle, attach, enabled, verifyCard, orderCardInfo, adminCards, adminCard, adminCardDetail, rulesChanged, earned, _test: { zip, crc32, orderPass, cardPass, createCard, phoneOf, W } };
+/* for the till (till.js): the card behind a mobile number, a free drink taken or given back, a new card at the bar */
+const till = {
+  phoneOf, free, find: p => byPhone(phoneOf(p)) || null, byId: id => cards.get(String(id || '')) || null,
+  brief: c => ({ id: c.id, code: c.code, name: c.name, phone: c.phone || '', stamps: c.stamps, have: free(c) ? N() : left(c), free: free(c), of: N(), on: rules().on }),
+  redeem(c, n, by) { let k = 0; while (k < n && redeem(c, by)) k++; return k; },
+  unredeem(id, n, by) {
+    const c = cards.get(String(id || '')); if (!c || !(n > 0)) return;
+    const d = n * N(); c.stamps += d; c.redeemed = Math.max(0, (c.redeemed || 0) - n); c.updatedAt = new Date().toISOString();
+    c.history.push({ at: c.updatedAt, d, by }); c.history = c.history.slice(-100); saveCards(); push('c-' + c.id);
+  },
+  start(name, phone) {
+    if (!rules().on) throw store.fail('The Refill Card is paused, so no new cards for now.');
+    const p = phoneOf(phone), n = String(name || '').replace(/[\u0000-\u001f\u007f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40);
+    if (n.length < 2) throw store.fail('Add the customer’s first name.');
+    if (!p) throw store.fail('Add a mobile number like 01xxxxxxxxx.');
+    if (byPhone(p)) throw store.fail('This number already has a Refill Card.');
+    return createCard(n, p);
+  },
+};
+module.exports = { handle, attach, enabled, verifyCard, orderCardInfo, adminCards, adminCard, adminCardDetail, rulesChanged, earned, till, _test: { zip, crc32, orderPass, cardPass, createCard, phoneOf, W } };

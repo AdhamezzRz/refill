@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>REFILL · Till</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#352317">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="REFILL Till">
+<link rel="manifest" href="/pos.webmanifest.json">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/fonts/fonts.css">
+<link rel="stylesheet" href="/css/pos.css">
+</head>
+<body>
+
+<!-- sign in -->
+<main class="gate js-gate" hidden>
+  <form class="gate__card js-login" novalidate>
+    <svg class="gate__cup" viewBox="0 0 100 100" aria-hidden="true"><path d="M16 4h68" /><path d="M16.7 27h66.6v28.5a33.3 33.3 0 0 1-66.6 0Z" /></svg>
+    <p class="gate__brand">REFILL</p>
+    <h1>The till</h1>
+    <p class="gate__lede js-gate-lede">Sign in with your REFILL account.</p>
+    <label class="field"><span>Email</span><input class="input" name="email" type="email" autocomplete="username" inputmode="email" required></label>
+    <label class="field"><span>Password</span><input class="input" name="password" type="password" autocomplete="current-password" required></label>
+    <p class="gate__err js-gate-err" role="alert" hidden></p>
+    <button class="btn btn--primary btn--big" type="submit">Sign in</button>
+    <a class="gate__alt" href="/admin">Open the admin panel</a>
+  </form>
+</main>
+
+<!-- the till -->
+<div class="pos js-pos" hidden>
+  <header class="top">
+    <a class="top__brand" href="/pos" aria-label="REFILL till">
+      <svg viewBox="0 0 100 100" aria-hidden="true"><path d="M16 4h68" /><path d="M16.7 27h66.6v28.5a33.3 33.3 0 0 1-66.6 0Z" /></svg>
+      <span>REFILL<small class="js-till-name">Till</small></span>
+    </a>
+    <label class="top__search">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg>
+      <input class="js-search" type="search" placeholder="Search the menu" autocomplete="off" enterkeyhint="search" aria-label="Search the menu">
+    </label>
+    <nav class="top__nav" aria-label="Till">
+      <button class="tb js-open-tables" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h18M6 9v10M18 9v10M9 9v5h6V9"/></svg><span>Tables</span></button>
+      <button class="tb js-open-bills" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/></svg><span>Bills</span><b class="tb__n js-bills-n" hidden>0</b></button>
+      <button class="tb js-open-orders" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span>Orders</span></button>
+      <button class="tb tb--shift js-open-shift" type="button"><i class="dot"></i><span class="js-shift-label">Shift</span></button>
+      <button class="tb tb--me js-open-more" type="button" aria-label="More"><span class="js-me">·</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+    </nav>
+  </header>
+
+  <div class="work">
+    <section class="shelf" aria-label="Menu">
+      <div class="cats js-secs" role="tablist"></div>
+      <div class="chips js-groups"></div>
+      <p class="edit-bar js-edit-bar" hidden><span>Tap an item to mark it sold out or back in stock. It changes on the website too.</span><button class="btn btn--sm js-edit-done" type="button">Done</button></p>
+      <div class="grid js-grid"></div>
+    </section>
+
+    <aside class="ticket js-ticket" aria-label="Order">
+      <div class="ticket__head">
+        <div class="seg js-type" role="tablist" aria-label="Order type"></div>
+        <button class="ticket__close js-ticket-close" type="button" aria-label="Back to the menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      </div>
+      <div class="who js-who"></div>
+      <ul class="lines js-lines"></ul>
+      <div class="ticket__foot">
+        <div class="acts js-acts"></div>
+        <dl class="sums js-sums"></dl>
+        <div class="pay-row">
+          <button class="btn btn--ghost js-keep" type="button">Keep</button>
+          <button class="btn btn--primary btn--charge js-charge" type="button"><span>Charge</span><b class="js-charge-total">0</b></button>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <button class="peek js-peek" type="button" hidden><span class="js-peek-n">0 items</span><b class="js-peek-total">0 EGP</b><em>View order</em></button>
+</div>
+
+<div class="veil js-veil" hidden></div>
+<div class="toasts js-toasts" aria-live="polite"></div>
+<div class="print js-print" aria-hidden="true"></div>
+
+<script src="/config.js"></script>
+<script src="/menu-data.js"></script>
+<script src="/js/offers-core.js"></script>
+<script src="/vendor/qrcode.js"></script>
+<script src="/js/pos.js"></script>
+</body>
+</html>

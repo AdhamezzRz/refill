@@ -15,7 +15,7 @@ let db = store.read(FILE, null);
 if (!db || !Array.isArray(db.rules)) db = { rules: [] };
 const save = () => store.write(FILE, db);
 
-const TILL = false;   // the till's own discounts and the "website or till" choice show in the panel once the till is there
+const TILL = true;   // the till's own discounts and the "website or till" choice show in the panel once the till is there
 const KINDS = ['event', 'promo', 'coupon', 'discount'], CHANNELS = ['online', 'till'];
 const KIND = { event: 'Happy hour', promo: 'Promotion', coupon: 'Coupon', discount: 'Till discount' };
 const PAID = new Set(['paid', 'ready', 'collected']);

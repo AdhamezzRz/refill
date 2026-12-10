@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>REFILL · Gift card</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#352317">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/fonts/fonts.css">
+<link rel="stylesheet" href="/css/gift.css">
+</head>
+<body>
+<main class="g">
+  <a class="g__brand" href="/" aria-label="REFILL">
+    <svg viewBox="0 0 100 100" aria-hidden="true"><path d="M16 4h68" /><path d="M16.7 27h66.6v28.5a33.3 33.3 0 0 1-66.6 0Z" /></svg>
+    <span>REFILL</span>
+  </a>
+  <section class="g__card js-card" hidden>
+    <p class="g__eyebrow">Gift card</p>
+    <p class="g__for js-for"></p>
+    <p class="g__amount"><b class="js-balance">0</b><span>EGP</span></p>
+    <p class="g__left js-left"></p>
+    <div class="g__qr js-qr"></div>
+    <p class="g__code js-code"></p>
+    <p class="g__how">Show this code at the bar to pay with it. Any part you do not spend stays on the card.</p>
+  </section>
+  <form class="g__form js-form" hidden novalidate>
+    <h1>Gift card</h1>
+    <p class="js-msg">Type the code on your gift card to see what is left on it.</p>
+    <input class="js-in" name="code" maxlength="14" autocapitalize="characters" autocomplete="off" placeholder="RG-XXXX-XXXX" aria-label="Gift card code">
+    <button type="submit">See the balance</button>
+  </form>
+  <a class="g__menu" href="/menu">See the menu</a>
+</main>
+<script src="/vendor/qrcode.js"></script>
+<script src="/js/gift.js"></script>
+</body>
+</html>

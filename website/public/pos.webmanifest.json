@@ -1,0 +1,11 @@
+{
+  "name": "REFILL Till",
+  "short_name": "REFILL Till",
+  "start_url": "/pos",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#352317",
+  "theme_color": "#352317",
+  "icons": [{ "src": "/assets/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}
