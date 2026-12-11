@@ -29,6 +29,7 @@ const attendance = require('./attendance'); attendance.connect({ sales: reports.
 const salaries = require('./salaries'); salaries.connect(attendance.forPay); attendance.connect({ pay: { hour: salaries.hourOf, type: salaries.typeOf, set: salaries.setHour } });
 admin.extend('salaries', { ...salaries.admin, backup: salaries.backup }); admin.extend('payslips', salaries.mine);
 const foodics = require('./foodics'); foodics.connect({ orders }); admin.extend('foodics', foodics.admin);
+const imports = require('./imports'); imports.connect({ customers, stock, gifts, offers, salaries, published: admin.published }); admin.extend('import', imports.admin);
 
 const PUB = path.join(__dirname, 'public');
 const PORT = Number(process.env.PORT) || 3000;

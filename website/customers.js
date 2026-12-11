@@ -18,6 +18,8 @@ let orders = null, wallet = null;
 let db = store.read(FILE, null);
 if (!db || !db.people || typeof db.people !== 'object' || Array.isArray(db.people)) db = { people: {} };
 const save = () => store.write(FILE, db);
+/* imports.js checks a whole file with the same code as the panel, on a copy: nothing is kept */
+const trial = fn => { const real = db; db = JSON.parse(JSON.stringify(db)); try { return fn(); } finally { db = real; } };
 
 const PAID = new Set(['paid', 'ready', 'collected']);
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -83,6 +85,8 @@ function everyone() {
   paying.slice(0, Math.max(1, Math.ceil(paying.length / 10))).forEach(c => c.segs.push('top'));
   return list;
 }
+/* one customer without working out everyone (saving, importing a long file) */
+function one(phone) { const o = fromOrders().get(phone), c = cardsByPhone().get(phone), p = db.people[phone]; return o || c || p ? row(phone, o, c, p, today()) : null; }
 const SEGS = [['all', 'All'], ['new', 'New'], ['regular', 'Regulars'], ['lapsed', 'Lapsed'], ['top', 'Top spenders'], ['card', 'Refill Card'], ['birthday', 'Birthday this month'], ['blocked', 'Blocked']];
 const SORT = {
   last: (a, b) => (b.lastDay || '').localeCompare(a.lastDay || '') || b.spent - a.spent || a.name.localeCompare(b.name),
@@ -131,7 +135,7 @@ function saveOne(input) {
   input = input && typeof input === 'object' ? input : {};
   const phone = phoneOf(input.phone);
   if (!phone) throw fail('Type a mobile number like 010 1234 5678.');
-  const known = everyone().find(c => c.phone === phone), old = db.people[phone] || null;
+  const known = one(phone), old = db.people[phone] || null;
   if (input.isNew && known) throw fail(`This number is already a customer: ${known.name}.`);
   if (!input.isNew && !known) throw fail('That customer is no longer here.');
   const name = str(input.name, 60), email = str(input.email, 120).toLowerCase();
@@ -162,7 +166,7 @@ function saveOne(input) {
   const empty = !next.name && !next.email && !next.birthday && !next.tags && !next.note && !next.blocked && !next.byHand;
   if (empty) delete db.people[phone]; else db.people[phone] = next;
   if (lines.length) { save(); store.log('customers', lines); }
-  return detail(phone);
+  return input.quick ? null : detail(phone);   // quick: imports.js, which does not need the whole profile back
 }
 function removeOne(v) {
   const phone = phoneOf(v), old = phone && db.people[phone];
@@ -221,4 +225,4 @@ function remember({ name, phone } = {}) {
   return find(p);
 }
 const connect = (o, w) => { orders = o; wallet = w; o.on('paid', stale); o.on('change', stale); };
-module.exports = { connect, admin, find, search, remember, list: () => everyone(), count: () => everyone().length, phoneOf, backup: () => db.people, _test: { everyone, filter, detail, saveOne, stale, birthdayOf, tagsOf } };
+module.exports = { connect, admin, find, search, remember, list: () => everyone(), count: () => everyone().length, phoneOf, saveOne, trial, saved: phone => db.people[phone] || null, backup: () => db.people, _test: { everyone, filter, detail, saveOne, stale, birthdayOf, tagsOf } };

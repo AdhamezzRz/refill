@@ -12,6 +12,8 @@ const FILE = 'gifts.json', fail = store.fail;
 let db = store.read(FILE, null);
 if (!db || !Array.isArray(db.cards)) db = { cards: [] };
 const save = () => store.write(FILE, db);
+/* imports.js checks a whole file with the same code as the panel, on a copy: nothing is kept */
+const trial = fn => { const real = db; db = JSON.parse(JSON.stringify(db)); try { return fn(); } finally { db = real; } };
 const r2 = n => Math.round(n * 100) / 100;
 const str = (s, max) => String(s == null ? '' : s).replace(/[\u0000-\u001f\u007f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
 const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';   // no 0/O/1/I
@@ -75,6 +77,43 @@ function admin(b, me) {
   return c;
 }
 
+/* a card by its code: one of ours, or the code it had in another system (kept in its note when it was imported) */
+const OLD = 'Code in the old system: ';
+function lookup(code) {
+  const k = key(code); if (k.length === 8) { const c = db.cards.find(x => x.key === k); if (c) return c; }
+  const was = str(code, 40); return was ? db.cards.find(c => c.note && c.note.split(' · ').includes(OLD + was)) || null : null;
+}
+/* one row of an imported file (imports.js). A code that is here already: that card is updated. Anything else is a new card;
+   a code from another system that is not one of ours is kept in the note, and the card gets one of ours. */
+function importOne(x, by) {
+  const k = key(x.code), old = lookup(x.code);
+  const money = (v, msg) => { const n = Math.round(Number(v) * 100) / 100; if (!(n >= 0 && n <= 50000)) throw fail(msg); return n; };
+  if (old) {
+    const lines = [];
+    if (x.expires != null && x.expires !== old.expires) { if (!isDay(x.expires)) throw fail('That date does not look right.'); old.expires = x.expires; lines.push(`last day ${x.expires}`); }
+    if (x.to != null && str(x.to, 60) !== old.to) { old.to = str(x.to, 60); lines.push(`for ${old.to}`); }
+    if (x.phone != null && str(x.phone, 20).replace(/[^\d+]/g, '') !== old.phone) { old.phone = str(x.phone, 20).replace(/[^\d+]/g, ''); lines.push('phone saved'); }
+    if (x.note != null) {   // the code it had in another system stays in the note, so the same file can come in again
+      const parts = [...(old.note || '').split(' · ').filter(p => p.startsWith(OLD)), ...str(x.note, 120).split(' · ')].filter((p, i, a) => p && a.indexOf(p) === i), note = parts.join(' · ').slice(0, 120);
+      if (note !== old.note) { old.note = note; lines.push('note saved'); }
+    }
+    if (x.off != null && !!x.off !== !!old.off) { old.off = !!x.off; lines.push(x.off ? 'switched off' : 'switched on'); }
+    if (x.balance != null) { const to = money(x.balance, 'The balance must be between 0 and 50,000 pounds.'); if (to !== old.balance) { lines.push(`balance ${old.balance} → ${to} EGP`); move(old, to - old.balance, 'changed', by, 'import'); } }
+    if (lines.length) { old.updatedAt = new Date().toISOString(); save(); store.log('gift', [`Gift card ${pretty(old.key)}: ${lines.join(', ')}`]); }
+    return { isNew: false, code: pretty(old.key) };
+  }
+  const own = k.length === 8 && [...k].every(ch => A.includes(ch)), was = !own && str(x.code, 40) ? OLD + str(x.code, 40) : '';
+  const balance = x.balance != null ? money(x.balance, 'The balance must be between 0 and 50,000 pounds.') : null;
+  const amount = x.amount != null ? Number(x.amount) : balance != null ? Math.max(10, Math.ceil(balance)) : null;
+  if (amount == null) throw fail('Write how much the gift card was for, or what is left on it.');
+  const c = issue({ amount, to: x.to, phone: x.phone, note: [was, str(x.note, 120)].filter(Boolean).join(' · ').slice(0, 120), expires: x.expires || '', by, ref: 'import', paid: 'imported' });
+  if (own) c.key = k;
+  if (balance != null && balance !== c.balance) move(c, balance - c.balance, 'changed', by, 'import');
+  if (x.off) c.off = true;
+  save(); store.log('gift', [`Gift card ${pretty(c.key)} imported: ${c.balance} EGP${c.to ? ' for ' + c.to : ''}`]);
+  return { isNew: true, code: pretty(c.key) };
+}
+
 /* /api/gift?code=… : the balance, for the person holding the code */
 const hits = new Map();
 function handle(req, res, p, url) {
@@ -88,4 +127,4 @@ function handle(req, res, p, url) {
   json(200, { code: pretty(c.key), amount: c.amount, balance: c.balance, to: c.to, expires: c.expires, expired: expired(c), off: !!c.off });
   return true;
 }
-module.exports = { handle, issue, find, problem, spend, putBack, view, brief, stats, admin, pretty: c => pretty(c.key), all: () => db.cards, _test: { key } };
+module.exports = { handle, trial, importOne, lookup, issue, find, problem, spend, putBack, view, brief, stats, admin, pretty: c => pretty(c.key), all: () => db.cards, _test: { key } };

@@ -519,8 +519,8 @@ order turns ready on the bar screen and on the customer's pickup page.
 It stays off until Foodics gives REFILL a developer app:
 
 1. Email **support@foodics.com** and ask for an API (developer) app for your business. Ask for these scopes:
-   `general.read`, `orders.limited.create`, `orders.limited.pay`, and `customers.write` (to save the customer's
-   name and phone). Give them these two addresses (also shown, with copy buttons, in `/admin` → Foodics):
+   `general.read`, `orders.limited.create`, `orders.limited.pay` and `orders.limited.read`, and also
+   `customers.write` and `customers.list` to save the customer's name and phone. Give them these two addresses (also shown, with copy buttons, in `/admin` → Foodics):
    - Redirect: `https://therefillcafe.com/api/foodics/callback`
    - Webhook: `https://therefillcafe.com/api/foodics/webhook/<key>` (the key is made by the site; copy it from the panel)
 2. In Hostinger → Node.js → Environment variables add `FOODICS_CLIENT_ID` and `FOODICS_CLIENT_SECRET` from the
@@ -548,6 +548,39 @@ What happens to an order:
 Limits: Foodics decides who gets API access, and access in Egypt has not been confirmed with them. This was
 tested against a stand-in Foodics server built from the Foodics API v5 documentation, not a real Foodics account,
 so check the first few orders by hand.
+
+## Import from Excel or CSV (`/admin` → Import)
+
+Bring data in from a spreadsheet instead of typing it: an Excel file (`.xlsx`) or a CSV, from Excel, Google
+Sheets, Numbers (export to Excel first), or the export of another system such as Foodics.
+
+What can be imported, and who sees it (each kind needs the matching permission):
+- **Menu items and prices**: prices, names, Arabic names, descriptions, new items and flavours, status (hidden,
+  sold out) and extras. The same columns as Menu → Download CSV.
+- **Customers**: name, mobile, email, birthday, tags, note, blocked. A number that is here already gets the new details.
+- **Inventory items** and **Suppliers**: unit, cost, levels, supplier, and what is on the shelf now.
+- **Recipes**: one ingredient per row; a menu item in the file gets exactly the recipe in the file.
+- **Gift cards**: from another system, with their balance. Our own codes (RG-…) update that card; any other code
+  is kept in the card's note, so the same file can be imported twice without making cards twice.
+- **Coupons** and **Staff pay** (monthly or by the hour; people are found by email or name in Team).
+
+How it works:
+1. Drop the file in. The kind of data, the sheet and the row with the column titles are guessed, and each column
+   is matched to a field by its title (English or Arabic). Change any of them if they are wrong.
+2. Every row is checked first and the page shows what it will do: new, changed (with the old and new value),
+   no change, or the problem (a phone that isn't Egyptian, a price that isn't a number, an unknown menu item…).
+   **Download the rows with a problem** gives them back as a CSV to fix.
+3. **Import** applies the good rows. Rows with a problem are left out; fix them and import the file again.
+
+Rules: an empty cell never clears what is there, and nothing is ever deleted. A menu import is published once, so
+Menu → History can put the earlier menu back; new items start hidden unless you switch that off. Stock set from a
+file shows in the stock history as “Imported from a file”. Each import is one line in the activity log.
+
+Each kind has a **Template** (Excel or CSV, with a “How to fill” sheet) and **What you have now** — the easiest
+way to change many things at once is to download what you have, change it in Excel, and import it back.
+
+Limits: 5,000 rows and 10 MB per file. Old `.xls` files are not read: save them as “Excel Workbook (.xlsx)”.
+A file is kept on the server for 30 minutes while you look at it, then forgotten.
 
 ## Apple Wallet and the Refill Card
 

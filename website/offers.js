@@ -14,6 +14,8 @@ let orders = null;
 let db = store.read(FILE, null);
 if (!db || !Array.isArray(db.rules)) db = { rules: [] };
 const save = () => store.write(FILE, db);
+/* imports.js checks a whole file with the same code as the panel, on a copy: nothing is kept */
+const trial = fn => { const real = db; db = JSON.parse(JSON.stringify(db)); try { return fn(); } finally { db = real; } };
 
 const TILL = true;   // the till's own discounts and the "website or till" choice show in the panel once the till is there
 const KINDS = ['event', 'promo', 'coupon', 'discount'], CHANNELS = ['online', 'till'];
@@ -207,4 +209,18 @@ function menuChanged() {
   if (changed) save();
 }
 const connect = o => { orders = o; };
-module.exports = { handle, connect, admin, quote, coupon, publicRules, discounts, stats, now, menuChanged, all: () => db.rules, core, KIND, _test: { normalize } };
+/* one row of an imported file (imports.js): a coupon, found by its code. What the row leaves empty stays as it is. */
+function importCoupon(x) {
+  const code = codeOf(x.code); if (code.length < 3) throw fail('The code needs at least 3 letters or digits, like WELCOME10.');
+  const old = db.rules.find(r => r.kind === 'coupon' && r.code === code);
+  if (!old && db.rules.length >= 200) throw fail('There are 200 offers already. Remove the old ones first.');
+  const next = old ? JSON.parse(JSON.stringify(old)) : { kind: 'coupon', name: code, scope: { all: true }, mode: 'percent', on: true, channels: [] };
+  for (const [k, v] of Object.entries(x)) if (v != null) next[k] = v;
+  next.code = code;
+  const r = normalize(next, old);
+  if (old && JSON.stringify(r) === JSON.stringify(old)) return { isNew: false };
+  if (old) db.rules[db.rules.indexOf(old)] = r; else db.rules.unshift(r);
+  save(); store.log('offers', [`${tell(r)} ${old ? 'edited' : 'added'}: ${core.gives(r)}${core.whenText(r) ? ', ' + core.whenText(r).toLowerCase() : ''}`]);
+  return { isNew: !old };
+}
+module.exports = { handle, connect, admin, trial, importCoupon, quote, coupon, publicRules, discounts, stats, now, menuChanged, all: () => db.rules, core, KIND, _test: { normalize } };

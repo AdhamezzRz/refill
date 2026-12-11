@@ -39,6 +39,8 @@ if (!db.profiles || typeof db.profiles !== 'object') db.profiles = {};
 for (const k of ['entries', 'advances']) if (!Array.isArray(db[k])) db[k] = [];
 if (!db.runs || typeof db.runs !== 'object') db.runs = {};
 const save = () => store.write(FILE, db);
+/* imports.js checks a whole file with the same code as the panel, on a copy: nothing is kept */
+const trial = fn => { const real = db; db = JSON.parse(JSON.stringify(db)); try { return fn(); } finally { db = real; } };
 const S = () => db.settings;
 
 let A = null;   // attendance.forPay
@@ -252,5 +254,5 @@ const mine = {
   },
 };
 
-module.exports = { connect, admin, mine, hourOf, typeOf, setHour, backup: () => ({ settings: db.settings, profiles: db.profiles, entries: db.entries, advances: db.advances, runs: db.runs }),
+module.exports = { connect, admin, mine, hourOf, typeOf, setHour, trial, saveProfile, profiles: () => db.profiles, people: () => (A ? A.people() : []), METHODS, backup: () => ({ settings: db.settings, profiles: db.profiles, entries: db.entries, advances: db.advances, runs: db.runs }),
   _test: { db: () => db, slipOf, monthView, lastDay, addMonths } };

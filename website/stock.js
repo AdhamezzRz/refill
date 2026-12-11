@@ -31,6 +31,8 @@ db.settings = { autoSoldOut: !!db.settings.autoSoldOut };
 
 let saveT = null;
 function write() { clearTimeout(saveT); saveT = null; if (db.moves.length > KEEP) db.moves = db.moves.slice(-KEEP); db.purchases = db.purchases.slice(-2000); db.counts = db.counts.slice(-300); store.write(FILE, db); }
+let quiet = false;   // true while imports.js checks a file on a copy: nobody is told about stock that did not move
+const trial = fn => { const real = db; db = JSON.parse(JSON.stringify(db)); quiet = true; try { return fn(); } finally { db = real; quiet = false; } };
 const save = soon => { if (!soon) return write(); if (!saveT) saveT = setTimeout(() => { try { write(); } catch (e) { console.error('[stock] save failed: ' + e.message); } }, 200); };
 
 const PAID = new Set(['paid', 'ready', 'collected']);
@@ -59,7 +61,7 @@ function move(type, it, qty, o = {}) {
   qty = r3(qty); if (!qty) return null;
   const was = it.qty || 0;
   it.qty = r3(was + qty);
-  for (const f of watchers) { try { f(it, was); } catch (e) { console.error('[stock] watcher: ' + e.message); } }
+  if (!quiet) for (const f of watchers) { try { f(it, was); } catch (e) { console.error('[stock] watcher: ' + e.message); } }
   const cost = r2(o.cost != null ? o.cost : it.cost), at = new Date();
   if (type === 'sale') {   // one line for each item and day
     const day = cairoDay(at);
@@ -433,4 +435,5 @@ const admin = {
 };
 function connect(o) { orders = o; o.on('paid', onPaid); o.on('change', onChange); }
 const items = () => active().map(i => { const s = supplierById(i.supplier); return { ...i, supplierName: s ? s.name : '' }; });
-module.exports = { connect, admin, usage, value, low, costOf, summary, costing, items, watch: fn => { watchers.push(fn); }, _test: { db: () => db, recipeOf, lineUse, move, itemById, onPaid, onChange, saveItem, saveRecipe, purchase, count, waste, adjust, ranOut, write } };
+module.exports = { connect, admin, usage, value, low, costOf, summary, costing, items, trial, saveItem, saveSupplier, saveRecipe, adjust, ranOut, save: () => save(),
+  find: name => { const n = str(name, 60).toLowerCase(); return db.items.find(i => !i.archived && i.name.toLowerCase() === n) || null; }, itemById, suppliers: () => db.suppliers, recipes: () => db.recipes, watch: fn => { watchers.push(fn); }, _test: { db: () => db, recipeOf, lineUse, move, itemById, onPaid, onChange, saveItem, saveRecipe, purchase, count, waste, adjust, ranOut, write } };
