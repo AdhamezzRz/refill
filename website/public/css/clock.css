@@ -144,3 +144,22 @@ html[lang="ar"] .sheet__box h3 { letter-spacing: 0; font-family: var(--arabic); 
 .toast.is-on { transform: translate(-50%, 0); opacity: 1; } .toast.is-bad { background: var(--bad); }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } .done__tick circle, .done__tick path { stroke-dashoffset: 0; } }
 @media (max-width: 360px) { .hello__time { font-size: 56px; } .go__btn { width: 172px; height: 172px; } }
+
+/* my payslips */
+.slips { display: grid; gap: 10px; margin: 18px 0 14px; }
+.slips__none { padding: 18px; border-radius: 14px; background: var(--card); color: var(--muted); font-size: 14px; text-align: center; }
+.slips__adv { padding: 12px 14px; border-radius: 14px; background: var(--card); font-size: 13.5px; color: var(--muted); } .slips__adv b { display: block; color: var(--fg); font-weight: 600; }
+.slip { border-radius: 16px; background: var(--card); overflow: hidden; }
+.slip summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; cursor: pointer; list-style: none; }
+.slip summary::-webkit-details-marker { display: none; }
+.slip summary b { display: block; font-weight: 600; font-size: 15px; } .slip summary small { display: block; margin-top: 2px; color: var(--muted); font-size: 12.5px; }
+.slip summary em { font-style: normal; font: 500 17px/1 var(--display); white-space: nowrap; }
+.slip[open] summary { border-bottom: 1px solid var(--line); }
+.slip__h { padding: 10px 16px 0; color: var(--muted); font-size: 13px; }
+.slip h3 { margin: 14px 16px 4px; font: 600 10.5px/1 var(--display); letter-spacing: .16em; text-transform: uppercase; color: var(--faint); }
+html[lang="ar"] .slip h3 { letter-spacing: 0; font-family: var(--arabic); font-size: 12.5px; }
+.slip ul { margin: 0 16px; } .slip li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+.slip li small { display: block; color: var(--muted); font-size: 12px; } .slip li b { font-weight: 500; white-space: nowrap; }
+.slip .slip__sum span, .slip .slip__sum b { font-weight: 700; }
+.slip__net { display: flex; justify-content: space-between; margin: 12px 16px 16px; padding: 12px 14px; border-radius: 12px; background: var(--espresso); color: var(--bright); font-weight: 600; }
+.slip .num, .slip__net b { direction: ltr; unicode-bidi: isolate; }

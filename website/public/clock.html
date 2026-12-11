@@ -109,8 +109,20 @@
     <h3 data-t="phones">Phones set up for you</h3>
     <ul class="phones js-phones"></ul>
     <button class="btn btn--ghost btn--big js-addphone" type="button" data-t="phones.add">Set up this phone too</button>
+    <button class="btn btn--ghost btn--big js-slips-open" type="button" data-t="slips.open">My payslips</button>
     <button class="btn btn--ghost btn--big js-out" type="button" data-t="signout">Sign out</button>
     <button class="btn btn--primary btn--big js-sheet-x" type="button" data-t="close">Close</button>
+  </div>
+</div>
+
+<!-- payslips -->
+<div class="sheet js-slips" hidden>
+  <div class="sheet__veil js-slips-x"></div>
+  <div class="sheet__box" role="dialog" aria-modal="true" aria-labelledby="slipsT">
+    <h2 id="slipsT" data-t="slips.open">My payslips</h2>
+    <p class="lede" data-t="slips.lede">Each month once it is approved. Tap a month to see how it adds up.</p>
+    <div class="slips js-slips-list"></div>
+    <button class="btn btn--primary btn--big js-slips-x" type="button" data-t="close">Close</button>
   </div>
 </div>
 

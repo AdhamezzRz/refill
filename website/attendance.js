@@ -58,8 +58,8 @@ db.settings = { ...DEFAULTS(), ...(db.settings || {}) };
 for (const k of ['creds', 'punches', 'tries']) if (!Array.isArray(db[k])) db[k] = [];
 if (!db.schedules || typeof db.schedules !== 'object') db.schedules = {};
 if (!db.rates || typeof db.rates !== 'object') db.rates = {};   // pay per hour, by person: only owners see or set it
-let salesOf = null;
-const connect = ({ sales }) => { salesOf = sales; };
+let salesOf = null, payHook = null;   // payHook (salaries.js): { hour(uid), set(uid, hour, me) }
+const connect = ({ sales, pay }) => { if (sales) salesOf = sales; if (pay) payHook = pay; };
 const save = () => store.write(FILE, db);
 const S = () => db.settings;
 const ready = () => S().on && S().lat != null && S().lng != null;
@@ -448,20 +448,21 @@ function board(now = Date.now()) {
   const tries = db.tries.filter(x => wall(Date.parse(x.at)).day === t).map(tryView);
   return { rows, today: todays, tries, recentTries: db.tries.slice(0, 40).map(tryView) };
 }
-/* ---------- pay: hours × the person's rate, overtime (past the plan) at ×otRate. Owners only. ---------- */
-const rateOf = uid => (db.rates[uid] && db.rates[uid].hour) || 0;
+/* ---------- pay: hours × the person's rate, overtime (past the plan) at ×otRate. Only for people who may see salaries. ---------- */
+const rateOf = uid => payHook ? payHook.hour(uid) || 0 : (db.rates[uid] && db.rates[uid].hour) || 0;   // Salaries keeps the pay once it is connected
 const payOf = (uid, worked, over) => { const h = rateOf(uid); return h ? r2(h * (worked - over) / 60 + h * S().otRate * over / 60) : 0; };
 function payView(sheet, from, to) {
-  const rows = sheet.map(p => ({ id: p.id, hour: rateOf(p.id), pay: payOf(p.id, p.totals.minutes, p.totals.over), overPay: rateOf(p.id) ? r2(rateOf(p.id) * S().otRate * p.totals.over / 60) : 0 }));
+  const rows = sheet.map(p => ({ id: p.id, hour: rateOf(p.id), monthly: !!(payHook && payHook.type && payHook.type(p.id) === 'monthly'), pay: payOf(p.id, p.totals.minutes, p.totals.over), overPay: rateOf(p.id) ? r2(rateOf(p.id) * S().otRate * p.totals.over / 60) : 0 }));
   const total = r2(rows.reduce((n, r) => n + r.pay, 0)), s = salesOf ? salesOf(from, to) : null;
   return { otRate: S().otRate, rows, total, missing: sheet.filter(p => p.totals.minutes && !rateOf(p.id)).map(p => p.name),
     sales: s, share: s && s.net > 0 ? r2(total / s.net * 100) : null };
 }
 function rateAct(x, me) {
-  if (me.role !== 'owner') throw Object.assign(fail('Only an owner can see or set pay.'), { status: 403 });
+  if (!accounts.can(me, 'salaries')) throw Object.assign(fail('Only people who can open Salaries can see or set pay.'), { status: 403 });
   const u = accounts.byId(x.uid); if (!u) throw fail('That person no longer exists.');
   const h = x.hour === '' || x.hour == null ? 0 : Number(x.hour);
   if (!isFinite(h) || h < 0 || h > 10000) throw fail('Write the pay per hour in EGP, like 45.');
+  if (payHook) return payHook.set(u.id, h, me);
   const was = rateOf(u.id);
   if (h) db.rates[u.id] = { hour: r2(h), by: me.name, at: iso() }; else delete db.rates[u.id];
   save(); store.log('attendance', [`Pay per hour for ${u.name}: ${was || '–'} → ${h ? r2(h) + ' EGP' : '–'}`]);
@@ -488,7 +489,7 @@ const admin = {
     let from = q.get('from'), to = q.get('to');
     if (!isDay(from) || !isDay(to) || from > to) { to = t; from = addDays(t, -6); }
     if ((Date.parse(to) - Date.parse(from)) / 864e5 > 366) throw Object.assign(fail('Pick a period of one year or less.'), { status: 400 });
-    const owner = ctx.me.role === 'owner';
+    const owner = accounts.can(ctx.me, 'salaries');   // pay is seen by people who can open Salaries
     if (q.get('csv')) return ctx.csv(`refill-attendance-${from}-to-${to}.csv`, csvRows(from, to, owner));
     const ps = people(), sheet = ps.map(p => ({ id: p.id, name: p.name, role: p.role, off: p.off, ...sheetOf(p.id, from, to) })).filter(p => !p.off || p.days.some(d => d.sessions.length));
     return { today: t, from, to, settings: { ...S(), hereIp: ipOf(ctx.req) }, ready: ready(), board: board(), people: ps, sheet, pay: owner ? payView(sheet, from, to) : null,
@@ -507,5 +508,7 @@ const admin = {
   },
 };
 
-module.exports = { clock, admin, connect, backup: () => ({ settings: db.settings, schedules: db.schedules, rates: db.rates, punches: db.punches, phones: db.creds.map(credView) }),
+/* for salaries.js */
+const forPay = { people, sheet: (uid, from, to) => sheetOf(uid, from, to), settings: () => ({ ...S() }), today, addDays, rates: () => ({ ...db.rates }) };
+module.exports = { clock, admin, connect, forPay, backup: () => ({ settings: db.settings, schedules: db.schedules, rates: db.rates, punches: db.punches, phones: db.creds.map(credView) }),
   _test: { metres, cbor, authData, keyOf, msOf, wall, sheetOf, sessionsOf, db: () => db, rp, originOk } };

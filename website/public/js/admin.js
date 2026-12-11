@@ -89,7 +89,7 @@
 
   /* ---------- router ---------- */
   let timer = null, current = '';
-  const NAMES = ['today', 'orders', 'menu', 'offers', 'customers', 'stock', 'shifts', 'attendance', 'reports', 'cards', 'settings', 'api', 'team'], TITLE = { account: 'Your account' };
+  const NAMES = ['today', 'orders', 'menu', 'offers', 'customers', 'stock', 'shifts', 'attendance', 'salaries', 'reports', 'cards', 'settings', 'api', 'team'], TITLE = { account: 'Your account' };
   async function route() {
     if (!RA.me) return;
     const open = NAMES.filter(n => RA.can(n)).concat('account'), want = location.hash.slice(1).split('/')[0];

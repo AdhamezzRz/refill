@@ -34,6 +34,7 @@ const PERMS = [
   ['customers', 'Customers', 'See every customer with their mobile number, orders and spending, add tags and notes, and download the list.'],
   ['stock', 'Inventory', 'Stock, recipes and costs, purchases, waste and counts.'],
   ['attendance', 'Attendance', 'See who is in, timesheets, lateness and hours, set the team\'s schedule, fix a clock-in, approve phones and set where the café is.'],
+  ['salaries', 'Salaries', 'Each person\'s pay, monthly or by the hour, deductions, bonuses, advances and payslips, and marking the month paid.'],
   ['reports', 'Reports', 'Sales reports and the Excel exports.'],
   ['cards', 'Refill Cards', 'See the loyalty cards with customer names and phone numbers, add or take back stamps, edit or remove a card.'],
   ['settings', 'Settings', 'Opening hours, pausing online ordering, how the Refill Card works, and the activity log.'],
@@ -47,7 +48,7 @@ const CAN = {
   owner: PERMS.map(p => p[0]),
   manager: ['today', 'orders', 'refund', 'menu', 'offers', 'till', 'discount', 'shifts', 'customers', 'stock', 'attendance', 'reports', 'cards', 'settings'],
   staff: ['orders', 'till', 'cards'],
-  accountant: ['today', 'reports', 'attendance'],
+  accountant: ['today', 'reports', 'attendance', 'salaries'],
 };
 const INVITE_DAYS = 7, RESET_HOURS = 24;
 const env = k => String(process.env[k] || '').trim();

@@ -26,6 +26,8 @@ const stock = require('./stock'); stock.connect(orders); admin.extend('stock', s
 const reports = require('./reports'); reports.connect({ orders, stock, till }); admin.extend('sales', reports.admin);
 const api = require('./api'); api.connect({ orders, till, stock, customers }); admin.extend('api', api.admin);
 const attendance = require('./attendance'); attendance.connect({ sales: reports.salesBetween }); admin.extend('clock', attendance.clock); admin.extend('attendance', { ...attendance.admin, backup: attendance.backup });
+const salaries = require('./salaries'); salaries.connect(attendance.forPay); attendance.connect({ pay: { hour: salaries.hourOf, type: salaries.typeOf, set: salaries.setHour } });
+admin.extend('salaries', { ...salaries.admin, backup: salaries.backup }); admin.extend('payslips', salaries.mine);
 
 const PUB = path.join(__dirname, 'public');
 const PORT = Number(process.env.PORT) || 3000;

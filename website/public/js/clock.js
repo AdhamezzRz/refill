@@ -30,6 +30,12 @@
       phones: 'Phones set up for you', 'phones.add': 'Set up this phone too', 'phones.remove': 'Remove', 'phones.waiting': 'Waiting for OK', 'phones.used': 'Last used {t}', 'phones.never': 'Not used yet', 'phones.none': 'None yet.',
       signout: 'Sign out', close: 'Close', m: '{n} m', km: '{n} km', h: '{h} h {m} min', min: '{m} min', noconn: 'No connection. Check the internet and try again.',
       'role.owner': 'Owner', 'role.manager': 'Manager', 'role.staff': 'Staff', 'role.accountant': 'Accountant', 'role.custom': 'Team',
+      'slips.open': 'My payslips', 'slips.lede': 'Each month once it is approved. Tap a month to see how it adds up.', 'slips.none': 'No payslips yet. They show here once a month is approved.',
+      'slips.net': 'Net pay', 'slips.paid': 'Paid {d}', 'slips.topay': 'Approved, not paid yet', 'slips.earn': 'Earnings', 'slips.ded': 'Deductions', 'slips.gross': 'Total earnings', 'slips.less': 'Total deductions',
+      'slips.adv': 'Advance still owed', 'slips.advof': '{left} EGP of {amount} · {i} EGP a month', 'egp': '{n} EGP', 'slips.hours': '{h} h worked',
+      'l.base.monthly': 'Monthly salary', 'l.base.hourly': 'Hours worked', 'l.overtime': 'Overtime', 'l.bonus': 'Bonus', 'l.penalty': 'Deduction', 'l.absence': 'Absent days', 'l.late': 'Late and left early', 'l.advance': 'Advance paid back', 'l.insurance': 'Social insurance',
+      'n.days': '{n} days', 'n.hours': '{n} h', 'n.min': '{n} min',
+      'pay.cash': 'cash', 'pay.bank': 'bank transfer', 'pay.instapay': 'InstaPay', 'pay.wallet': 'mobile wallet',
     },
     ar: {
       'signin.title': 'تسجيل الحضور', 'signin.lede': 'سجّل الدخول مرة واحدة بحساب REFILL الخاص بك، وسيتذكرك هذا الهاتف.', email: 'البريد الإلكتروني', password: 'كلمة المرور', 'signin.go': 'تسجيل الدخول',
@@ -52,6 +58,12 @@
       phones: 'الهواتف المفعّلة لك', 'phones.add': 'فعّل هذا الهاتف أيضاً', 'phones.remove': 'إزالة', 'phones.waiting': 'في انتظار الموافقة', 'phones.used': 'آخر استخدام {t}', 'phones.never': 'لم يُستخدم بعد', 'phones.none': 'لا يوجد بعد.',
       signout: 'تسجيل الخروج', close: 'إغلاق', m: '{n} م', km: '{n} كم', h: '{h} س {m} د', min: '{m} د', noconn: 'لا يوجد اتصال. تحقق من الإنترنت وحاول مرة أخرى.',
       'role.owner': 'مالك', 'role.manager': 'مدير', 'role.staff': 'فريق العمل', 'role.accountant': 'محاسب', 'role.custom': 'فريق العمل',
+      'slips.open': 'قسائم راتبي', 'slips.lede': 'كل شهر بعد اعتماده. اضغط على الشهر لترى تفاصيله.', 'slips.none': 'لا توجد قسائم بعد. تظهر هنا بعد اعتماد الشهر.',
+      'slips.net': 'صافي الراتب', 'slips.paid': 'صُرف {d}', 'slips.topay': 'معتمد، لم يُصرف بعد', 'slips.earn': 'المستحقات', 'slips.ded': 'الخصومات', 'slips.gross': 'إجمالي المستحقات', 'slips.less': 'إجمالي الخصومات',
+      'slips.adv': 'سلفة متبقية', 'slips.advof': 'متبقٍ {left} ج.م من {amount} · {i} ج.م شهرياً', 'egp': '{n} ج.م', 'slips.hours': '{h} ساعة عمل',
+      'l.base.monthly': 'الراتب الشهري', 'l.base.hourly': 'ساعات العمل', 'l.overtime': 'ساعات إضافية', 'l.bonus': 'مكافأة', 'l.penalty': 'خصم', 'l.absence': 'أيام الغياب', 'l.late': 'التأخير والانصراف المبكر', 'l.advance': 'قسط سلفة', 'l.insurance': 'التأمينات الاجتماعية',
+      'n.days': '{n} يوم', 'n.hours': '{n} ساعة', 'n.min': '{n} دقيقة',
+      'pay.cash': 'نقداً', 'pay.bank': 'تحويل بنكي', 'pay.instapay': 'إنستاباي', 'pay.wallet': 'محفظة إلكترونية',
     },
   };
   let lang = store.get('refill-lang') === 'ar' ? 'ar' : 'en';
@@ -235,6 +247,36 @@
   }
   const closeSheet = () => { $('.js-sheet').hidden = true; };
 
+  /* ---------- my payslips (approved months only) ---------- */
+  let SL = null;
+  const money = n => (Math.round((n || 0) * 100) / 100).toLocaleString('en-US', { maximumFractionDigits: 2 });
+  const monthName = m => new Intl.DateTimeFormat(loc(), { timeZone: 'UTC', month: 'long', year: 'numeric' }).format(new Date(m + '-15T12:00:00Z'));
+  const lineName = (l, s) => l.k === 'allowance' ? l.label : t(l.k === 'base' ? 'l.base.' + s.type : 'l.' + l.k);
+  const lineNote = l => {
+    if (l.k === 'bonus' || l.k === 'penalty') return l.note || '';
+    if (lang === 'en') return l.note || '';
+    if (l.k === 'absence') return t('n.days', { n: l.qty });
+    if (l.k === 'late') return t('n.min', { n: l.qty });
+    if ((l.k === 'base' || l.k === 'overtime') && l.qty != null) return t('n.hours', { n: Math.round(l.qty / 6) / 10 });
+    return '';
+  };
+  function paintSlips() {
+    const box = $('.js-slips-list'); if (!SL) { box.innerHTML = '<p class="slips__none">…</p>'; return; }
+    const lines = (list, s, sign) => list.map(l => { const n = lineNote(l); return `<li><span>${esc(lineName(l, s))}${n ? `<small>${esc(n)}</small>` : ''}</span><b class="num">${sign}${money(l.amount)}</b></li>`; }).join('');
+    box.innerHTML = (SL.advances.length ? SL.advances.map(a => `<p class="slips__adv"><b>${esc(t('slips.adv'))}</b>${esc(t('slips.advof', { left: money(a.left), amount: money(a.amount), i: money(a.instalment) }))}</p>`).join('') : '')
+      + (SL.slips.length ? SL.slips.map((s, i) => `<details class="slip"${i === 0 ? ' open' : ''}><summary><span><b>${esc(monthName(s.month))}</b><small>${esc(s.paid ? t('slips.paid', { d: new Intl.DateTimeFormat(loc(), { timeZone: 'UTC', day: 'numeric', month: 'short' }).format(new Date(s.paid.day + 'T12:00:00Z')) }) + ' · ' + t('pay.' + s.paid.method) : t('slips.topay'))}</small></span><em class="num">${esc(t('egp', { n: money(s.net) }))}</em></summary>
+        <p class="slip__h">${esc(t('slips.hours', { h: Math.round(s.info.minutes / 6) / 10 }))}</p>
+        <h3>${esc(t('slips.earn'))}</h3><ul>${lines(s.earnings, s, '')}<li class="slip__sum"><span>${esc(t('slips.gross'))}</span><b class="num">${money(s.gross)}</b></li></ul>
+        ${s.deductions.length ? `<h3>${esc(t('slips.ded'))}</h3><ul>${lines(s.deductions, s, '−')}<li class="slip__sum"><span>${esc(t('slips.less'))}</span><b class="num">−${money(s.less)}</b></li></ul>` : ''}
+        <p class="slip__net"><span>${esc(t('slips.net'))}</span><b class="num">${esc(t('egp', { n: money(s.net) }))}</b></p></details>`).join('')
+      : `<p class="slips__none">${esc(t('slips.none'))}</p>`);
+  }
+  async function openSlips() {
+    closeSheet(); $('.js-slips').hidden = false; paintSlips();
+    try { SL = await api('payslips'); paintSlips(); } catch (e) { if (e.status !== 401) toast(e.message, true); }
+  }
+  const closeSlips = () => { $('.js-slips').hidden = true; };
+
   /* ---------- start ---------- */
   async function load() {
     try { D = await api('clock'); } catch (e) { if (e.status !== 401) toast(e.message, true); return; }
@@ -251,7 +293,7 @@
     load();
   }
 
-  $('.js-lang').onclick = () => { lang = lang === 'ar' ? 'en' : 'ar'; store.set('refill-lang', lang); words(); paint(); };
+  $('.js-lang').onclick = () => { lang = lang === 'ar' ? 'en' : 'ar'; store.set('refill-lang', lang); words(); paint(); if (!$('.js-slips').hidden) paintSlips(); };
   $('.js-login').addEventListener('submit', async e => {
     e.preventDefault(); const f = e.currentTarget, er = $('.js-gate-err'), b = $('button[type=submit]', f); er.hidden = true; b.disabled = true;
     try {
@@ -268,13 +310,15 @@
   $('.js-menu').onclick = openSheet;
   $$('.js-sheet-x').forEach(b => { b.onclick = closeSheet; });
   $('.js-addphone').onclick = e => register(e.currentTarget);
+  $('.js-slips-open').onclick = openSlips;
+  $$('.js-slips-x').forEach(b => { b.onclick = closeSlips; });
   $('.js-out').onclick = async () => { try { await api('logout', {}); } catch (e) { /* signed out anyway */ } closeSheet(); D = null; gate(); };
   $('.js-phones').onclick = async e => {
     const b = e.target.closest('[data-forget]'); if (!b) return;
     try { D = await api('clock', { action: 'forget', id: b.dataset.forget }); if (store.get('refill-clock-cred') === b.dataset.forget) store.set('refill-clock-cred', ''); paint(); openSheet(); } catch (x) { toast(x.message, true); }
   };
   document.addEventListener('click', e => { if (e.target.closest('.js-retry')) { geoErr = null; stopGeo(); startGeo(); paintWhere(); } });
-  document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeSheet(); $('.js-done').hidden = true; } });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeSheet(); closeSlips(); $('.js-done').hidden = true; } });
   document.addEventListener('visibilitychange', () => { if (document.hidden) stopGeo(); else if (D) { load(); } });
   setInterval(tick, 1000);
   setInterval(() => { if (D && !document.hidden && !busy) api('clock').then(x => { const was = mineOk(); D = x; if (!was && mineOk()) toast(t('setup.done')); paint(); }).catch(() => {}); }, 30000);

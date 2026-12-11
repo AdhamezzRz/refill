@@ -457,13 +457,41 @@ The team clocks in and out on their own phone, with their fingerprint or Face ID
   phones “verified” can also mean the phone's PIN instead of the fingerprint. A passkey kept in iCloud
   Keychain or Google Password Manager also works on that person's other devices (the Phones tab says
   so); those devices still have to be at the café.
-- **Pay and labour cost (owners only).** Set each person's pay per hour in Schedule → the person.
-  Timesheets then show each person's pay for the period (overtime past the plan at ×1.35 by default,
-  set in Setup; Egyptian labour law asks at least ×1.35 by day and ×1.7 at night), the total labour
-  cost, net sales (before VAT, website and till) and labour as a share of sales. The CSV adds the pay
-  columns for owners. Managers and accountants never see pay.
+- **Pay and labour cost.** Pay lives in Salaries (below); an hourly rate can also be set in
+  Schedule → the person. Timesheets then show each person's pay for the period (overtime past the
+  plan at ×1.35 by default, set in Setup; Egyptian labour law asks at least ×1.35 by day and ×1.7 at
+  night), the total labour cost, net sales (before VAT, website and till) and labour as a share of
+  sales. Only people with the “Salaries” permission see pay, in the page and in the CSV.
 - Permission: “Attendance” (managers and accountants by default). Everyone signed in can use `/clock`.
   The backup includes settings, plans, pay rates, clock-ins and the phone list (no keys).
+
+## Salaries (`/admin` → Salaries, and “My payslips” on `/clock`)
+
+Each month's payslips, worked out from Attendance, then approved and marked paid.
+
+- **People.** Each person is paid **monthly** (a fixed salary) or **by the hour** (the hours clocked).
+  Add up to six monthly allowances (transport, meals…), the job title, the start date (a first month
+  started part-way is paid for the days from that date), the insurable wage, and how they are paid
+  (cash, bank transfer, InstaPay, mobile wallet) with the account.
+- **Payroll.** For the open month every payslip is live: monthly salary minus absent days (salary ÷ 30
+  per day) and, if turned on, minutes late and left early (a day ÷ 8 per hour); or hours × the hourly
+  rate. Overtime past the planned shift is paid at Attendance's overtime rate. Then allowances,
+  bonuses and deductions (each with a reason that shows on the payslip), advances and the employee's
+  social insurance share (11% of the insurable wage when turned on; the café's 18.75% shows as a
+  cost). Net never goes below 0.
+- **Approve, pay, reopen.** Approving freezes the month: a clock-in fixed later no longer changes it.
+  Mark each payslip paid (date, method, reference), or everyone at once. A month can be reopened, with
+  a reason, while nobody in it is marked paid. Every step goes to the activity log.
+- **Advances.** Money given before payday, taken back in equal parts from the month you choose. An
+  instalment never takes more than the payslip can carry; the rest moves to the next month. An advance
+  can be closed early with a reason (paid back in cash, forgiven).
+- **Payslips.** Print one from the payslip (A4, with signature lines) or download the month as CSV.
+  Each person sees their own approved payslips and what they still owe on `/clock` → menu → My
+  payslips, in English or Arabic.
+- Income tax is not worked out: add it as a deduction if you take it at source, and check the rates
+  with your accountant.
+- Permission: “Salaries” (owners, and accountants by default). Managers do not see pay. The backup
+  includes the settings, pay, bonuses, advances and approved months.
 
 ## Apple Wallet and the Refill Card
 
