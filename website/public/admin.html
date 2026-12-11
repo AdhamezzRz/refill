@@ -7,6 +7,7 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#352317">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<script src="/js/i18n.js" data-dict="/js/i18n-ar.js"></script>
 <link rel="stylesheet" href="/assets/fonts/fonts.css">
 <link rel="stylesheet" href="/css/admin.css">
 </head>
@@ -44,11 +45,11 @@
       <a href="/clock" target="_blank" rel="noopener">Clock in ↗</a>
       <a href="/menu" target="_blank" rel="noopener">Live menu ↗</a>
       <a class="me js-me" href="#account"><i class="js-me-initials"></i><span><b class="js-me-name"></b><small class="js-me-role"></small></span></a>
-      <button class="js-logout" type="button">Sign out</button>
+      <div class="side__row"><button class="js-logout" type="button">Sign out</button><button class="side__lang" type="button" data-lang-toggle>العربية</button></div>
     </div>
   </aside>
   <main class="main">
-    <header class="topbar"><a class="topbar__brand" href="#today">REFILL<small>Admin</small></a><a class="me js-me" href="#account" aria-label="Your account"><i class="js-me-initials"></i></a></header>
+    <header class="topbar"><a class="topbar__brand" href="#today">REFILL<small>Admin</small></a><button class="topbar__lang" type="button" data-lang-toggle>العربية</button><a class="me js-me" href="#account" aria-label="Your account"><i class="js-me-initials"></i></a></header>
     <div class="view js-view" tabindex="-1"></div>
   </main>
 </div>

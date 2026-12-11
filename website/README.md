@@ -493,6 +493,23 @@ Each month's payslips, worked out from Attendance, then approved and marked paid
 - Permission: “Salaries” (owners, and accountants by default). Managers do not see pay. The backup
   includes the settings, pay, bonuses, advances and approved months.
 
+## Arabic (the admin panel, the till, the bar and pickup screens, `/clock`)
+
+Every staff screen works in Arabic, right to left. Press **العربية** (in the admin side bar or top bar,
+the till's top bar, the bar screen's header, the pickup page) and the screen reloads in Arabic; press
+**English** to go back. The choice is kept on that device and shared by all the screens, `/clock` too.
+
+- `public/js/i18n.js` loads first. In Arabic it turns the page right to left, loads the dictionary
+  (`public/js/i18n-ar.js`) and translates everything the page shows as it appears: buttons, tables,
+  pop-ups, tips, placeholders, toasts, error messages from the server and the activity log. Strings
+  with values inside (“Approve {0}?”, “{0} orders”) are matched as patterns, with proper Arabic plurals.
+  Dates and months come out in Arabic; digits stay 0–9. Menu items show their Arabic names.
+- The words live in `tools/i18n-ar.json` (English → Arabic). To change a translation, edit it there and
+  run `node tools/i18n-build.js`, which checks every entry and writes `public/js/i18n-ar.js`.
+- After adding new screens or messages, `node tools/i18n-extract.js --missing` lists the English
+  strings the dictionary does not have yet. Anything missing simply shows in English.
+- What you type stays as you typed it: names, notes, menu items you add in English.
+
 ## Apple Wallet and the Refill Card
 
 - **Order ticket in Apple Wallet.** After paying, the order page offers "Add to Apple Wallet". The pass

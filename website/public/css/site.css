@@ -1049,3 +1049,19 @@ html[data-temp="iced"] .serve__iced { background: #4E6470; color: var(--bright);
 .pk__items .pk__to span:last-child { text-align: right; overflow-wrap: anywhere; max-width: 62%; }
 .tk__to { margin-top: 8px; font-size: 14px; line-height: 1.35; overflow-wrap: anywhere; } .tk__to b { font-weight: 600; }
 .bar__done .tk__to { display: none; }
+
+/* ---------- Arabic on the bar and pickup screens (public/js/i18n.js) ---------- */
+.bar__lang { background: transparent; border: 1px solid #c7ad91; color: inherit; font-family: var(--arabic, 'Alexandria'), sans-serif; letter-spacing: 0; text-transform: none; font-size: 13px; }
+.bar__lang { margin-left: auto; } .bar__cardbtn:not([hidden]) + .bar__lang { margin-left: 10px; }
+.top__lang { font-family: 'Alexandria', sans-serif; background: none; color: inherit; cursor: pointer; }
+html[lang="ar"] .bar-page *, html[lang="ar"] .small-page * { letter-spacing: 0 !important; }
+html[lang="ar"] .bar-page, html[lang="ar"] .small-page { font-family: 'Alexandria', sans-serif; }
+html[lang="ar"] .bar-page .bar__lang, html[lang="ar"] .small-page .top__lang { font-family: 'Montserrat', sans-serif; }
+html[dir="rtl"] .bar__cardbtn { margin-left: 0; margin-right: auto; }
+html[dir="rtl"] .bar__lang { margin-left: 0; margin-right: auto; } html[dir="rtl"] .bar__cardbtn:not([hidden]) + .bar__lang { margin-right: 10px; }
+html[dir="rtl"] .top__end { margin-left: 0; margin-right: 24px; }
+.bar__head { flex-wrap: wrap; row-gap: 12px; }
+.bar__lang + .bar__clock { margin-left: 20px; }
+html[dir="rtl"] .bar__clock { margin-left: 0; margin-right: auto; }
+html[dir="rtl"] .bar__lang + .bar__clock { margin-right: 20px; }
+@media (max-width: 600px) { .bar__clock { font-size: 22px; } .bar__lang + .bar__clock { margin-left: 12px; } html[dir="rtl"] .bar__lang + .bar__clock { margin-right: 12px; } }

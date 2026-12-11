@@ -11,6 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="REFILL Till">
 <link rel="manifest" href="/pos.webmanifest.json">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<script src="/js/i18n.js" data-dict="/js/i18n-ar.js"></script>
 <link rel="stylesheet" href="/assets/fonts/fonts.css">
 <link rel="stylesheet" href="/css/pos.css">
 </head>
@@ -46,6 +47,7 @@
       <button class="tb js-open-tables" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h18M6 9v10M18 9v10M9 9v5h6V9"/></svg><span>Tables</span></button>
       <button class="tb js-open-bills" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/></svg><span>Bills</span><b class="tb__n js-bills-n" hidden>0</b></button>
       <button class="tb js-open-orders" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span>Orders</span></button>
+      <button class="tb tb--lang" type="button" data-lang-toggle><span data-lang-label>العربية</span></button>
       <button class="tb tb--shift js-open-shift" type="button"><i class="dot"></i><span class="js-shift-label">Shift</span></button>
       <button class="tb tb--me js-open-more" type="button" aria-label="More"><span class="js-me">·</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
     </nav>

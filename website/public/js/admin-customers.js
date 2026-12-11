@@ -18,7 +18,7 @@
   const SORTS = [['last', 'Latest order first'], ['spent', 'Most spent first'], ['orders', 'Most orders first'], ['name', 'Name, A to Z']];
   const tel = p => String(p).replace(/^(\d{3})(\d{4})(\d{4})$/, '$1 $2 $3');
   const initials = n => (String(n).trim().split(/\s+/).slice(0, 2).map(w => [...w][0] || '').join('') || '?').toUpperCase();
-  const dayText = d => d ? new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(d + 'T12:00:00Z')) : '';
+  const dayText = d => d ? new Intl.DateTimeFormat(window.RL || 'en-GB', { timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(d + 'T12:00:00Z')) : '';
   const ago = n => n == null ? 'No orders yet' : n <= 0 ? 'Today' : n === 1 ? 'Yesterday' : n < 61 ? n + ' days ago' : n < 730 ? Math.round(n / 30.4) + ' months ago' : Math.floor(n / 365) + ' years ago';
   const pills = c => c.segs.filter(s => SEG[s]).sort((a, b) => (b === 'blocked') - (a === 'blocked')).map(s => `<span class="pill pill--${SEG[s][1]}">${SEG[s][0]}</span>`).join(' ');
   const query = extra => `customers?seg=${S.seg}&sort=${S.sort}&q=${encodeURIComponent(S.q)}&tag=${encodeURIComponent(S.tag)}${extra || ''}`;

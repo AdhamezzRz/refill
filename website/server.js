@@ -67,7 +67,7 @@ const HEADERS = {
    (/js/admin.js?v=3fa9c1d2e0): when a file changes its address changes, and nobody is left running an old script on a new page. */
 const sha = buf => crypto.createHash('sha1').update(buf).digest('hex');
 function stamp(html) {
-  return html.replace(/\b(src|href)="(\/(?:js|css|vendor)\/[\w.-]+\.(?:js|css))"/g, (all, attr, url) => {
+  return html.replace(/\b(src|href|data-dict)="(\/(?:js|css|vendor)\/[\w.-]+\.(?:js|css))"/g, (all, attr, url) => {
     try { return `${attr}="${url}?v=${sha(fs.readFileSync(path.join(PUB, url))).slice(0, 10)}"`; } catch (e) { return all; }
   });
 }

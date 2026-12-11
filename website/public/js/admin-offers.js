@@ -17,7 +17,7 @@
     if (!parts.length) return 'Nothing on the menu any more';
     return parts.length > 3 ? parts.slice(0, 2).join(', ') + ' and ' + (parts.length - 2) + ' more' : parts.join(', ');
   }
-  const day = d => new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'short', year: d.slice(0, 4) === D.today.slice(0, 4) ? undefined : 'numeric' }).format(new Date(d + 'T12:00:00Z'));
+  const day = d => new Intl.DateTimeFormat(window.RL || 'en-GB', { timeZone: 'UTC', day: 'numeric', month: 'short', year: d.slice(0, 4) === D.today.slice(0, 4) ? undefined : 'numeric' }).format(new Date(d + 'T12:00:00Z'));
   function whenText(r) {
     const w = O.whenText(r), dates = r.from && r.to ? `${day(r.from)} to ${day(r.to)}` : r.from ? `from ${day(r.from)}` : r.to ? `until ${day(r.to)}` : '';
     return [w, dates].filter(Boolean).join(' · ') || 'Always';

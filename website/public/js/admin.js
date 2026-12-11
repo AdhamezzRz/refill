@@ -26,11 +26,11 @@
   /* ---------- small helpers ---------- */
   const egp = n => { n = Number(n) || 0; return n.toLocaleString('en-US', { maximumFractionDigits: n % 1 ? 2 : 0 }); };
   const D = day => new Date(day + 'T12:00:00Z');
-  const fmtDay = (day, o) => new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', ...o }).format(D(day));
+  const fmtDay = (day, o) => new Intl.DateTimeFormat(window.RL || 'en-GB', { timeZone: 'UTC', ...o, ...(window.REFILL_LANG === 'ar' && o && o.month === 'short' && !o.weekday && !o.year ? { month: 'numeric' } : {}) }).format(D(day));   // Arabic month names are long: 28/11 under a chart bar
   const dayShort = day => fmtDay(day, { weekday: 'short', day: 'numeric', month: 'short' });
   const addDays = (day, n) => { const d = D(day); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
-  const cairoTime = iso => iso ? new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Cairo', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(iso)) : '';
-  const cairoStamp = iso => iso ? new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Cairo', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(iso)) : '';
+  const cairoTime = iso => iso ? new Intl.DateTimeFormat(window.RL || 'en-GB', { timeZone: 'Africa/Cairo', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(iso)) : '';
+  const cairoStamp = iso => iso ? new Intl.DateTimeFormat(window.RL || 'en-GB', { timeZone: 'Africa/Cairo', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(iso)) : '';
   const hm = m => String(Math.floor(m / 60) % 24).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
   const plural = (n, one, many) => n + ' ' + (n === 1 ? one : (many || one + 's'));
   function delta(now, before, label) {
@@ -354,7 +354,7 @@
         <section class="card"><div class="card__h"><h2>The café</h2></div><div class="card__b">
           <div class="set"><div><b>The café is open</b><p>Off: the website says “Opening soon” and takes no orders. On: it shows your hours and, during them, takes orders.</p></div><div>${sw('launched', s.launched, s.launched ? 'Open' : 'Opening soon')}</div></div>
           <div class="set"><div><b>Opening hours</b><p>Shown on the website. Online orders stop 15 minutes before closing. Cairo time; use 00:00 as the closing time for midnight.</p></div>
-            <div style="display:flex;gap:8px;align-items:center"><input class="input js-open" type="time" value="${hm(s.hours.open)}" style="width:auto" aria-label="Opens at"><span>to</span><input class="input js-close" type="time" value="${hm(s.hours.close)}" style="width:auto" aria-label="Closes at"><button class="btn btn--sm js-hours" type="button">Save</button></div></div>
+            <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><input class="input js-open" type="time" value="${hm(s.hours.open)}" style="width:auto" aria-label="Opens at"><span>to</span><input class="input js-close" type="time" value="${hm(s.hours.close)}" style="width:auto" aria-label="Closes at"><button class="btn btn--sm js-hours" type="button">Save</button></div></div>
           <div class="set"><div><b>Pause online ordering</b><p>For a rush or a problem at the bar. The menu stays visible; the order buttons go away until you resume.</p>
             <div style="display:flex;gap:8px;margin-top:10px;max-width:520px"><input class="input js-note" maxlength="140" placeholder="Message for customers who try to order (optional)" value="${esc(s.pausedNote)}" aria-label="Pause message"><button class="btn btn--ghost btn--sm js-note-save" type="button">Save</button></div></div><div>${sw('paused', s.paused, s.paused ? 'Paused' : 'Taking orders')}</div></div>
           <div class="set"><div><b>Take orders outside opening hours</b><p>Only for placing a test order when the café is closed. Leave it off in normal use.</p></div><div>${sw('anyHour', s.anyHour, s.anyHour ? 'On' : 'Off')}</div></div>

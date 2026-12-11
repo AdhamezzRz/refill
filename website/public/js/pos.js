@@ -12,8 +12,8 @@
   const egp = n => { n = r2(+n || 0); return Number.isInteger(n) ? n.toLocaleString('en-US') : n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
   const sum = (list, f) => r2(list.reduce((s, x) => s + (+f(x) || 0), 0));
   const newId = () => (window.crypto && crypto.randomUUID ? crypto.randomUUID() : 'u' + Date.now().toString(36) + Math.random().toString(36).slice(2, 12) + Math.random().toString(36).slice(2, 8));
-  const time = t => t ? new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Cairo', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(t)) : '';
-  const dayTime = t => t ? new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Cairo', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(t)) : '';
+  const time = t => t ? new Intl.DateTimeFormat(window.RL || 'en-GB', { timeZone: 'Africa/Cairo', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(t)) : '';
+  const dayTime = t => t ? new Intl.DateTimeFormat(window.RL || 'en-GB', { timeZone: 'Africa/Cairo', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(t)) : '';
   const phoneOf = v => { const m = /^(?:\+?20|0020|0)?(1[0125]\d{8})$/.exec(String(v == null ? '' : v).replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[^\d+]/g, '')); return m ? '0' + m[1] : ''; };
   const TYPES = [['takeaway', 'Takeaway'], ['dinein', 'Dine in'], ['delivery', 'Delivery']];
   const ICON = {
@@ -501,7 +501,7 @@
       (P.app ? '<p class="pay__state is-done">' + ICON.check + '<span>Paid to ' + esc(P.app.name) + '</span></p><label class="field"><span>' + esc(P.app.name) + ' order number (optional)</span><input class="input js-ref" maxlength="40" value="' + esc(T.ref) + '"></label>'
         : due === 0 ? '<p class="pay__state is-done">' + ICON.check + '<span>Nothing to pay</span></p>'
         : left > 0 ? '<p class="pay__state"><span>' + (paid ? 'Still to pay' : 'Choose how it is paid') + '</span>' + (paid ? '<b>' + egp(left) + '</b>' : '') + '</p>'
-        : '<p class="pay__state is-done">' + ICON.check + '<span>' + (change ? 'Change' : 'Paid in full') + '</span>' + (change ? '<b>' + egp(change) + '</b>' : '') + '</p>') +
+        : '<p class="pay__state is-done">' + ICON.check + '<span>' + (change ? 'Change due' : 'Paid in full') + '</span>' + (change ? '<b>' + egp(change) + '</b>' : '') + '</p>') +
       '<button type="button" class="btn btn--primary btn--big js-done"' + ((left > 0 && !P.app) || P.busy ? ' disabled' : '') + '>' + (P.busy ? 'Sending…' : 'Complete the sale') + '</button></div>' +
       (!P.app && left > 0 ? '<div class="pay__right"><div class="amount amount--entry"><span>' + (P.entry ? 'Amount' : 'Amount · all of it') + '</span><b>' + (P.entry || egp(left)) + '</b><i>EGP</i></div>' +
         '<div class="quick"><button type="button" data-q="">Exact</button>' + quick.map(n => '<button type="button" data-q="' + n + '">' + egp(n) + '</button>').join('') + '</div>' + padHtml() +
@@ -552,7 +552,7 @@
   function done(o) {
     const st = o.stamps, wa = o.phone ? '<button type="button" class="btn js-wa">WhatsApp</button>' : '';
     const el = sheet('<div class="done"><span class="done__tick">' + ICON.check + '</span><h2>Order #' + esc(o.no) + '</h2><p class="lede">' + egp(o.total) + ' EGP · ' + esc(o.payments.map(p => p.name).join(' + ') || 'nothing to pay') + '</p>' +
-      (o.change ? '<p class="done__change"><small>Change</small><b>' + egp(o.change) + '</b><i>EGP</i></p>' : '') +
+      (o.change ? '<p class="done__change"><small>Change due</small><b>' + egp(o.change) + '</b><i>EGP</i></p>' : '') +
       (st ? '<p class="done__card">' + esc(st.name) + ' · ' + (st.added ? '+' + st.added + (st.added === 1 ? ' stamp' : ' stamps') + ' · ' : '') + (st.free ? (st.free > 1 ? st.free + ' free drinks ready' : 'a free drink is ready') : st.have + ' of ' + st.of + ' stamps') + '</p>' : '') +
       '<div class="row"><button type="button" class="btn js-print-r">' + ICON.print + 'Receipt</button>' + wa + '<button type="button" class="btn btn--primary js-new" data-focus>New order</button></div></div>', { cls: 'sheet--narrow' });
     $('.js-print-r', el).addEventListener('click', () => print(receiptHtml(o)));
@@ -571,7 +571,7 @@
       o.items.map(l => '<tr><td>' + l.qty + ' ×</td><td>' + esc(l.label) + (l.free ? '<br><small>' + (l.free > 1 ? l.free + ' free' : 'free') + ' · Refill Card</small>' : '') + (l.event ? '<br><small>' + esc(l.event) + '</small>' : '') + '</td><td>' + egp(l.each * l.qty) + '</td></tr>').join('') + '</table><hr><table class="rc__sum">' +
       (o.discounts.length || o.charges.length ? '<tr><td>Items</td><td>' + egp(o.gross) + '</td></tr>' : '') + o.discounts.map(d => '<tr><td>' + esc(d.name) + '</td><td>−' + egp(d.amount) + '</td></tr>').join('') + o.charges.map(c => '<tr><td>' + esc(c.name) + '</td><td>' + egp(c.amount) + '</td></tr>').join('') +
       '<tr class="rc__total"><td>TOTAL</td><td>' + egp(o.total) + ' EGP</td></tr>' + (o.vatRate ? '<tr><td>Includes ' + o.vatRate + '% VAT</td><td>' + egp(o.vat) + '</td></tr>' : '') + (o.tip ? '<tr><td>Tip</td><td>' + egp(o.tip) + '</td></tr>' : '') +
-      (o.payments || []).map(p => '<tr><td>' + esc(p.name) + (p.code ? ' ' + esc(p.code) : '') + (p.tendered != null && p.tendered !== p.amount ? ' (given ' + egp(p.tendered) + ')' : '') + '</td><td>' + egp(p.amount) + '</td></tr>').join('') + (o.change ? '<tr><td>Change</td><td>' + egp(o.change) + '</td></tr>' : '') + '</table>' +
+      (o.payments || []).map(p => '<tr><td>' + esc(p.name) + (p.code ? ' ' + esc(p.code) : '') + (p.tendered != null && p.tendered !== p.amount ? ' (given ' + egp(p.tendered) + ')' : '') + '</td><td>' + egp(p.amount) + '</td></tr>').join('') + (o.change ? '<tr><td>Change due</td><td>' + egp(o.change) + '</td></tr>' : '') + '</table>' +
       (o.stamps && !bill ? '<hr><p>Refill Card · ' + (o.stamps.free ? (o.stamps.free > 1 ? o.stamps.free + ' free drinks ready' : 'your next drink is on us') : o.stamps.have + ' of ' + o.stamps.of + ' stamps') + '</p>' : '') +
       (o.note ? '<hr><p>' + esc(o.note) + '</p>' : '') + (R.foot ? '<hr><p>' + esc(R.foot) + '</p>' : '') + '</div>';
   }
@@ -638,7 +638,7 @@
       (c.expected != null ? row('EXPECTED IN DRAWER', egp(c.expected) + ' EGP', 'rc__total') : '') + (sh.counted != null ? row('Counted', egp(sh.counted)) + row(sh.diff === 0 ? 'Exact' : sh.diff > 0 ? 'Over' : 'Short', egp(Math.abs(sh.diff))) : '') + '</table>' +
       (z.types.length > 1 ? '<hr><table class="rc__sum">' + z.types.map(t => row(esc(t.name) + ' (' + t.orders + ')', egp(t.total))).join('') + '</table>' : '') + (z.sources.length > 1 ? '<hr><table class="rc__sum">' + z.sources.map(t => row(esc(t.name) + ' (' + t.orders + ')', egp(t.total))).join('') + '</table>' : '') +
       (z.people.length > 1 ? '<hr><table class="rc__sum">' + z.people.map(t => row(esc(t.name) + ' (' + t.orders + ')', egp(t.total))).join('') + '</table>' : '') +
-      ((sh.moves || []).length ? '<hr><table class="rc__sum">' + sh.moves.map(m => row(esc(time(m.at) + ' ' + (m.kind === 'in' ? 'In' : m.kind === 'out' ? 'Out' : m.kind === 'drop' ? 'Safe' : 'Gift card') + ' · ' + (m.reason || '')), (m.kind === 'in' || m.kind === 'gift' ? '' : '−') + egp(m.amount))).join('') + '</table>' : '') + (sh.note ? '<hr><p>' + esc(sh.note) + '</p>' : '') + '</div>';
+      ((sh.moves || []).length ? '<hr><table class="rc__sum">' + sh.moves.map(m => row(esc(time(m.at) + ' ' + (m.kind === 'in' ? 'Cash in' : m.kind === 'out' ? 'Cash out' : m.kind === 'drop' ? 'Safe' : 'Gift card') + ' · ' + (m.reason || '')), (m.kind === 'in' || m.kind === 'gift' ? '' : '−') + egp(m.amount))).join('') + '</table>' : '') + (sh.note ? '<hr><p>' + esc(sh.note) + '</p>' : '') + '</div>';
   }
   async function openShift(msg) {
     if (!D.shift) return askAmount({ title: 'Start a shift', lede: msg || 'Count the cash in the drawer. That is what the shift starts with.', label: 'Cash in the drawer', button: 'Start the shift', quick: [0, 200, 500, 1000],

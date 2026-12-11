@@ -17,7 +17,7 @@
       });
     } catch (e) { /* no audio */ }
   }
-  var hhmm = function (iso) { return iso ? new Date(iso).toLocaleTimeString('en-GB', { timeZone: 'Africa/Cairo', hour: '2-digit', minute: '2-digit' }) : ''; };
+  var hhmm = function (iso) { return iso ? new Date(iso).toLocaleTimeString(window.RL || 'en-GB', { timeZone: 'Africa/Cairo', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }) : ''; };
   function when(o) {
     if (o.type === 'delivery') return 'Delivery' + (o.zone ? ' · ' + o.zone : '');
     if (o.table) return 'Table ' + (o.table.length < 2 ? '0' + o.table : o.table);
@@ -63,7 +63,7 @@
     fetch('/api/bar/orders', { method: 'POST', headers: { 'x-staff-key': key, 'Content-Type': 'application/json' }, body: JSON.stringify({ id: b.getAttribute('data-id'), status: b.getAttribute('data-to') }) })
       .then(function () { clearTimeout(timer); load(); });
   });
-  setInterval(function () { $('.js-bar-clock').textContent = new Date().toLocaleTimeString('en-GB', { timeZone: 'Africa/Cairo', hour: '2-digit', minute: '2-digit' }); }, 1000);
+  setInterval(function () { $('.js-bar-clock').textContent = new Date().toLocaleTimeString(window.RL || 'en-GB', { timeZone: 'Africa/Cairo', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }); }, 1000);
   /* ---------- Refill Card: scan, stamp, redeem ---------- */
   var rcb = $('.js-rcb'), video = $('.js-rc-video'), stream = null, scanT = null, cvs = document.createElement('canvas'), ctx = cvs.getContext('2d', { willReadFrequently: true }), current = null;
   function rcShow(c, msg) {
