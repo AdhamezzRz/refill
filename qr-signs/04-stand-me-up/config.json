@@ -1,0 +1,6 @@
+{
+  "tables": ["01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12"],
+  "sample": "07",
+  "order_url": "https://therefillcafe.com/order?table={table}",
+  "rate_url": "https://therefillcafe.com/rate?table={table}"
+}

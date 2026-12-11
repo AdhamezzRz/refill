@@ -1,6 +1,6 @@
 # Refill table QR signs
 
-Three designs, each a different object, built to work together across the café.
+Four designs, each a different object, built to work together across the café.
 All artwork is vector, set in Montserrat, Inter and Alexandria in the brand palette, with the faceless
 line-art founder drawn in Higgsfield. Every QR is machine-decoded before export.
 
@@ -9,6 +9,7 @@ line-art founder drawn in Higgsfield. Every QR is machine-decoded before export.
 | 01 | **The Arch** | Die-cut arch, **90 x 130 mm**, 4 mm matte cream acrylic (or 2 mm Dibond), standing in a light-oak block base **90 x 30 x 25 mm** with a 4 mm slot, 12 mm deep. | Front: **order**. Back: **rate**. | Window bench and pedestal tables. Small footprint, premium. |
 | 02 | **Don't Get Up.** | A-frame tent, **A6 per face (105 x 148 mm)**, 400 gsm uncoated card, soft-touch matte, scored and folded. | Front (plaster): **order**. Back (olive): **rate**. | Planter benches and shared tables. Readable from both sides. |
 | 03 | **The Refill-o-meter** | **100 mm round**, 4 mm espresso acrylic disc, UV print, in a round oak base **60 mm diameter** with a slot. | **Rate**, or order another. | Bar counter and pick-up point, where people wait. |
+| 04 | **Stand Me Up** | Cup-shaped white acrylic sign **116 x 168 mm** on a 4-layer saucer base (**150 x 62 mm**), **~19 cm** tall; **~32 cm** with the figure on the lid. Laser-cut, UV print. | Front: **order**. Pocket: **call staff** (no electronics). Back: **rate**. | Every table. The flagship. See [`04-stand-me-up/`](04-stand-me-up/README.md). |
 
 ## Files
 

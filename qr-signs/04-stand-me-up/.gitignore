@@ -1,0 +1,9 @@
+build/tables/*/html/
+build/tables/*/proof/
+!build/tables/07/proof/
+!build/tables/table-07/proof/
+tools/3d/node_modules/
+tools/3d/package*.json
+tools/3d/scene.json
+tools/3d/*.png
+tools/3d/out/

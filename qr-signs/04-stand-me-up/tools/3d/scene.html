@@ -1,0 +1,177 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>html,body{margin:0;background:#000;overflow:hidden}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script>
+</head><body>
+<script type="module">
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+const Q = new URLSearchParams(location.search);
+const STATE = Q.get('state') || 'rest';     // rest | called
+const CAM = Q.get('cam') || 'hero';
+const W = +(Q.get('w') || 1600), H = +(Q.get('h') || 1200);
+const D = await (await fetch('./scene.json')).json();
+const loadTex = (u) => new Promise(r => new THREE.TextureLoader().load(u, t => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; r(t); }));
+const TX = {
+  front: await loadTex('1-front-plate_FRONT.png'), reveal: await loadTex('2-backing_FRONT-reveal.png'),
+  back: await loadTex('3-backing_BACK-rate.png'), fig: await loadTex('4-figure_FRONT.png') };
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setSize(W, H); renderer.setPixelRatio(1);
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.VSMShadowMap;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(renderer), 0.04).texture;
+scene.environmentIntensity = 0.55;
+
+// ---------- backdrop: warm plaster wall gradient
+const bg = document.createElement('canvas'); bg.width = 4; bg.height = 512;
+{ const g = bg.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 512);
+  gr.addColorStop(0, '#cdbfae'); gr.addColorStop(.55, '#b9a690'); gr.addColorStop(1, '#8f7a63');
+  g.fillStyle = gr; g.fillRect(0, 0, 4, 512); }
+const bgT = new THREE.CanvasTexture(bg); bgT.colorSpace = THREE.SRGBColorSpace; scene.background = bgT;
+scene.fog = new THREE.Fog(0xa8957f, 1100, 3200);
+
+// ---------- table: walnut, procedural
+function woodTexture() {
+  const c = document.createElement('canvas'); c.width = 2048; c.height = 2048; const g = c.getContext('2d');
+  g.fillStyle = '#4b3121'; g.fillRect(0, 0, 2048, 2048);
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 900; i++) {
+    const y = rnd() * 2048, a = 0.03 + rnd() * 0.07, w = 1 + rnd() * 5, light = rnd() > .5;
+    g.strokeStyle = light ? `rgba(150,105,70,${a})` : `rgba(30,18,10,${a * 1.3})`; g.lineWidth = w; g.beginPath();
+    const f = 0.002 + rnd() * 0.004, ph = rnd() * 6, amp = 4 + rnd() * 18;
+    for (let x = 0; x <= 2048; x += 16) { const yy = y + Math.sin(x * f + ph) * amp + Math.sin(x * f * 3.1) * amp * .25; x ? g.lineTo(x, yy) : g.moveTo(x, yy); }
+    g.stroke();
+  }
+  for (let i = 0; i < 6; i++) { // a few knots / figure
+    const x = rnd() * 2048, y = rnd() * 2048; const gr = g.createRadialGradient(x, y, 2, x, y, 40 + rnd() * 60);
+    gr.addColorStop(0, 'rgba(25,14,8,.35)'); gr.addColorStop(1, 'rgba(25,14,8,0)'); g.fillStyle = gr; g.fillRect(x - 120, y - 120, 240, 240);
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 16;
+  return t;
+}
+const wood = woodTexture(); wood.repeat.set(7, 7);
+const table = new THREE.Mesh(new THREE.PlaneGeometry(9000, 9000),
+  new THREE.MeshPhysicalMaterial({ map: wood, roughness: 0.5, clearcoat: 0.35, clearcoatRoughness: 0.4, envMapIntensity: 0.35 }));
+table.rotation.x = -Math.PI / 2; table.rotation.z = 0.08; table.receiveShadow = true; scene.add(table);
+
+// ---------- materials
+const acrylic = new THREE.MeshPhysicalMaterial({ color: 0xfbfaf7, roughness: 0.16, clearcoat: 1, clearcoatRoughness: 0.06, sheen: 0.2 });
+const acrylicEdge = new THREE.MeshPhysicalMaterial({ color: 0xf2f1ec, roughness: 0.1, clearcoat: 1, clearcoatRoughness: 0.03 });
+const ink = (t, side = THREE.FrontSide) => new THREE.MeshStandardMaterial({ map: t, transparent: true, alphaTest: 0.02, roughness: 0.55,
+  side, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+
+// ---------- geometry helpers. map(x,y) -> shape-space [sx, sy]
+function shape(poly, map) {
+  const s = new THREE.Shape(poly.ext.map(p => new THREE.Vector2(...map(p))));
+  for (const h of poly.holes) s.holes.push(new THREE.Path(h.map(p => new THREE.Vector2(...map(p)))));
+  return s;
+}
+function solid(poly, map, depth) {
+  const g = new THREE.ExtrudeGeometry(shape(poly, map), { depth, bevelEnabled: false, curveSegments: 1 });
+  const m = new THREE.Mesh(g, [acrylic, acrylicEdge]); m.castShadow = m.receiveShadow = true; return m;
+}
+// printed face: uv from the part's own mm coordinates and the job's page frame
+function face(poly, map, unmap, job, tex, { back = false } = {}) {
+  const g = new THREE.ShapeGeometry(shape(poly, map), 1); const pos = g.attributes.position, uv = g.attributes.uv;
+  for (let i = 0; i < pos.count; i++) {
+    let [px, py] = unmap(pos.getX(i), pos.getY(i)); if (back) px = D.W - px;
+    uv.setXY(i, (px - job.x0) / job.w, 1 - (py - job.y0) / job.h);
+  }
+  const m = new THREE.Mesh(g, ink(tex, back ? THREE.BackSide : THREE.FrontSide)); m.receiveShadow = true; return m;
+}
+
+const sign = new THREE.Group(); scene.add(sign);
+const J = D.jobs;
+// plate coords (px,py) <-> shape space (X,Y) for the upright plate
+const pMap = ([x, y]) => [x - D.W / 2, 188 - y], pUn = (X, Y) => [X + D.W / 2, 188 - Y];
+const EX = STATE === 'exploded';
+const zB = EX ? -130 : 0, zA = EX ? 0 : 3;
+const B = solid(D.parts.backing, pMap, 3); B.position.z = zB; sign.add(B);
+const A = solid(D.parts.front, pMap, 5); A.position.z = zA; sign.add(A);
+let f;
+f = face(D.parts.front, pMap, pUn, J['1-front-plate_FRONT'], TX.front); f.position.z = zA + 5 + 0.02; sign.add(f);
+f = face(D.parts.backing, pMap, pUn, J['2-backing_FRONT-reveal'], TX.reveal); f.position.z = zB + 3 + 0.02; sign.add(f);
+f = face(D.parts.backing, pMap, pUn, J['3-backing_BACK-rate'], TX.back, { back: true }); f.position.z = zB - 0.02; sign.add(f);
+
+// figure: local coords (fx,fy)
+const [px0, , , py1] = D.plinth;
+let fMap, fUn, fz;
+if (STATE === 'called') {
+  const dx = D.stand_x + D.lid_x0 - D.W / 2 - px0;
+  fMap = ([x, y]) => [x + dx, 188 + (py1 - y)]; fUn = (X, Y) => [X - dx, py1 - (Y - 188)]; fz = 4 - 2.5;
+} else {
+  const [ox, oy] = D.fig_xy, lift = EX ? 0 : 0;
+  fMap = ([x, y]) => [x + ox - D.W / 2, 188 - (y + oy) + lift]; fUn = (X, Y) => [X - ox + D.W / 2, 188 - Y - oy + lift]; fz = EX ? 130 : 3;
+}
+const C = solid(D.parts.figure, fMap, 5); C.position.z = fz; sign.add(C);
+f = face(D.parts.figure, fMap, fUn, J['4-figure_FRONT'], TX.fig); f.position.z = fz + 5 + 0.02; sign.add(f);
+
+// lid (horizontal). lid coords (lx, ld): X = lx + lid_x0 - W/2, Z = ld - plate_y0. Shape sy = -Z
+const lMap = ([x, d]) => [x + D.lid_x0 - D.W / 2, -(d - D.plate_y0)];
+const L = solid(D.parts.lid, lMap, 5); L.rotation.x = -Math.PI / 2; L.position.y = EX ? 262 : 188; sign.add(L);
+
+// base: 4 layers. base coords (bx, bd): X = bx - BASE_W/2, Z = bd - (BASE_D/2 - 4)
+const bMap = ([x, d]) => [x - D.BASE_W / 2, -(d - (D.BASE_D / 2 - 4))];
+for (let i = 0; i < 4; i++) {
+  const m = solid(i >= 2 ? D.parts.base_top : D.parts.base, bMap, 5); m.rotation.x = -Math.PI / 2;
+  m.position.y = 5 * i + (EX ? i * 16 - 70 : 0); sign.add(m);
+}
+if (EX) sign.position.y = 85;
+
+// ---------- props: a ceramic flat white in espresso glaze on a saucer
+function cup() {
+  const g = new THREE.Group();
+  const glaze = new THREE.MeshPhysicalMaterial({ color: 0x352317, roughness: 0.28, clearcoat: 1, clearcoatRoughness: 0.12 });
+  const inside = new THREE.MeshPhysicalMaterial({ color: 0xf3efe6, roughness: 0.3, clearcoat: 1, side: THREE.DoubleSide });
+  const sp = [[0, 0], [62, 0], [70, 4], [72, 8], [70, 9], [40, 5], [0, 5]].map(([x, y]) => new THREE.Vector2(x, y));
+  const saucer = new THREE.Mesh(new THREE.LatheGeometry(sp, 96), glaze); saucer.castShadow = saucer.receiveShadow = true; g.add(saucer);
+  const cp = []; for (let i = 0; i <= 24; i++) { const t = i / 24; cp.push(new THREE.Vector2(28 + 16 * Math.sin(t * Math.PI / 2) ** 0.8, 5 + t * 52)); }
+  const body = new THREE.Mesh(new THREE.LatheGeometry(cp, 96), glaze); body.castShadow = true; g.add(body);
+  const bot = new THREE.Mesh(new THREE.CircleGeometry(28, 64), glaze); bot.rotation.x = -Math.PI / 2; bot.position.y = 5; g.add(bot);
+  const ip = cp.map(v => new THREE.Vector2(v.x - 3, v.y)); const inner = new THREE.Mesh(new THREE.LatheGeometry(ip, 96), inside); g.add(inner);
+  // the coffee: latte surface with a soft rosetta-ish swirl
+  const lc = document.createElement('canvas'); lc.width = lc.height = 512; const x = lc.getContext('2d');
+  x.fillStyle = '#8a5a35'; x.fillRect(0, 0, 512, 512);
+  const gr = x.createRadialGradient(256, 256, 20, 256, 256, 256); gr.addColorStop(0, '#f3e6d2'); gr.addColorStop(.45, '#e8d2b4'); gr.addColorStop(.62, '#a0693d'); gr.addColorStop(1, '#7a4a28');
+  x.fillStyle = gr; x.fillRect(0, 0, 512, 512);
+  x.strokeStyle = 'rgba(122,74,40,.55)'; x.lineWidth = 9; for (let k = 0; k < 5; k++) { x.beginPath(); x.arc(256, 300 - k * 30, 70 - k * 9, Math.PI * 1.08, Math.PI * 1.92); x.stroke(); }
+  const lt = new THREE.CanvasTexture(lc); lt.colorSpace = THREE.SRGBColorSpace;
+  const latte = new THREE.Mesh(new THREE.CircleGeometry(40, 64), new THREE.MeshPhysicalMaterial({ map: lt, roughness: 0.5, clearcoat: .3 }));
+  latte.rotation.x = -Math.PI / 2; latte.position.y = 50; g.add(latte);
+  const handle = new THREE.Mesh(new THREE.TorusGeometry(13, 4.2, 20, 48, Math.PI * 1.1), glaze);
+  handle.position.set(45, 34, 0); handle.rotation.z = -Math.PI * 0.55; handle.castShadow = true; g.add(handle);
+  return g;
+}
+if (!EX) { const c = cup(); c.position.set(215, 0, -95); c.rotation.y = -0.6; scene.add(c); }
+
+// ---------- light
+scene.add(new THREE.HemisphereLight(0xfff4e6, 0x3a2a1c, 0.55));
+const key = new THREE.DirectionalLight(0xfff1df, 2.6);
+key.position.set(-380, 620, 420); key.castShadow = true;
+key.shadow.mapSize.set(4096, 4096); key.shadow.radius = 9; key.shadow.blurSamples = 24; key.shadow.bias = -0.0004; key.shadow.normalBias = 0.6;
+Object.assign(key.shadow.camera, { left: -420, right: 420, top: 420, bottom: -420, near: 10, far: 2000 }); scene.add(key);
+const rim = new THREE.DirectionalLight(0xffe2c4, 1.1); rim.position.set(420, 300, -500); scene.add(rim);
+
+// ---------- cameras
+const cam = new THREE.PerspectiveCamera(26, W / H, 5, 5000);
+const CAMS = {
+  hero:    { p: [-290, 185, 620], t: [30, 100, 0] },
+  front:   { p: [0, 120, 760], t: [0, 108, 0], fov: 22 },
+  back:    { p: [330, 230, -560], t: [0, 100, 0] },
+  heroUp:  { p: [-330, 250, 800], t: [30, 158, 0] },
+  lid:     { p: [-230, 300, 400], t: [-5, 248, 0], fov: 26 },
+  pocket:  { p: [-120, 170, 330], t: [-14, 110, 0], fov: 24 },
+  exploded:{ p: [-600, 560, 520], t: [0, 175, 0], fov: 32 },
+};
+const c = CAMS[CAM]; cam.position.set(...c.p); cam.lookAt(...c.t); if (c.fov) { cam.fov = c.fov; cam.updateProjectionMatrix(); }
+if (EX) { scene.background = new THREE.Color(0xd8cdbf); scene.fog = null; table.material = new THREE.ShadowMaterial({ opacity: 0.22 }); }
+renderer.render(scene, cam);
+window.__done = true;
+</script></body></html>
