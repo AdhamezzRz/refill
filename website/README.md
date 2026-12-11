@@ -510,6 +510,45 @@ the till's top bar, the bar screen's header, the pickup page) and the screen rel
   strings the dictionary does not have yet. Anything missing simply shows in English.
 - What you type stays as you typed it: names, notes, menu items you add in English.
 
+## Foodics (`/admin` → Foodics)
+
+If the café runs Foodics, every paid website order can go into Foodics by itself: it shows on the Foodics
+cashier and kitchen screens and counts in the Foodics reports. When the kitchen marks it done in Foodics, the
+order turns ready on the bar screen and on the customer's pickup page.
+
+It stays off until Foodics gives REFILL a developer app:
+
+1. Email **support@foodics.com** and ask for an API (developer) app for your business. Ask for these scopes:
+   `general.read`, `orders.limited.create`, `orders.limited.pay`, and `customers.write` (to save the customer's
+   name and phone). Give them these two addresses (also shown, with copy buttons, in `/admin` → Foodics):
+   - Redirect: `https://therefillcafe.com/api/foodics/callback`
+   - Webhook: `https://therefillcafe.com/api/foodics/webhook/<key>` (the key is made by the site; copy it from the panel)
+2. In Hostinger → Node.js → Environment variables add `FOODICS_CLIENT_ID` and `FOODICS_CLIENT_SECRET` from the
+   app Foodics sends, and `FOODICS_ENV=live` (leave it out, or `sandbox`, to try it on a Foodics test account first).
+   Restart the app.
+3. In `/admin` → Foodics press **Connect to Foodics**, sign in at Foodics and allow REFILL.
+4. Pick the branch, then the payment method (press **Make “REFILL website” in Foodics** if there isn't one) and, if you want,
+   a Foodics charge for delivery.
+5. **Menu**: each item, in each size and hot or iced, needs a Foodics product, and each extra a modifier option.
+   Same names match by themselves (**Match by name**); choose the rest from the lists.
+6. Switch on **Send website orders to Foodics**. **Send till orders too** is only for when `/pos` is your café
+   till and you want Foodics to see each sale.
+
+What happens to an order:
+- It is sent as paid in full (tips included), pickup, delivery or dine-in, with the REFILL order number, the
+  customer's name and phone, notes and the pickup time. Prices follow the Foodics VAT setting.
+- An order with an item that isn't matched waits in **Orders sent** and goes by itself as soon as you match it.
+- If Foodics is busy or down, it tries again a few times. If Foodics may have got it but didn't answer, it is
+  **not** sent again by itself: look for “REFILL #…” in Foodics, then press **Send again** only if it isn't there.
+- If Foodics signs REFILL out (for example the access was removed), sending stops, the panel says so, and the
+  orders wait until you connect again.
+- Only the access token is kept, in `data/foodics.json`; the backup holds the matches, not the token.
+  **Disconnect** forgets it and asks Foodics to cancel it.
+
+Limits: Foodics decides who gets API access, and access in Egypt has not been confirmed with them. This was
+tested against a stand-in Foodics server built from the Foodics API v5 documentation, not a real Foodics account,
+so check the first few orders by hand.
+
 ## Apple Wallet and the Refill Card
 
 - **Order ticket in Apple Wallet.** After paying, the order page offers "Add to Apple Wallet". The pass

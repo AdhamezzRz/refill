@@ -89,10 +89,11 @@
 
   /* ---------- router ---------- */
   let timer = null, current = '';
-  const NAMES = ['today', 'orders', 'menu', 'offers', 'customers', 'stock', 'shifts', 'attendance', 'salaries', 'reports', 'cards', 'settings', 'api', 'team'], TITLE = { account: 'Your account' };
+  const NAMES = ['today', 'orders', 'menu', 'offers', 'customers', 'stock', 'shifts', 'attendance', 'salaries', 'reports', 'cards', 'settings', 'api', 'foodics', 'team'], TITLE = { account: 'Your account' };
+  const NEEDS = { foodics: 'api' };   // a page that opens with another page's permission
   async function route() {
     if (!RA.me) return;
-    const open = NAMES.filter(n => RA.can(n)).concat('account'), want = location.hash.slice(1).split('/')[0];
+    const open = NAMES.filter(n => RA.can(NEEDS[n] || n)).concat('account'), want = location.hash.slice(1).split('/')[0];
     const name = open.includes(want) ? want : open[0];
     clearInterval(timer); timer = null; current = name;
     if (!$('.js-drawer').hidden) closeDrawer(); closeModal();
@@ -349,7 +350,7 @@
       const d = await api('settings'); if (current !== 'settings') return;
       const s = d.settings, st = d.status, sw = (name, on, label) => `<label class="sw"><input type="checkbox" data-set="${name}"${on ? ' checked' : ''}><i></i><span>${label}</span></label>`;
       const ok = (v, yes, no) => `<span class="pill pill--${v ? 'good' : 'warn'}">${v ? yes : no}</span>`;
-      const TYPE = { menu: 'Menu', settings: 'Settings', order: 'Order', card: 'Refill Card', 'sign-in': 'Sign-in', people: 'People' };
+      const TYPE = { menu: 'Menu', settings: 'Settings', order: 'Order', card: 'Refill Card', 'sign-in': 'Sign-in', people: 'People', foodics: 'Foodics' };
       view.innerHTML = `<header class="head"><div><h1>Settings</h1><p>Changes here are saved straight away.</p></div></header>
         <section class="card"><div class="card__h"><h2>The café</h2></div><div class="card__b">
           <div class="set"><div><b>The café is open</b><p>Off: the website says “Opening soon” and takes no orders. On: it shows your hours and, during them, takes orders.</p></div><div>${sw('launched', s.launched, s.launched ? 'Open' : 'Opening soon')}</div></div>
@@ -388,7 +389,7 @@
     if (!s.signedIn || !s.user) return RA.gate('login');
     RA.me = s.user;
     if (s.user.mustChange) return RA.gate('change');
-    $$('.js-nav a').forEach(a => { a.hidden = !RA.can(a.dataset.view); });
+    $$('.js-nav a').forEach(a => { a.hidden = !RA.can(NEEDS[a.dataset.view] || a.dataset.view); });
     $$('.js-me-name').forEach(e => { e.textContent = s.user.name; }); $$('.js-me-role').forEach(e => { e.textContent = RA.ROLE[s.user.role] || s.user.role; });
     $$('.js-me-initials').forEach(e => { e.textContent = s.user.name.split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase(); });
     $('.js-gate').hidden = true; $('.js-app').hidden = false; route();

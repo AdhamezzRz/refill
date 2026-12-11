@@ -28,6 +28,7 @@ const api = require('./api'); api.connect({ orders, till, stock, customers }); a
 const attendance = require('./attendance'); attendance.connect({ sales: reports.salesBetween }); admin.extend('clock', attendance.clock); admin.extend('attendance', { ...attendance.admin, backup: attendance.backup });
 const salaries = require('./salaries'); salaries.connect(attendance.forPay); attendance.connect({ pay: { hour: salaries.hourOf, type: salaries.typeOf, set: salaries.setHour } });
 admin.extend('salaries', { ...salaries.admin, backup: salaries.backup }); admin.extend('payslips', salaries.mine);
+const foodics = require('./foodics'); foodics.connect({ orders }); admin.extend('foodics', foodics.admin);
 
 const PUB = path.join(__dirname, 'public');
 const PORT = Number(process.env.PORT) || 3000;
@@ -157,6 +158,7 @@ const server = http.createServer((req, res) => {
 
   if (p === '/api/rate') return req.method === 'POST' ? rate(req, res) : text(res, 405, 'Method not allowed', { Allow: 'POST' });
   if (api.handle(req, res, p, url)) return;
+  if (p.startsWith('/api/foodics/') && foodics.handle(req, res, p, url)) return;
   if (orders.handle(req, res, p, url)) return;
   if (offers.handle(req, res, p)) return;
   if (gifts.handle(req, res, p, url)) return;
