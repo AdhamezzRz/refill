@@ -25,7 +25,7 @@ till.connect({ orders, wallet, admin, customers }); admin.extend('pos', till.pos
 const stock = require('./stock'); stock.connect(orders); admin.extend('stock', stock.admin);
 const reports = require('./reports'); reports.connect({ orders, stock, till }); admin.extend('sales', reports.admin);
 const api = require('./api'); api.connect({ orders, till, stock, customers }); admin.extend('api', api.admin);
-const attendance = require('./attendance'); admin.extend('clock', attendance.clock); admin.extend('attendance', { ...attendance.admin, backup: attendance.backup });
+const attendance = require('./attendance'); attendance.connect({ sales: reports.salesBetween }); admin.extend('clock', attendance.clock); admin.extend('attendance', { ...attendance.admin, backup: attendance.backup });
 
 const PUB = path.join(__dirname, 'public');
 const PORT = Number(process.env.PORT) || 3000;

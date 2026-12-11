@@ -457,8 +457,13 @@ The team clocks in and out on their own phone, with their fingerprint or Face ID
   phones “verified” can also mean the phone's PIN instead of the fingerprint. A passkey kept in iCloud
   Keychain or Google Password Manager also works on that person's other devices (the Phones tab says
   so); those devices still have to be at the café.
+- **Pay and labour cost (owners only).** Set each person's pay per hour in Schedule → the person.
+  Timesheets then show each person's pay for the period (overtime past the plan at ×1.35 by default,
+  set in Setup; Egyptian labour law asks at least ×1.35 by day and ×1.7 at night), the total labour
+  cost, net sales (before VAT, website and till) and labour as a share of sales. The CSV adds the pay
+  columns for owners. Managers and accountants never see pay.
 - Permission: “Attendance” (managers and accountants by default). Everyone signed in can use `/clock`.
-  The backup includes settings, plans, clock-ins and the phone list (no keys).
+  The backup includes settings, plans, pay rates, clock-ins and the phone list (no keys).
 
 ## Apple Wallet and the Refill Card
 

@@ -15,6 +15,19 @@
   const metres = m => m == null ? '' : m >= 1000 ? (m / 1000).toFixed(1) + ' km' : Math.round(m) + ' m';
   const initials = n => String(n || '?').split(' ').map(x => x[0]).join('').slice(0, 2).toUpperCase();
   const range = () => RA.rangeOf(R);
+  const egp = n => RA.egp(Math.round(n || 0)) + ' EGP';
+  const payRow = id => D.pay && D.pay.rows.find(r => r.id === id);
+  /* "Sat–Thu 08:00–16:00 · Fri 12:00–20:00": next days with the same hours, grouped */
+  function planText(s) {
+    const out = []; let run = null;
+    for (const d of WEEK) {
+      const v = s.days[d], k = v ? v.from + '–' + v.to : '';
+      if (run && run.k === k && k) { run.to = d; continue; }
+      if (run && run.k) out.push(run); run = { k, from: d, to: d };
+    }
+    if (run && run.k) out.push(run);
+    return out.map(r => `${WD[r.from]}${r.to !== r.from ? '–' + WD[r.to] : ''} ${r.k}`).join(' · ');
+  }
   const SW = (cls, on, label) => `<label class="sw"><input type="checkbox" class="${cls}"${on ? ' checked' : ''}><i></i>${label}</label>`;
 
   async function load() {
@@ -129,16 +142,21 @@
     const rows = D.sheet;
     if (!rows.length) return '<p class="empty"><b>No team yet</b>Add people in People first.</p>';
     const all = rows.reduce((a, r) => { for (const k in r.totals) a[k] = (a[k] || 0) + r.totals[k]; return a; }, {});
+    const pay = D.pay;
     return `<p class="hint at-sub">${esc(RA.rangeText(D.from, D.to))} · late means more than ${D.settings.grace} min after the planned start. Click a person for each day, and to fix a forgotten clock-out.</p>
-      <div class="scroll"><table class="tbl at-sheet"><thead><tr><th>Person</th><th class="r">Hours</th><th class="r hide-s">Planned</th><th class="r hide-s">Days</th><th class="r">Late</th><th class="r hide-s">Left early</th><th class="r hide-s">Overtime</th><th class="r">Absent</th><th class="r hide-s">To fix</th></tr></thead><tbody>
+      ${pay ? `<div class="at-pay"><div><span class="lbl">Labour cost</span><b class="num">${egp(pay.total)}</b><small>Hours × each person’s pay, overtime at ×${pay.otRate}</small></div>
+        <div><span class="lbl">Sales, before VAT</span><b class="num">${pay.sales ? egp(pay.sales.net) : '–'}</b><small>${pay.sales ? plural(pay.sales.orders, 'paid order') : ''} · website and till</small></div>
+        <div class="${pay.share > 35 ? 'is-high' : ''}"><span class="lbl">Labour as a share of sales</span><b class="num">${pay.share != null ? pay.share.toLocaleString('en-US', { maximumFractionDigits: 1 }) + '%' : '–'}</b><small>Cafés usually aim for 25–35%</small></div></div>
+        ${pay.missing.length ? `<p class="note note--warn at-note"><b>No pay set for ${esc(pay.missing.join(', '))}.</b> Their hours count as 0 EGP. Set it in Schedule → the person.</p>` : ''}` : ''}
+      <div class="scroll"><table class="tbl at-sheet"><thead><tr><th>Person</th><th class="r">Hours</th><th class="r hide-s">Planned</th><th class="r hide-s">Days</th><th class="r">Late</th><th class="r hide-s">Left early</th><th class="r hide-s">Overtime</th><th class="r">Absent</th><th class="r hide-s">To fix</th>${pay ? '<th class="r">Pay</th>' : ''}</tr></thead><tbody>
       ${rows.map(r => { const t = r.totals; return `<tr class="go${r.off ? ' is-off' : ''}" data-person="${esc(r.id)}" tabindex="0"><td><div class="who who--row"><i class="av">${esc(initials(r.name))}</i><span><b>${esc(r.name)}</b><small>${esc(RA.ROLE[r.role] || (r.role === 'gone' ? 'Left the team' : r.role))}</small></span></div></td>
         <td class="r num"><b>${hrs(t.minutes)}</b></td><td class="r num hide-s">${t.planned ? hrs(t.planned) : '<span class="hint">–</span>'}</td><td class="r num hide-s">${t.days}</td>
         <td class="r">${t.late ? `<span class="pill pill--warn">${t.late}×</span><small class="num">${dur(t.lateMin)}</small>` : '<span class="hint">0</span>'}</td>
         <td class="r hide-s">${t.early ? `<span class="num">${t.early}×</span><small class="num">${dur(t.earlyMin)}</small>` : '<span class="hint">0</span>'}</td>
         <td class="r num hide-s">${t.over ? dur(t.over) : '<span class="hint">–</span>'}</td>
         <td class="r">${t.absent ? `<span class="pill pill--bad">${t.absent}</span>` : '<span class="hint">0</span>'}</td>
-        <td class="r hide-s">${t.missing ? `<span class="pill pill--warn" data-tip="A clock-in without a clock-out|Open the person and add the time they left.">${t.missing}</span>` : '<span class="hint">–</span>'}</td></tr>`; }).join('')}
-      </tbody><tfoot><tr><td><b>Everyone</b></td><td class="r num"><b>${hrs(all.minutes)}</b></td><td class="r num hide-s">${hrs(all.planned)}</td><td class="r num hide-s">${all.days}</td><td class="r num">${all.late}</td><td class="r num hide-s">${all.early}</td><td class="r num hide-s">${dur(all.over)}</td><td class="r num">${all.absent}</td><td class="r num hide-s">${all.missing}</td></tr></tfoot></table></div>`;
+        <td class="r hide-s">${t.missing ? `<span class="pill pill--warn" data-tip="A clock-in without a clock-out|Open the person and add the time they left.">${t.missing}</span>` : '<span class="hint">–</span>'}</td>${pay ? `<td class="r num">${payRow(r.id) && payRow(r.id).hour ? `<b>${egp(payRow(r.id).pay)}</b><small>${payRow(r.id).hour} EGP/h</small>` : '<span class="hint">No rate</span>'}</td>` : ''}</tr>`; }).join('')}
+      </tbody><tfoot><tr><td><b>Everyone</b></td><td class="r num"><b>${hrs(all.minutes)}</b></td><td class="r num hide-s">${hrs(all.planned)}</td><td class="r num hide-s">${all.days}</td><td class="r num">${all.late}</td><td class="r num hide-s">${all.early}</td><td class="r num hide-s">${dur(all.over)}</td><td class="r num">${all.absent}</td><td class="r num hide-s">${all.missing}</td>${pay ? `<td class="r num"><b>${egp(pay.total)}</b></td>` : ''}</tr></tfoot></table></div>`;
   }
   function person(id) {
     openId = id;
@@ -150,7 +168,8 @@
     const panel = drawer(`<div class="drawer__h"><div class="who"><i class="av">${esc(initials(r.name))}</i><div><h2>${esc(r.name)}</h2><p>${esc(RA.rangeText(D.from, D.to))}${b && b.in ? ` · <b class="at-in">in since ${esc(time(b.since))}</b>` : ''}</p></div></div><button class="icon js-x" type="button" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
       <div class="drawer__b">
         <div class="at-mini"><div><span class="lbl">Worked</span><b class="num">${dur(t.minutes)}</b></div><div><span class="lbl">Planned</span><b class="num">${t.planned ? dur(t.planned) : '–'}</b></div><div><span class="lbl">Late</span><b class="num">${t.late}${t.lateMin ? `<small> · ${dur(t.lateMin)}</small>` : ''}</b></div><div><span class="lbl">Absent</span><b class="num">${t.absent}</b></div></div>
-        <p class="hint">${sched ? 'Plan: ' + esc(WEEK.filter(d => sched.days[d]).map(d => `${WD[d]} ${sched.days[d].from}–${sched.days[d].to}`).join(' · ') || 'no fixed days') : 'No weekly plan yet, so nobody is counted late or absent. Add one in Schedule.'}</p>
+        ${payRow(id) && payRow(id).hour ? `<p class="at-paid">Pay for this period <b class="num">${egp(payRow(id).pay)}</b><small>${payRow(id).hour} EGP an hour${payRow(id).overPay ? ` · overtime ${egp(payRow(id).overPay)}` : ''}${t.missing ? ' · forgotten clock-outs count 0 until fixed' : ''}</small></p>` : ''}
+        <p class="hint">${sched ? 'Plan: ' + esc(planText(sched) || 'no fixed days') : 'No weekly plan yet, so nobody is counted late or absent. Add one in Schedule.'}</p>
         ${days.length ? `<ul class="at-days">${days.map(d => `<li class="${d.absent ? 'is-absent' : d.missing ? 'is-fix' : ''}"><div class="at-day"><b>${esc(dayShort(d.day))}</b><small>${d.plan ? `Plan ${d.plan.from}–${d.plan.to}` : d.extra ? 'Not a planned day' : ''}</small></div>
           <div class="at-ss">${d.sessions.length ? d.sessions.map(s => `<span class="at-s">${pv(s.in)}<i>→</i>${s.open ? '<span class="at-pt is-open">now</span>' : pv(s.out)}<em class="num">${s.minutes ? dur(s.minutes) : ''}</em></span>`).join('') : `<span class="hint">${d.absent ? 'Absent' : d.waiting ? 'Not in yet' : ''}</span>`}</div>
           <div class="at-tags">${d.late ? `<span class="pill pill--warn">${dur(d.late)} late</span>` : ''}${d.early ? `<span class="pill pill--warn">left ${dur(d.early)} early</span>` : ''}${d.over ? `<span class="pill pill--good">+${dur(d.over)}</span>` : ''}${d.missing ? '<span class="pill pill--bad">no clock-out</span>' : ''}${d.absent ? '<span class="pill pill--bad">absent</span>' : ''}</div></li>`).join('')}</ul>` : '<p class="empty"><b>Nothing in this period</b></p>'}
@@ -205,7 +224,8 @@
     const p = D.people.find(x => x.id === uid), s = D.schedules[uid] || { days: {} };
     const b = modal(`<h2>${esc(p.name)}’s week</h2><p>Tick the days they work and write the hours. A shift past midnight is fine (18:00 to 02:00).</p>
       <div class="modal__body"><div class="at-week">${WEEK.map(d => { const v = s.days[d]; return `<div class="at-wd" data-d="${d}">${SW('js-w-on', !!v, WDL[d])}<input class="input js-w-from" type="time" value="${v ? esc(v.from) : '09:00'}" aria-label="${WDL[d]} from"${v ? '' : ' disabled'}><span>to</span><input class="input js-w-to" type="time" value="${v ? esc(v.to) : '17:00'}" aria-label="${WDL[d]} to"${v ? '' : ' disabled'}></div>`; }).join('')}</div>
-        <button class="link js-w-copy" type="button">Use the first ticked day’s hours for every ticked day</button></div>
+        <button class="link js-w-copy" type="button">Use the first ticked day’s hours for every ticked day</button>
+        ${D.owner ? `<label class="field at-rate"><span>Pay per hour</span><div class="at-unit"><input class="input num js-w-rate" type="number" min="0" step="0.5" inputmode="decimal" value="${(payRow(uid) || {}).hour || ''}" placeholder="45"><i>EGP</i></div><small>Only owners see this. Used for labour cost in Timesheets and the CSV.</small></label>` : ''}</div>
       <div class="modal__f">${D.schedules[uid] ? '<button class="btn btn--ghost js-w-clear" type="button" style="margin-right:auto">No fixed days</button>' : ''}<button class="btn btn--ghost js-w-x" type="button">Cancel</button><button class="btn js-w-go" type="button">Save the week</button></div>`);
     b.onchange = e => { const row = e.target.closest('.at-wd'); if (row && e.target.matches('.js-w-on')) row.querySelectorAll('input[type=time]').forEach(i => { i.disabled = !e.target.checked; }); };
     b.onclick = async e => {
@@ -216,7 +236,11 @@
       }
       const clear = e.target.closest('.js-w-clear'); if (!clear && !e.target.closest('.js-w-go')) return;
       const days = {}; if (!clear) b.querySelectorAll('.at-wd').forEach(r => { if ($('.js-w-on', r).checked) days[r.dataset.d] = { from: $('.js-w-from', r).value, to: $('.js-w-to', r).value }; });
-      try { await send({ schedule: { uid, days } }, 'Saved'); closeModal(); } catch (x) { oops(x); }
+      try {
+        const rt = $('.js-w-rate', b);
+        if (rt && String(rt.value) !== String((payRow(uid) || {}).hour || '')) await send({ rate: { uid, hour: rt.value } });
+        await send({ schedule: { uid, days } }, 'Saved'); closeModal();
+      } catch (x) { oops(x); }
     };
   }
 
@@ -251,6 +275,7 @@
           <label class="field"><span>Distance from the café</span><div class="at-unit"><input class="input num js-s-radius" type="number" min="20" max="1000" step="5" value="${s.radius}"><i>m</i></div><small>100 m covers the café, the terrace and the parking.</small></label>
           <label class="field"><span>Position must be sure to</span><div class="at-unit"><input class="input num js-s-acc" type="number" min="10" max="200" step="5" value="${s.accuracy}"><i>m</i></div><small>A phone indoors is usually sure to 5–30 m. Less trusting = smaller number.</small></label>
           <label class="field"><span>Grace before “late”</span><div class="at-unit"><input class="input num js-s-grace" type="number" min="0" max="60" value="${s.grace}"><i>min</i></div><small>Coming in this many minutes after the plan still counts as on time.</small></label>
+          ${D.owner ? `<label class="field"><span>Overtime is paid at</span><div class="at-unit"><input class="input num js-s-ot" type="number" min="1" max="3" step="0.05" value="${s.otRate}"><i>× pay</i></div><small>For minutes past the planned shift. Egyptian labour law: at least ×1.35 by day, ×1.7 at night.</small></label>` : ''}
           <label class="field"><span>Forgotten clock-out closes after</span><div class="at-unit"><input class="input num js-s-auto" type="number" min="4" max="24" value="${s.autoClose}"><i>hours</i></div><small>Then it shows as “no clock-out” for you to fix, and they can clock in again.</small></label>
         </div></section>
       <section class="at-set__sec"><h3>Extra safety</h3>
@@ -294,7 +319,7 @@
       const lat = $('.js-s-lat').value.trim(), lng = $('.js-s-lng').value.trim();
       try {
         document.activeElement && document.activeElement.blur();
-        await send({ settings: { on: $('.js-s-on').checked, lat: lat === '' ? '' : lat, lng: lng === '' ? '' : lng, radius: $('.js-s-radius').value, accuracy: $('.js-s-acc').value, grace: $('.js-s-grace').value, autoClose: $('.js-s-auto').value, approve: $('.js-s-approve').checked, wifi: $('.js-s-wifi').checked } }, 'Saved');
+        await send({ settings: { on: $('.js-s-on').checked, lat: lat === '' ? '' : lat, lng: lng === '' ? '' : lng, radius: $('.js-s-radius').value, accuracy: $('.js-s-acc').value, grace: $('.js-s-grace').value, autoClose: $('.js-s-auto').value, approve: $('.js-s-approve').checked, wifi: $('.js-s-wifi').checked, ...($('.js-s-ot') ? { otRate: $('.js-s-ot').value } : {}) } }, 'Saved');
       } catch (x) { oops(x); b.disabled = false; }
     };
   }

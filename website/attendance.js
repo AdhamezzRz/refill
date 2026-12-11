@@ -51,12 +51,15 @@ const isDay = s => /^\d{4}-\d{2}-\d{2}$/.test(String(s || '')) && !isNaN(Date.pa
 const hm = m => String(Math.floor(((m % 1440) + 1440) % 1440 / 60)).padStart(2, '0') + ':' + String(((m % 60) + 60) % 60).padStart(2, '0');
 
 /* ---------- the data ---------- */
-const DEFAULTS = () => ({ on: true, lat: null, lng: null, radius: 100, accuracy: 60, approve: true, wifi: false, ips: [], grace: 10, autoClose: 16, since: '' });
+const DEFAULTS = () => ({ on: true, lat: null, lng: null, radius: 100, accuracy: 60, approve: true, wifi: false, ips: [], grace: 10, autoClose: 16, since: '', otRate: 1.35 });
 let db = store.read(FILE, null);
 if (!db || typeof db !== 'object') db = {};
 db.settings = { ...DEFAULTS(), ...(db.settings || {}) };
 for (const k of ['creds', 'punches', 'tries']) if (!Array.isArray(db[k])) db[k] = [];
 if (!db.schedules || typeof db.schedules !== 'object') db.schedules = {};
+if (!db.rates || typeof db.rates !== 'object') db.rates = {};   // pay per hour, by person: only owners see or set it
+let salesOf = null;
+const connect = ({ sales }) => { salesOf = sales; };
 const save = () => store.write(FILE, db);
 const S = () => db.settings;
 const ready = () => S().on && S().lat != null && S().lng != null;
@@ -157,6 +160,8 @@ function challenge(uid, kind) {
   const now = Date.now();
   for (const [c, v] of challenges) if (v.exp < now) challenges.delete(c);
   if (challenges.size > 2000) challenges.clear();
+  const open = [...challenges].filter(([, v]) => v.uid === uid);   // one person keeps at most 10 waiting, so nobody can push out the others'
+  for (const [k] of open.slice(0, Math.max(0, open.length - 9))) challenges.delete(k);
   const c = b64u(crypto.randomBytes(32)); challenges.set(c, { uid, kind, exp: now + 120000 }); return c;
 }
 function client(cdj, type, uid, kind, req) {
@@ -364,6 +369,7 @@ function saveSettings(x, me, req) {
   if ('accuracy' in x) out.accuracy = num(x.accuracy, 10, 200, 'The accuracy goes from 10 to 200 metres.');
   if ('grace' in x) out.grace = num(x.grace, 0, 60, 'Minutes of grace go from 0 to 60.');
   if ('autoClose' in x) out.autoClose = num(x.autoClose, 4, 24, 'A shift left open closes itself after 4 to 24 hours.');
+  if ('otRate' in x) { const n = Number(x.otRate); if (!isFinite(n) || n < 1 || n > 3) throw fail('Overtime is paid at 1 to 3 times the hourly rate.'); out.otRate = Math.round(n * 100) / 100; }
   if ('approve' in x) out.approve = !!x.approve;
   if ('wifi' in x) out.wifi = !!x.wifi;
   if (Array.isArray(x.ips)) out.ips = [...new Set(x.ips.map(i => str(i, 45)).filter(i => /^[0-9a-f:.]{3,45}$/i.test(i)))].slice(0, 6);
@@ -377,6 +383,7 @@ function saveSettings(x, me, req) {
   if (was.radius !== out.radius) lines.push(`Clock-in distance: ${was.radius} m → ${out.radius} m`);
   if (was.accuracy !== out.accuracy) lines.push(`Position must be sure to ${out.accuracy} m`);
   if (was.grace !== out.grace) lines.push(`Grace before “late”: ${out.grace} minutes`);
+  if (was.otRate !== out.otRate) lines.push(`Overtime paid at ×${out.otRate}`);
   if (was.approve !== out.approve) lines.push(out.approve ? 'New phones need a manager\'s OK' : 'New phones work at once');
   if (was.wifi !== out.wifi) lines.push(out.wifi ? 'Clocking in only on the café Wi-Fi' : 'Clocking in on any network');
   if (JSON.stringify(was.ips) !== JSON.stringify(out.ips)) lines.push(`Café networks: ${out.ips.length}`);
@@ -441,15 +448,35 @@ function board(now = Date.now()) {
   const tries = db.tries.filter(x => wall(Date.parse(x.at)).day === t).map(tryView);
   return { rows, today: todays, tries, recentTries: db.tries.slice(0, 40).map(tryView) };
 }
-function csvRows(from, to) {
-  const rows = [['Person', 'Day', 'Planned from', 'Planned to', 'Clock in', 'Clock out', 'Hours', 'Late (min)', 'Left early (min)', 'Overtime (min)', 'Note']];
+/* ---------- pay: hours × the person's rate, overtime (past the plan) at ×otRate. Owners only. ---------- */
+const rateOf = uid => (db.rates[uid] && db.rates[uid].hour) || 0;
+const payOf = (uid, worked, over) => { const h = rateOf(uid); return h ? r2(h * (worked - over) / 60 + h * S().otRate * over / 60) : 0; };
+function payView(sheet, from, to) {
+  const rows = sheet.map(p => ({ id: p.id, hour: rateOf(p.id), pay: payOf(p.id, p.totals.minutes, p.totals.over), overPay: rateOf(p.id) ? r2(rateOf(p.id) * S().otRate * p.totals.over / 60) : 0 }));
+  const total = r2(rows.reduce((n, r) => n + r.pay, 0)), s = salesOf ? salesOf(from, to) : null;
+  return { otRate: S().otRate, rows, total, missing: sheet.filter(p => p.totals.minutes && !rateOf(p.id)).map(p => p.name),
+    sales: s, share: s && s.net > 0 ? r2(total / s.net * 100) : null };
+}
+function rateAct(x, me) {
+  if (me.role !== 'owner') throw Object.assign(fail('Only an owner can see or set pay.'), { status: 403 });
+  const u = accounts.byId(x.uid); if (!u) throw fail('That person no longer exists.');
+  const h = x.hour === '' || x.hour == null ? 0 : Number(x.hour);
+  if (!isFinite(h) || h < 0 || h > 10000) throw fail('Write the pay per hour in EGP, like 45.');
+  const was = rateOf(u.id);
+  if (h) db.rates[u.id] = { hour: r2(h), by: me.name, at: iso() }; else delete db.rates[u.id];
+  save(); store.log('attendance', [`Pay per hour for ${u.name}: ${was || '–'} → ${h ? r2(h) + ' EGP' : '–'}`]);
+}
+
+function csvRows(from, to, pay) {
+  const rows = [['Person', 'Day', 'Planned from', 'Planned to', 'Clock in', 'Clock out', 'Hours', 'Late (min)', 'Left early (min)', 'Overtime (min)', 'Note'].concat(pay ? ['Pay per hour (EGP)', 'Pay for the day (EGP)'] : [])];
   const at = p => p ? new Intl.DateTimeFormat('en-GB', { timeZone: TZ, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(p.at)) : '';
   for (const p of people()) {
     const sh = sheetOf(p.id, from, to);
     for (const d of sh.days) {
-      if (!d.sessions.length) { rows.push([p.name, d.day, d.plan ? d.plan.from : '', d.plan ? d.plan.to : '', '', '', 0, '', '', '', d.absent ? 'Absent' : d.waiting ? 'Not in yet' : '']); continue; }
+      const money = last => pay ? [rateOf(p.id) || '', last ? payOf(p.id, d.worked, d.over) : ''] : [];
+      if (!d.sessions.length) { rows.push([p.name, d.day, d.plan ? d.plan.from : '', d.plan ? d.plan.to : '', '', '', 0, '', '', '', d.absent ? 'Absent' : d.waiting ? 'Not in yet' : ''].concat(money(true))); continue; }
       d.sessions.forEach((s, i) => rows.push([p.name, d.day, i === 0 && d.plan ? d.plan.from : '', i === 0 && d.plan ? d.plan.to : '', at(s.in), at(s.out), r2(s.minutes / 60), i === 0 ? d.late || '' : '', i === d.sessions.length - 1 ? d.early || '' : '', i === d.sessions.length - 1 ? d.over || '' : '',
-        [s.missing ? 'No clock-out' : '', s.orphan ? 'Clock-out without clock-in' : '', s.open ? 'Still in' : '', d.extra ? 'Not a planned day' : '', (s.in && s.in.manual) || (s.out && s.out.manual) ? 'Added by a manager' : '', (s.in && s.in.edited) || (s.out && s.out.edited) ? 'Time changed by a manager' : ''].filter(Boolean).join('; ')]));
+        [s.missing ? 'No clock-out' : '', s.orphan ? 'Clock-out without clock-in' : '', s.open ? 'Still in' : '', d.extra ? 'Not a planned day' : '', (s.in && s.in.manual) || (s.out && s.out.manual) ? 'Added by a manager' : '', (s.in && s.in.edited) || (s.out && s.out.edited) ? 'Time changed by a manager' : ''].filter(Boolean).join('; ')].concat(money(i === d.sessions.length - 1))));
     }
   }
   return rows;
@@ -461,12 +488,12 @@ const admin = {
     let from = q.get('from'), to = q.get('to');
     if (!isDay(from) || !isDay(to) || from > to) { to = t; from = addDays(t, -6); }
     if ((Date.parse(to) - Date.parse(from)) / 864e5 > 366) throw Object.assign(fail('Pick a period of one year or less.'), { status: 400 });
-    if (q.get('csv')) return ctx.csv(`refill-attendance-${from}-to-${to}.csv`, csvRows(from, to));
-    const ps = people();
-    return { today: t, from, to, settings: { ...S(), hereIp: ipOf(ctx.req) }, ready: ready(), board: board(), people: ps,
-      sheet: ps.map(p => ({ id: p.id, name: p.name, role: p.role, off: p.off, ...sheetOf(p.id, from, to) })).filter(p => !p.off || p.days.some(d => d.sessions.length)),
+    const owner = ctx.me.role === 'owner';
+    if (q.get('csv')) return ctx.csv(`refill-attendance-${from}-to-${to}.csv`, csvRows(from, to, owner));
+    const ps = people(), sheet = ps.map(p => ({ id: p.id, name: p.name, role: p.role, off: p.off, ...sheetOf(p.id, from, to) })).filter(p => !p.off || p.days.some(d => d.sessions.length));
+    return { today: t, from, to, settings: { ...S(), hereIp: ipOf(ctx.req) }, ready: ready(), board: board(), people: ps, sheet, pay: owner ? payView(sheet, from, to) : null,
       schedules: Object.fromEntries(Object.entries(db.schedules).map(([uid, s]) => [uid, { days: Object.fromEntries(Object.entries(s.days).map(([d, v]) => [d, { from: hm(v.from), to: hm(v.to) }])), since: s.since }])),
-      phones: db.creds.map(credView) };
+      phones: db.creds.map(credView), owner };
   },
   post(ctx, b) {
     const me = ctx.me;
@@ -474,10 +501,11 @@ const admin = {
     else if (b.schedule) saveSchedule(b.schedule, me);
     else if (b.punch) punchAct(b.punch, me);
     else if (b.key) keyAct(b.key, me);
+    else if (b.rate) rateAct(b.rate, me);
     else throw fail('That did not work. Please try again.');
     return admin.get({ ...ctx, url: new URL('http://x/?from=' + encodeURIComponent(b.from || '') + '&to=' + encodeURIComponent(b.to || '')) });
   },
 };
 
-module.exports = { clock, admin, backup: () => ({ settings: db.settings, schedules: db.schedules, punches: db.punches, phones: db.creds.map(credView) }),
+module.exports = { clock, admin, connect, backup: () => ({ settings: db.settings, schedules: db.schedules, rates: db.rates, punches: db.punches, phones: db.creds.map(credView) }),
   _test: { metres, cbor, authData, keyOf, msOf, wall, sheetOf, sessionsOf, db: () => db, rp, originOk } };

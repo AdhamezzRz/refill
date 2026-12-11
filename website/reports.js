@@ -178,4 +178,6 @@ const admin = {
   },
 };
 
-module.exports = { connect, admin, build, kpis, _test: { linesOf, kindOf, channelOf } };
+/* net sales (before VAT) and paid orders for a period: Attendance uses it for labour as a share of sales */
+const salesBetween = (from, to) => { const k = kpis(mine().filter(o => o.day >= from && o.day <= to)); return { net: k.net, sales: k.sales, orders: k.orders }; };
+module.exports = { connect, admin, build, kpis, salesBetween, _test: { linesOf, kindOf, channelOf } };
