@@ -1,6 +1,6 @@
 # Refill table QR signs
 
-Six designs, each a different object, built to work together across the café.
+Seven designs, each a different object, built to work together across the café.
 All artwork is vector, set in Montserrat, Inter and Alexandria in the brand palette, with the faceless
 line-art founder drawn in Higgsfield. Every QR is machine-decoded before export.
 
@@ -12,6 +12,7 @@ line-art founder drawn in Higgsfield. Every QR is machine-decoded before export.
 | 04 | **Stand Me Up** | Cup-shaped white acrylic sign **116 x 168 mm** on a 4-layer saucer base (**150 x 62 mm**), **~19 cm** tall; **~32 cm** with the figure on the lid. Laser-cut, UV print. | Front: **order**. Pocket: **call staff** (no electronics). Back: **rate**. | Every table. The flagship. See [`04-stand-me-up/`](04-stand-me-up/README.md). |
 | 05 | **On the Rim** | One contour-cut 5 mm white acrylic piece, **124 x 155 mm**: the REFILL cup, him sitting on the rim, steam writing *refill*. Stepped 3-layer saucer, **~16 cm** tall. Laser-cut, UV print both sides. | Front: **order**. Back: **rate**. | Every table, or the counter. See [`05-on-the-rim/`](05-on-the-rim/README.md). |
 | 06 | **Peek** | The easy one: **two flat 5 mm acrylic parts**, no glue. The REFILL cup with him peeking over the lid saying "Refill?". **132 x 143 mm**, slotted cross foot. Laser or CNC router. UV print or a vinyl sticker on the front; back optional. | Front: **order**. Back (optional): **rate**. | Every table. The cheapest and fastest to make. See [`06-peek/`](06-peek/README.md). |
+| 07 | **On the Rim, Easy** | Design 05's picture (him on the rim, steam writing *refill*) as **two flat 5 mm acrylic parts**, no glue: the saucer is part of the outline and a cross foot slots on. **135 x 155 mm**. Laser-cut. UV print or a vinyl sticker on the front; back optional. | Front: **order**. Back (optional): **rate**. | Every table. See [`07-on-the-rim-easy/`](07-on-the-rim-easy/README.md). |
 
 ## Files
 
