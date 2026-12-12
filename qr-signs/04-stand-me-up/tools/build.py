@@ -80,10 +80,10 @@ def front_face(table, url):
         t(COL, 91.2, "SCAN TO ORDER", 3.05, ls=0.2, fill=C["ink"]),
         ar(COL, 98.0, "اطلب من مكانك، وإحنا نجيبهولك", 2.75),
         f'<line x1="{COL-9}" y1="103" x2="{COL+9}" y2="103" stroke="{C["taupe"]}" stroke-width=".35"/>',
-        t(COL, 110.4, "NEED ME?", 2.9, ls=0.2, fill=C["ink"]),
-        t(COL, 115.6, "Lift me out and", 2.55, fam="Inter", w=400, fill=C["espresso"]),
-        t(COL, 119.4, "stand me on the lid.", 2.55, fam="Inter", w=400, fill=C["espresso"]),
-        ar(COL, 125.4, "محتاجني؟ وقّفني فوق الغطا", 2.6),
+        # he is built in (glued into his pocket), so this spot carries the cup icon and a sign-off
+        cup_icon(COL, 109.0, 10.0, C["espresso"]),
+        t(COL, 123.6, "FRESH · TO YOUR TABLE", 1.9, fam="Inter", w=500, ls=0.3, fill=C["espresso"]),
+        ar(COL, 128.4, "طازة لحد ترابيزتك", 2.4),
         t(COL, 136.2, "TABLE", 2.1, fam="Inter", w=500, ls=0.42, fill=C["taupe"]),
         t(COL, 155.0, table, 17.5, w=500, ls=0.02, fill=C["ink"]),
     ]

@@ -2,6 +2,13 @@
 
 A table sign shaped like the REFILL cup, with our man cut out of it.
 
+> **Update: he is built in.** The character stays in the sign: glue the figure C into its pocket
+> during assembly (a few drops of acrylic cement at the back, against B). The lift-out "call the waiter"
+> idea below is dropped. The front print no longer says "Need me? Lift me out"; that spot now has the
+> REFILL cup icon and **FRESH · TO YOUR TABLE · طازة لحد ترابيزتك**. Because nothing comes out, the
+> reveal print on B (ON MY WAY) is hidden behind him and can be skipped. The pictures below still show
+> the old lift-out idea; the current look is in `../mockups/REFILL-QR-signs-mockup.jpg`.
+
 ![At rest](renders/1-rest.jpg)
 
 ## The idea
