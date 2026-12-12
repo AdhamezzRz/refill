@@ -38,6 +38,7 @@ const PERMS = [
   ['reports', 'Reports', 'Sales reports and the Excel exports.'],
   ['cards', 'Refill Cards', 'See the loyalty cards with customer names and phone numbers, add or take back stamps, edit or remove a card.'],
   ['settings', 'Settings', 'Opening hours, pausing online ordering, how the Refill Card works, and the activity log.'],
+  ['cameras', 'Cameras', 'Watch the café cameras live, see what they caught (motion, someone at the door after hours) and which hours were recorded. Only the owner can add or change a recorder.'],
   ['backup', 'Backup', 'Download every order, card and customer phone number in one file.'],
   ['team', 'People', 'Invite people, decide what they can open, switch them off or remove them.'],
   ['api', 'API and webhooks', 'Make keys that let another program read orders, the menu, customers, stock or sales, and send events to other systems.'],

@@ -89,7 +89,7 @@
 
   /* ---------- router ---------- */
   let timer = null, current = '';
-  const NAMES = ['today', 'orders', 'menu', 'offers', 'customers', 'stock', 'shifts', 'attendance', 'salaries', 'reports', 'cards', 'settings', 'import', 'api', 'foodics', 'team'], TITLE = { account: 'Your account' };
+  const NAMES = ['today', 'orders', 'menu', 'offers', 'customers', 'stock', 'shifts', 'attendance', 'salaries', 'reports', 'cards', 'settings', 'cameras', 'import', 'api', 'foodics', 'team'], TITLE = { account: 'Your account' };
   const NEEDS = { foodics: 'api', import: ['menu', 'customers', 'stock', 'offers', 'shifts', 'salaries'] };   // a page that opens with another page's permission (any of a list)
   const may = n => [].concat(NEEDS[n] || n).some(RA.can);
   async function route() {

@@ -29,6 +29,7 @@ const attendance = require('./attendance'); attendance.connect({ sales: reports.
 const salaries = require('./salaries'); salaries.connect(attendance.forPay); attendance.connect({ pay: { hour: salaries.hourOf, type: salaries.typeOf, set: salaries.setHour } });
 admin.extend('salaries', { ...salaries.admin, backup: salaries.backup }); admin.extend('payslips', salaries.mine);
 const foodics = require('./foodics'); foodics.connect({ orders }); admin.extend('foodics', foodics.admin);
+const cameras = require('./cameras'); admin.extend('cameras', cameras.admin);
 const imports = require('./imports'); imports.connect({ customers, stock, gifts, offers, salaries, published: admin.published }); admin.extend('import', imports.admin);
 
 const PUB = path.join(__dirname, 'public');
@@ -62,7 +63,7 @@ const cache = new Map();   // path -> { mtimeMs, raw, br, gz, etag }
 
 const HEADERS = {
   'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'strict-origin-when-cross-origin', 'X-Frame-Options': 'SAMEORIGIN',
-  'Content-Security-Policy': "default-src 'self'; img-src 'self' data:; media-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; font-src 'self'; frame-ancestors 'self'; base-uri 'self'; form-action 'self'",
+  'Content-Security-Policy': "default-src 'self'; img-src 'self' data: blob:; media-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; font-src 'self'; frame-ancestors 'self'; base-uri 'self'; form-action 'self'",
 };
 
 /* Browsers and the CDN keep scripts and styles for days. So every page names them with a fingerprint of their contents

@@ -549,6 +549,57 @@ Limits: Foodics decides who gets API access, and access in Egypt has not been co
 tested against a stand-in Foodics server built from the Foodics API v5 documentation, not a real Foodics account,
 so check the first few orders by hand.
 
+## Cameras: the café's Hikvision cameras (`/admin` → Cameras)
+
+The owner sees every camera from anywhere, inside the admin panel: live, what they caught, which hours were
+recorded, and whether the recorder and its disks are healthy. It works with a Hikvision NVR or DVR (all the
+cameras through one box) or a single Hikvision camera, over Hikvision's own web API (ISAPI).
+
+- **Live**: every camera in a 1, 2×2, 3×3 or 4×4 grid, a new picture every 1.5–5 seconds, and **Full screen**
+  for a wall view. Tap a camera for live on its own (a new picture as fast as the recorder sends it), **HD**
+  for the main stream, **Save photo**, and arrows (or ← →) to the next camera.
+- **Recorded**: under the live camera, a 24-hour bar of what that camera recorded on any day.
+- **Events**: motion, a line crossed, someone in an area, a covered or lost camera, disk errors and more, each
+  with a still from that moment. Filter by camera, by kind, or **Only when closed** (outside the opening hours
+  in Settings). The owner chooses which kinds are kept. The last 500 events and 200 stills are kept.
+- **Recorders**: model, serial, firmware, when it last answered, each disk's state and space, and each camera
+  online or offline. The owner renames cameras for REFILL and hides the ones that should not show in Live.
+- A recorder that cannot be reached, a camera going offline or a disk error shows at the top of the page and in
+  the activity log. The log also shows each time someone opens the cameras (once an hour each).
+
+Who sees it: the owner, and anyone given the **Cameras** permission under People (no role has it by default).
+Only the owner adds, changes or removes a recorder.
+
+Set it up (also in `/admin` → Cameras → Set-up):
+1. On the recorder: Configuration → User Management → Add a user `refill`, level Operator, a strong password
+   used nowhere else, with *Remote: Live View*, *Remote: Playback* and *Remote: Notify Surveillance Center*
+   for the cameras the owner wants. Never use `admin`.
+2. Configuration → Network → Advanced → Integration Protocol: *Enable Hikvision-CGI* on, authentication
+   *digest*. Note the HTTP port (usually 80) and HTTPS port (usually 443).
+3. On the café router, forward one outside port (for example 8443) to the recorder's local IP and its HTTPS
+   port (or HTTP). Only that port: not RTSP, not 8000.
+4. Get a fixed address: a static IP from the internet provider, or DDNS on the router (for example No-IP).
+5. `/admin` → Cameras → Set-up → **Add a recorder**: that address, the outside port, HTTPS on, the `refill`
+   user. REFILL tries it at once and finds every camera.
+
+How it stays safe:
+- The browser never talks to the recorder: every picture comes through this server, only to people signed in
+  with the permission. The recorder's address and password never reach the browser.
+- The password is kept encrypted (AES-256-GCM) in `data/cameras.json`. The key is `CAMERAS_KEY` if it is set
+  in the Hostinger environment variables (recommended: any long random text), otherwise `data/cameras.key`.
+  If `CAMERAS_KEY` changes, type the recorder password again. The backup has the cameras, not the password.
+- With HTTPS, the recorder's own certificate is remembered the first time; if it ever changes, nothing is sent
+  until the owner presses **Trust the new certificate**.
+- A wrong password stops every request to that recorder at once (Hikvision locks a user after a few wrong
+  tries) until the owner saves the right one.
+
+Limits: this is fast pictures, not video. Browsers cannot play the recorder's video stream (RTSP/H.264)
+without a converter on the server, which Hostinger's Node hosting does not run. For video with sound and for
+watching recordings, use the Hik-Connect app (or iVMS-4200 on a computer); the bar shows which hours exist.
+Each live viewer adds traffic on the café's upload. This was tested against a stand-in recorder built from the
+Hikvision ISAPI documentation, not a real NVR: check it with the café's recorder before relying on it.
+`CAMERAS_OFF=1` stops the background connections (health checks and events) without removing anything.
+
 ## Import from Excel or CSV (`/admin` → Import)
 
 Bring data in from a spreadsheet instead of typing it: an Excel file (`.xlsx`) or a CSV, from Excel, Google
