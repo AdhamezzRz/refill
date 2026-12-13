@@ -88,14 +88,36 @@
       el = document.createElement('video'); el.className = 'clip';
       el.muted = true; el.defaultMuted = true; el.playsInline = true; el.preload = 'auto'; el.loop = false; el.disablePictureInPicture = true;
       el.setAttribute('muted', ''); el.setAttribute('playsinline', ''); el.setAttribute('webkit-playsinline', '');
-      el.src = '/assets/screens/' + c.f + '.mp4?v=720';   // 560×720, cropped to the arch it plays in: light for the TV to load and play
+      // no file yet: hold() gives one only to the film on stage and the next one (TVs have one or two video decoders)
       var live = function () { if (!el.paused && el.readyState >= 2) el.classList.add('is-live'); };
       el.addEventListener('playing', live); el.addEventListener('timeupdate', live);
       ['error', 'emptied', 'abort'].forEach(function (ev) { el.addEventListener(ev, function () { el.classList.remove('is-live'); }); });
+      // a TV that will not play a film from memory gets it from the website instead
+      el.addEventListener('error', function () { var ci = CLIPS.indexOf(c); if (el._src && el._src.indexOf('blob:') === 0) { clipUrl[ci] = '/assets/screens/' + c.f + '.mp4?v=720'; el._src = null; } });
     }
     box.appendChild(el); mediaEls.push(el);
     $('.sub__film').appendChild(box); return box;
   });
+
+  /* Each film (560×720, about 1 MB) is downloaded once, one after another, and kept in memory: a film then starts at once
+     from memory instead of loading from the internet every time it comes on stage. */
+  var clipUrl = CLIPS.map(function (c) { return '/assets/screens/' + c.f + '.mp4?v=720'; });
+  (function grab(i) {
+    if (CAPTURE || i >= CLIPS.length || !window.fetch || !window.URL || !URL.createObjectURL) return;
+    fetch(clipUrl[i]).then(function (r) { if (!r.ok) throw 0; return r.blob(); })
+      .then(function (bl) { if (bl.size > 10000) clipUrl[i] = URL.createObjectURL(bl); }, function () { /* keeps the address */ })
+      .then(function () { setTimeout(function () { grab(i + 1); }, 300); });
+  })(0);
+  /* only the film on stage and the one coming next hold a file; the others give their decoder back */
+  function hold(vid, ci, on) {
+    if (on) {
+      if (!vid._src || (vid._src !== clipUrl[ci] && vid.paused)) { vid._src = clipUrl[ci]; vid.src = clipUrl[ci]; vid._ask = 0; vid._fixed = false; }
+    } else if (vid._src) {
+      vid._src = null; vid._fixed = false; vid.classList.remove('is-live');
+      try { vid.pause(); } catch (e) { /* none */ }
+      vid.removeAttribute('src'); try { vid.load(); } catch (e) { /* none */ }
+    }
+  }
 
   /* The colour of the light behind an item is read from its own photo: the hue of its most vivid part
      (matcha turns the stage green, berries plum, coffee and pastry warm brown). */
@@ -346,6 +368,16 @@
     var css = sc ? dress(sc).mood : '';
     if (moodCss[i] !== css) { moodCss[i] = css; moodEls[i].style.background = css || 'none'; moodEls[i].style.opacity = css ? 1 : 0; }
   }
+  /* which film is on stage at a moment (the same sums as render), so the next one can get its file a little early */
+  function filmAt(t) {
+    var n = Math.floor(t / LOOP); t = ((t % LOOP) + LOOP) % LOOP;
+    var page = t < 31 ? 0 : t < 67 ? 1 : 0, pStart = page === 0 ? (t >= 67 ? 72 : 0) : 36;
+    if (t >= 67) pStart = 72;
+    var lt = t - pStart; if (lt < -10) lt += LOOP;
+    if (!(lt >= 0 && lt < 26) || !pages[page]) return -1;
+    var s = sceneFor(page, n, Math.floor(clamp(lt, 0, 25.99) / SLOT));
+    return s && s.film ? s.f.film : -1;
+  }
   function render(t) {
     var loopN = Math.floor(t / LOOP), T = t;
     t = ((t % LOOP) + LOOP) % LOOP;
@@ -382,9 +414,11 @@
     tickEls.forEach(function (b, i) { b.style.transform = 'scaleX(' + (!live ? 0 : i < slot ? 1 : i === slot ? clamp(w / SLOT, 0, 1) : 0).toFixed(4) + ')'; });
 
     /* films: only the one on stage plays */
+    var soon = CAPTURE ? -1 : filmAt(T + 2.5);
     CLIPS.forEach(function (c, ci) {
       var el = clipEls[ci], vid = mediaEls[ci], o = sc && sc.film && sc.f.film === ci ? 1 : 0, local = clamp(w, 0, 6.5);
       el.style.opacity = o;
+      if (!CAPTURE) hold(vid, ci, o > 0 || ci === soon);
       if (CAPTURE) {
         if (o > 0) { var fr = String(Math.min(164, Math.floor(local * 25) + 1)).padStart(3, '0'), src = '/screens/frames/' + c.f + '/' + fr + '.jpg'; if (vid.getAttribute('src') !== src) vid.setAttribute('src', src); }
       } else if (o > 0) {
@@ -392,11 +426,17 @@
         if (vid.paused) {   // start it, and if the browser refuses, ask again once a second (not on every frame)
           if (!vid._ask || nowMs - vid._ask > 1000) {
             vid._ask = nowMs;
-            if (vid.readyState >= 1 && local < (vid.duration || 6.5) - 0.3) { try { vid.currentTime = local; } catch (e) { /* not loaded */ } }
             if (vid.ended || (vid.duration && local >= vid.duration - 0.3)) { /* the slot is nearly over: the last frame stays */ }
-            else { var pr = vid.play(); if (pr && pr.catch) pr.catch(function () {}); }
+            else {
+              // a jump costs a slow TV a stall, so only when the film starts well after its moment
+              if (vid.readyState >= 1 && local > 0.6 && Math.abs(vid.currentTime - local) > 0.6) { try { vid.currentTime = local; } catch (e) { /* not loaded */ } }
+              var pr = vid.play(); if (pr && pr.catch) pr.catch(function () {});
+            }
           }
-        } else if (Math.abs(vid.currentTime - local) > 0.35 && (!vid._seek || nowMs - vid._seek > 1000)) { vid._seek = nowMs; try { vid.currentTime = local; } catch (e) { /* not loaded */ } }
+        } else if (!vid._fixed && vid.readyState >= 3 && Math.abs(vid.currentTime - local) > 1.5) {
+          // it plays on by itself; a film far behind the clock is put right once, never chased every second
+          vid._fixed = true; try { vid.currentTime = local; } catch (e) { /* not loaded */ }
+        }
       } else if (!vid.paused) { vid.pause(); }
       else if (vid.classList && vid.classList.contains('is-live')) vid.classList.remove('is-live');
     });
