@@ -88,7 +88,7 @@
       el = document.createElement('video'); el.className = 'clip';
       el.muted = true; el.defaultMuted = true; el.playsInline = true; el.preload = 'auto'; el.loop = false; el.disablePictureInPicture = true;
       el.setAttribute('muted', ''); el.setAttribute('playsinline', ''); el.setAttribute('webkit-playsinline', '');
-      el.src = '/assets/screens/' + c.f + '.mp4';
+      el.src = '/assets/screens/' + c.f + '.mp4?v=720';   // 560×720, cropped to the arch it plays in: light for the TV to load and play
       var live = function () { if (!el.paused && el.readyState >= 2) el.classList.add('is-live'); };
       el.addEventListener('playing', live); el.addEventListener('timeupdate', live);
       ['error', 'emptied', 'abort'].forEach(function (ev) { el.addEventListener(ev, function () { el.classList.remove('is-live'); }); });
