@@ -5,5 +5,8 @@
   "rateUrl": "",
   "googleReviewUrl": "",
   "rateWebhookUrl": "",
-  "isOpen": false
+  "isOpen": false,
+  "moveTo": "https://brewzy.co",
+  "moveFrom": "therefillcafe.com",
+  "moveClosed": false
 }

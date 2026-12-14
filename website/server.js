@@ -12,6 +12,7 @@ try {
 } catch (e) { /* no .env: use the host's environment variables */ }
 const store = require('./store');
 const tv = require('./tv');
+const moveout = require('./moveout');   // the move to Brewzy (moveout.js): off unless site.config.json says moveTo
 const orders = require('./orders');
 const wallet = require('./wallet');
 const admin = require('./admin');
@@ -158,6 +159,7 @@ const server = http.createServer((req, res) => {
   let url;
   try { url = new URL(req.url, 'http://x'); } catch (e) { return text(res, 400, 'Bad request'); }
   let p; try { p = decodeURIComponent(url.pathname); } catch (e) { return text(res, 400, 'Bad request'); }
+  if (moveout.handle(req, res, p)) return;
 
   if (p === '/api/rate') return req.method === 'POST' ? rate(req, res) : text(res, 405, 'Method not allowed', { Allow: 'POST' });
   if (api.handle(req, res, p, url)) return;

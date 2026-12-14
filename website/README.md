@@ -783,3 +783,11 @@ all, so set the webhook to keep them.
   `tools/build-media.sh` turns them into the web files.
 - Fonts are self-hosted: Montserrat (display), Inter (text), Alexandria (Arabic).
 - `prefers-reduced-motion` is respected: no intro, no parallax, the hero jumps straight to now.
+
+## Moving to Brewzy
+
+REFILL is moving onto Brewzy (brewzy.co), where it runs as a café with its own site (`sites/refill/` in the brewzy
+repository). While `moveTo` is set in `site.config.json`, `moveout.js` sends a copy of the data folder and the keys
+to Brewzy by itself, a little after each start and whenever something changed. Brewzy only takes a copy after asking this
+domain to confirm it, so no password is involved. `"moveClosed": true` closes this site for the move itself and sends
+the final copy; after that the café lives on Brewzy. `/.well-known/brewzy-move/status` says how the last copy went.
