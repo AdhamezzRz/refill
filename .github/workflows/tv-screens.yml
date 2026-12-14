@@ -1,0 +1,126 @@
+# REFILL · records the in-store menu screens as video for the TVs (/tv/1 and /tv/2).
+# Every 10 minutes it compares the live menu version with the one the videos show; when they differ it records both
+# screens (one machine per 72-s loop, in parallel), joins them and publishes them as files of the release "screens".
+# Run it by hand from the Actions tab (Run workflow) to record again straight away.
+name: TV screens
+
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+  repository_dispatch:
+    types: [tv-screens]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: tv-screens
+  cancel-in-progress: false
+
+env:
+  SITE: ${{ vars.TV_SITE || 'https://therefillcafe.com' }}
+  PLAYWRIGHT: playwright@1.49.1
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      go: ${{ steps.c.outputs.go }}
+      loops: ${{ steps.n.outputs.loops }}
+    steps:
+      - id: c
+        name: Has the live menu changed since the last recording?
+        run: |
+          live=$(curl -fsS "$SITE/api/time" | jq -r .v)
+          have=$(curl -fsSL "https://github.com/${{ github.repository }}/releases/download/screens/tv.json" 2>/dev/null | jq -r .v 2>/dev/null || true)
+          echo "live: $live · recorded: ${have:-none}"
+          if [ -z "$live" ] || { [ "$live" = "$have" ] && [ "${{ github.event_name }}" = "schedule" ]; }; then echo "go=no" >> "$GITHUB_OUTPUT"; else echo "go=yes" >> "$GITHUB_OUTPUT"; fi
+      - if: steps.c.outputs.go == 'yes'
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: website/tools
+      - if: steps.c.outputs.go == 'yes'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - id: n
+        if: steps.c.outputs.go == 'yes'
+        name: How many loops show every item
+        run: |
+          npm i --no-save --no-package-lock "$PLAYWRIGHT" >/dev/null
+          npx playwright install --with-deps chromium >/dev/null
+          out=$(node website/tools/build-tv.js count --site "$SITE")
+          echo "$out"
+          echo "loops=$(echo "$out" | jq -r .loops)" >> "$GITHUB_OUTPUT"
+
+  record:
+    needs: check
+    if: needs.check.outputs.go == 'yes'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: true
+      matrix:
+        screen: [1, 2]
+        loop: [0, 1, 2, 3, 4, 5, 6, 7]
+    steps:
+      - id: need
+        run: echo "yes=${{ matrix.loop < fromJSON(needs.check.outputs.loops) }}" >> "$GITHUB_OUTPUT"
+      - if: steps.need.outputs.yes == 'true'
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            website/tools
+            website/public/assets/screens
+      - if: steps.need.outputs.yes == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - if: steps.need.outputs.yes == 'true'
+        name: Playwright and ffmpeg
+        run: |
+          npm i --no-save --no-package-lock "$PLAYWRIGHT" >/dev/null
+          npx playwright install --with-deps chromium >/dev/null
+          command -v ffmpeg || { sudo apt-get update -q && sudo apt-get install -yq ffmpeg >/dev/null; }
+      - if: steps.need.outputs.yes == 'true'
+        name: Record screen ${{ matrix.screen }}, loop ${{ matrix.loop }}
+        run: node website/tools/build-tv.js segment --site "$SITE" --screen ${{ matrix.screen }} --loop ${{ matrix.loop }} --loops ${{ needs.check.outputs.loops }} --out seg
+      - if: steps.need.outputs.yes == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: seg-${{ matrix.screen }}-${{ matrix.loop }}
+          path: seg/seg-*
+          retention-days: 1
+
+  publish:
+    needs: [check, record]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: website/tools
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: seg-*
+          path: seg
+          merge-multiple: true
+      - name: Join the loops
+        run: |
+          command -v ffmpeg || { sudo apt-get update -q && sudo apt-get install -yq ffmpeg >/dev/null; }
+          node website/tools/build-tv.js join --in seg --out out
+          ls -la out
+      - name: Publish to the release "screens"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release view screens >/dev/null 2>&1 || gh release create screens --prerelease --title "TV screens" --notes "Recordings of the in-store menu screens, played by /tv/1 and /tv/2. Made by .github/workflows/tv-screens.yml; do not edit by hand."
+          gh release upload screens out/*.mp4 --clobber
+          gh release upload screens out/tv.json --clobber
+          keep=$(cd out && ls)
+          for a in $(gh release view screens --json assets -q '.assets[].name'); do
+            echo "$keep" | grep -qx "$a" || gh release delete-asset screens "$a" -y
+          done

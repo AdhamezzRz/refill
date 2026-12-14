@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>REFILL · TV</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#000000">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<style>
+  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #000; cursor: none; }
+  video, iframe { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; border: 0; background: #000; opacity: 0; }
+  video { object-fit: contain; }
+  video.on, iframe.on { opacity: 1; }
+  .turned video { left: 50%; top: 50%; width: 100vh; height: 100vw; transform: translate(-50%, -50%) rotate(-90deg); }   /* a TV whose picture is already upright */
+  .msg { position: fixed; left: 24px; bottom: 18px; font: 500 14px/1.4 system-ui, sans-serif; color: #6b5a4c; opacity: 0; transition: opacity .4s; }
+  .msg.on { opacity: .8; }
+</style>
+</head>
+<body>
+<video class="js-a" muted playsinline preload="auto" loop disablepictureinpicture></video>
+<video class="js-b" muted playsinline preload="auto" loop disablepictureinpicture></video>
+<p class="msg js-msg"></p>
+<script src="/js/tv.js"></script>
+</body>
+</html>

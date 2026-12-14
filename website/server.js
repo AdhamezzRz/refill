@@ -11,6 +11,7 @@ try {
   }
 } catch (e) { /* no .env: use the host's environment variables */ }
 const store = require('./store');
+const tv = require('./tv');
 const orders = require('./orders');
 const wallet = require('./wallet');
 const admin = require('./admin');
@@ -91,12 +92,12 @@ function load(fp) {
   cache.set(fp, e); return e;
 }
 
-function send(req, res, fp, status = 200) {
+function send(req, res, fp, status = 200, extra = {}) {
   let e;
   try { e = load(fp); } catch (err) { return fp.endsWith('404.html') ? text(res, 404, 'Not found') : send(req, res, path.join(PUB, '404.html'), 404); }
   const ext = path.extname(fp);
   const h = { ...HEADERS, 'Content-Type': TYPES[ext] || 'application/octet-stream', ETag: e.etag, Vary: 'Accept-Encoding',
-    'Cache-Control': ext === '.html' ? 'no-cache' : LONG.has(ext) ? 'public, max-age=604800' : 'public, max-age=3600' };
+    'Cache-Control': ext === '.html' ? 'no-cache' : LONG.has(ext) ? 'public, max-age=604800' : 'public, max-age=3600', ...extra };
   if (status === 200 && req.headers['if-none-match'] === e.etag) { res.writeHead(304, h); return res.end(); }
   if (MEDIA.has(ext)) {
     h['Accept-Ranges'] = 'bytes';
@@ -171,6 +172,7 @@ const server = http.createServer((req, res) => {
   if (p === '/healthz') return text(res, 200, 'ok');
   if (p === '/api/time') { res.writeHead(200, { ...HEADERS, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }); return res.end(JSON.stringify({ now: Date.now(), ...store.version() })); }
   if (p === '/screen/1' || p === '/screen/2' || p === '/screen') return send(req, res, path.join(PUB, 'screen.html'));
+  if (tv.handle(req, res, p, { headers: HEADERS, send, pub: PUB, version: store.version })) return;   // /tv/1, /tv/2: the screens as video
   if (p === '/config.js') { res.writeHead(200, { ...HEADERS, 'Content-Type': TYPES['.js'], 'Cache-Control': 'no-cache' }); return res.end('window.REFILL=' + JSON.stringify({ ...publicCfg(), ...orders.publicConfig(), wallet: wallet.enabled(), card: store.card(), offers: offers.publicRules('online'), now: Date.now() }) + ';'); }
   if (p === '/menu-data.js' || p === '/js/menu-data.js') {   // the live menu (edited at /admin). The second address is the old one.
     const m = store.publicJs(), h = { ...HEADERS, 'Content-Type': TYPES['.js'], 'Cache-Control': 'no-cache', ETag: m.etag };

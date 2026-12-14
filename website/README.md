@@ -705,9 +705,28 @@ official badge artwork from the Add to Apple Wallet guidelines (Apple developer 
   on :3100) exports `refill-screen-1-4k.mp4`, `refill-screen-2-4k.mp4` and 1080p versions. Two separate
   USB players are not frame-synced, so the joined moments can drift; the web version stays in sync.
 
-**TV setup (web, recommended):** set each TV to portrait (or mount it rotated and set the TV's rotation),
+**Smooth on any TV: `/tv/1` and `/tv/2` (recommended for the Haier TVs).** The animated page draws every
+frame in the TV's browser, and a TV's small processor stutters on it. `/tv/1` and `/tv/2` show the same screens
+as one ordinary 1920 × 1080 video, which every TV plays in hardware, smoothly:
+
+- **Recorded on GitHub, by itself.** `.github/workflows/tv-screens.yml` checks every 10 minutes whether the live
+  menu (`/api/time` → `v`) differs from the one recorded. If it does, it records both screens from the live site
+  with `website/tools/build-tv.js` (one machine per 72-s loop, all at once, about 5–10 minutes), as many loops as it
+  takes to show every item (now 5: a 6-minute video, about 50 MB per screen), and publishes them as files of the
+  release **screens** (`tv.json` says which menu they show). Actions → TV screens → Run workflow records again
+  straight away.
+- **Never a wrong price.** A TV plays the video only while it shows the live menu. After Publish in `/admin` the TV
+  shows the animated page until the new recording is out, then goes back to the video in the middle of a
+  takeover, where the cut cannot be seen.
+- **In step:** both TVs play the same moment by the server's clock, so the joined moments still line up.
+- **Turned already:** the video is 1920 × 1080 with the menu turned a quarter turn clockwise, for a TV mounted
+  upright whose picture stays landscape (no work for the TV). `?rotate=270` for a TV turned the other way.
+- If the video cannot load (no internet, GitHub down), the TV shows the animated page and tries again after
+  5 minutes.
+
+**TV setup (web):** set each TV to portrait (or mount it rotated and set the TV's rotation),
 open the link in the TV's browser or on a small Android TV / Fire TV stick with a kiosk browser (for
-example Fully Kiosk Browser: start URL `https://therefillcafe.com/screen/1`, auto-start on boot, keep
+example Fully Kiosk Browser: start URL `https://therefillcafe.com/tv/1`, auto-start on boot, keep
 screen on), and tap once to go full screen.
 
 ## The Refill cup

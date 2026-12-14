@@ -541,7 +541,11 @@
     tv.style.transform = 'translate(' + (w / 2) + 'px,' + (h / 2) + 'px) rotate(' + rot + 'deg) scale(' + s + ') translate(-540px,-960px)';
   }
 
-  if (CAPTURE) { window.__render = render; window.__ready = true; render(0); return; }
+  if (CAPTURE) {
+    window.__render = render; window.__ready = true;
+    window.__pages = pages.map(function (pg) { return { films: pg.films.length, photos: pg.photos.length }; });   // how many loops show every item: tools/build-tv.js
+    render(0); return;
+  }
   fit(); addEventListener('resize', fit);
 
   /* ---------- one clock for both screens: the server's ---------- */
