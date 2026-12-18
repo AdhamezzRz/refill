@@ -82,9 +82,10 @@ def qr(url, x, y, size, dark, light):
 
 
 # ---------------------------------------------------------------- 1. THE CUP
-def concept_cup():
+def concept_cup(him=False):
     """The whole shopfront becomes the logo: a cup too big for the glass,
-    filling with espresso up to how far the fit-out has got."""
+    filling with espresso up to how far the fit-out has got. With him=True the
+    REFILL character is in it: sipping on the lid, walking in with his pencil."""
     s = 24.0                                    # cup scale
     tx, ty = 2000 - 245.666 * s, 1540 - 26.86 * s
     X = lambda u: tx + u * s
@@ -103,8 +104,13 @@ def concept_cup():
 
     g = [f'<rect width="{W}" height="{H}" fill="{PLASTER}"/>']
     # headline on the upper panes
-    g.append(text(2000, 470, 'Something good is brewing.', 236, ESPRESSO, weight=300, track=-0.01))
-    g.append(arabic(2000, 760, 'حاجة حلوة بتتحضّر هنا', 150, ESPRESSO, weight=400))
+    if him:      # set left, so he has the right end of the lid to sit on
+        g.append(text(480, 300, 'Something good', 232, ESPRESSO, weight=300, anchor='start', track=-0.01))
+        g.append(text(480, 555, 'is brewing.', 232, ESPRESSO, weight=300, anchor='start', track=-0.01))
+        g.append(arabic(480, 800, 'حاجة حلوة بتتحضّر هنا', 124, ESPRESSO, weight=400, anchor='start'))
+    else:
+        g.append(text(2000, 470, 'Something good is brewing.', 236, ESPRESSO, weight=300, track=-0.01))
+        g.append(arabic(2000, 760, 'حاجة حلوة بتتحضّر هنا', 150, ESPRESSO, weight=400))
     # the coffee, clipped to the inside of the cup
     cx_, cy_ = X(245.666), Y(79.23)
     g.append(f'<clipPath id="in"><path d="{inner}" transform="translate({cx_} {cy_}) scale(1.01) '
@@ -133,10 +139,61 @@ def concept_cup():
     g.append(f'<path d="M{tag_x - 22} {level}L{tag_x + 8} {tag_y}H{tag_x + 300}V{tag_y + 116}H{tag_x + 8}Z" fill="{OLIVE}"/>')
     g.append(text(tag_x + 30, level - 8, 'THE BAR', 38, PLASTER, weight=600, anchor='start', track=0.2))
     g.append(text(tag_x + 30, level + 40, "WE'RE HERE", 30, PLASTER, weight=500, anchor='start', track=0.2))
-    # a quiet line up the left edge
-    g.append(text(0, 0, 'SPECIALTY COFFEE  ·  OPENING SOON', 52, ESPRESSO, weight=500, track=0.2,
-                  extra=f' transform="translate(250 2250) rotate(-90)"'))
-    g.append(arabic(250, 3150, 'قريباً', 70, ESPRESSO))
+    if not him:
+        # a quiet line up the left edge
+        g.append(text(0, 0, 'SPECIALTY COFFEE  ·  OPENING SOON', 52, ESPRESSO, weight=500, track=0.2,
+                      extra=f' transform="translate(250 2250) rotate(-90)"'))
+        g.append(arabic(250, 3150, 'قريباً', 70, ESPRESSO))
+        return ''.join(g)
+    # him, sitting on the right end of the lid with his coffee: seat on the lid top
+    lid_top = Y(0)
+    sit = CHAR['sit']
+    k = (1385 - lid_top) / (sit['h'] - sit['ledge'])
+    sx = 3470 - sit['w'] * k
+    g.append(person('sit', sx, lid_top - sit['ledge'] * k, k))
+    head_y = lid_top - sit['ledge'] * k
+    g.append(label_mark(3540, head_y + 150, ['QUALITY', 'CONTROL'], 3290))
+    # him again, walking in from the left with the pencil that drew the cup
+    pen = CHAR['pencil']
+    k2 = 1560 / pen['h']
+    g.append(person('pencil', 10, 3215 - pen['h'] * k2, k2))
+    g.append(label_mark(30, 1610, ['THE ARCHITECT'], None))
+    # opening line, bottom right, under the marks
+    g.append(text(x0 + 125, 2930, 'OPENING', 46, ESPRESSO, weight=600, anchor='start', track=0.2))
+    g.append(text(x0 + 125, 3000, 'SOON', 46, ESPRESSO, weight=600, anchor='start', track=0.2))
+    g.append(arabic(x0 + 125, 3135, 'قريباً', 96, ESPRESSO, anchor='start'))
+    return ''.join(g)
+
+
+def load_char():
+    import json
+    out = {}
+    for n in ('sit', 'pencil'):
+        f = os.path.join(HERE, 'source', f'{n}.json')
+        if os.path.exists(f):
+            out[n] = json.load(open(f))
+    return out
+
+
+CHAR = load_char()
+
+
+def person(name, x, y, k, line=ESPRESSO, fill=PLASTER):
+    """The REFILL character: a plaster silhouette (so he stands in front of the
+    cup) with his drawing lines on top."""
+    c = CHAR[name]
+    return (f'<g transform="translate({x:.1f} {y:.1f}) scale({k:.5f})">'
+            f'<path d="{c["fill"]}" fill="{fill}" fill-rule="evenodd"/>'
+            f'<path d="{c["lines"]}" fill="{line}" fill-rule="evenodd"/></g>')
+
+
+def label_mark(x, y, lines, to_x):
+    """A small caption in the style of the cup's measuring marks."""
+    g = []
+    if to_x is not None:
+        g.append(f'<rect x="{to_x}" y="{y - 4}" width="{x - to_x - 20}" height="8" fill="{ESPRESSO}"/>')
+    for i, t in enumerate(lines):
+        g.append(text(x, y + 14 + i * 56, t, 38, ESPRESSO, weight=600, anchor='start', track=0.2))
     return ''.join(g)
 
 
@@ -286,6 +343,7 @@ def concept_blueprint():
 
 
 CONCEPTS = [('1-the-cup', 'The cup', concept_cup),
+            ('4-the-cup-and-him', 'The cup, with him', lambda: concept_cup(him=True)),
             ('2-the-arches', 'The arches', concept_arches),
             ('3-brewstruction', 'Under brewstruction', concept_blueprint)]
 

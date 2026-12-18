@@ -6,9 +6,12 @@ These are three window-wrap concepts that cover the glass during fit-out. The ar
 |---|---|
 | `out/1-the-cup.pdf` | The shopfront becomes the logo. A cup too big for the glass fills with espresso up to how far the fit-out has got ("The bar · we're here"). |
 | `out/2-the-arches.pdf` | Four arched windows show the REFILL interior, under a wide horizontal logo. |
+| `out/4-the-cup-and-him.pdf` | The Cup, with the REFILL character. He sits on the lid with his coffee ("Quality control") and walks in with the big pencil that drew the cup ("The architect"). |
 | `out/3-brewstruction.pdf` | "Under brewstruction." A coffee construction drawing with caution tape, a title block, an "Approved for caffeine" stamp and a QR code to therefillcafe.com. |
 
 The PDFs are vector at 400 × 325 mm. Scale them to the real glass.
+
+The character is traced to vectors from `campaign/source/gen/charsheet.jpg` by `character.py`, so he stays sharp at any size.
 
 Before printing:
 - Measure each pane (width × height) and count the bays.
