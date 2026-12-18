@@ -105,12 +105,10 @@ def concept_cup(him=False):
     g = [f'<rect width="{W}" height="{H}" fill="{PLASTER}"/>']
     # headline on the upper panes
     if him:      # set left, so he has the right end of the lid to sit on
-        g.append(text(480, 300, 'Something good', 232, ESPRESSO, weight=300, anchor='start', track=-0.01))
-        g.append(text(480, 555, 'is brewing.', 232, ESPRESSO, weight=300, anchor='start', track=-0.01))
-        g.append(arabic(480, 800, 'حاجة حلوة بتتحضّر هنا', 124, ESPRESSO, weight=400, anchor='start'))
+        g.append(text(480, 420, 'Something good', 262, ESPRESSO, weight=300, anchor='start', track=-0.01))
+        g.append(text(480, 720, 'is brewing.', 262, ESPRESSO, weight=300, anchor='start', track=-0.01))
     else:
-        g.append(text(2000, 470, 'Something good is brewing.', 236, ESPRESSO, weight=300, track=-0.01))
-        g.append(arabic(2000, 760, 'حاجة حلوة بتتحضّر هنا', 150, ESPRESSO, weight=400))
+        g.append(text(2000, 600, 'Something good is brewing.', 236, ESPRESSO, weight=300, track=-0.01))
     # the coffee, clipped to the inside of the cup
     cx_, cy_ = X(245.666), Y(79.23)
     g.append(f'<clipPath id="in"><path d="{inner}" transform="translate({cx_} {cy_}) scale(1.01) '
@@ -142,8 +140,7 @@ def concept_cup(him=False):
     if not him:
         # a quiet line up the left edge
         g.append(text(0, 0, 'SPECIALTY COFFEE  ·  OPENING SOON', 52, ESPRESSO, weight=500, track=0.2,
-                      extra=f' transform="translate(250 2250) rotate(-90)"'))
-        g.append(arabic(250, 3150, 'قريباً', 70, ESPRESSO))
+                      extra=f' transform="translate(250 2350) rotate(-90)"'))
         return ''.join(g)
     # him, sitting on the right end of the lid with his coffee: seat on the lid top
     lid_top = Y(0)
@@ -159,9 +156,8 @@ def concept_cup(him=False):
     g.append(person('pencil', 10, 3215 - pen['h'] * k2, k2))
     g.append(label_mark(30, 1610, ['THE ARCHITECT'], None))
     # opening line, bottom right, under the marks
-    g.append(text(x0 + 125, 2930, 'OPENING', 46, ESPRESSO, weight=600, anchor='start', track=0.2))
-    g.append(text(x0 + 125, 3000, 'SOON', 46, ESPRESSO, weight=600, anchor='start', track=0.2))
-    g.append(arabic(x0 + 125, 3135, 'قريباً', 96, ESPRESSO, anchor='start'))
+    g.append(text(x0 + 125, 3000, 'OPENING', 48, ESPRESSO, weight=600, anchor='start', track=0.2))
+    g.append(text(x0 + 125, 3075, 'SOON', 48, ESPRESSO, weight=600, anchor='start', track=0.2))
     return ''.join(g)
 
 
