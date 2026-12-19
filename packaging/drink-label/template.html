@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>REFILL drink label</title>
+<style>
+@font-face{font-family:'Montserrat';font-weight:200 700;src:url(data:font/woff2;base64,/*MONTSERRAT*/) format('woff2')}
+@page{size:50mm 30mm;margin:0}
+:root{--plaster:#F3EFE6;--greige:#C2B1A2;--espresso:#352317;--olive:#5C6050;--ink:#0D0D0D}
+*{box-sizing:border-box}
+body{margin:0;background:var(--plaster);color:var(--espresso);font:15px/1.4 Montserrat,system-ui,sans-serif}
+main{max-width:980px;margin:0 auto;padding:28px 16px 40px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:28px}
+h1{grid-column:1/-1;margin:0;font-weight:300;font-size:30px;letter-spacing:-.01em}
+h1 small{display:block;font-size:11px;font-weight:600;letter-spacing:.2em;text-transform:uppercase;color:var(--olive);margin-bottom:6px}
+form{display:grid;gap:12px;align-content:start}
+label{display:grid;gap:4px;font-size:11px;font-weight:600;letter-spacing:.2em;text-transform:uppercase}
+label,.row>*{min-width:0}
+input,select{width:100%;min-width:0;font:inherit;font-size:16px;padding:9px 11px;border:1px solid var(--greige);border-radius:6px;background:#fff;color:var(--ink);letter-spacing:0;text-transform:none;font-weight:500}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.seg{display:flex;gap:6px}
+.seg button{flex:1;font:inherit;font-size:14px;font-weight:600;padding:9px 0;border:1px solid var(--greige);border-radius:6px;background:#fff;color:var(--espresso);cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--espresso);border-color:var(--espresso);color:var(--plaster)}
+.preview{display:grid;gap:14px;align-content:start}
+.paper{background:#fff;border-radius:10px;padding:18px;box-shadow:0 1px 0 var(--greige)}
+.paper svg{display:block;width:100%;height:auto;outline:1px dashed var(--greige)}
+.print{font:inherit;font-size:16px;font-weight:600;letter-spacing:.06em;padding:14px;border:0;border-radius:8px;background:var(--olive);color:var(--plaster);cursor:pointer}
+.note{font-size:13px;color:#5b4a3d;margin:0}
+#out{display:none}
+@media (max-width:760px){main{grid-template-columns:1fr}}
+@media print{
+  html,body{background:#fff;width:50mm;height:30mm}
+  main{display:none}
+  #out{display:block}
+  #out svg{display:block;width:50mm;height:30mm;page-break-after:always}
+}
+</style>
+</head>
+<body>
+<main>
+  <h1><small>REFILL · XPrinter XP-235B · 50 × 30 mm</small>Drink label</h1>
+  <form id="f" autocomplete="off">
+    <label>Drink<input name="drink" value="Spanish Latte" maxlength="40"></label>
+    <div class="row">
+      <label>Size<span class="seg" data-name="size"><button type="button" value="S">S</button><button type="button" value="M" aria-pressed="true">M</button><button type="button" value="L">L</button></span></label>
+      <label>Temperature<span class="seg" data-name="temp"><button type="button" value="hot" aria-pressed="true">Hot</button><button type="button" value="iced">Iced</button></span></label>
+    </div>
+    <label>Changes<input name="mods" value="Oat milk · Extra shot · Less sweet" maxlength="70"></label>
+    <div class="row">
+      <label>For<input name="name" value="Sara" maxlength="18"></label>
+      <label>Order<input name="order" value="A23" maxlength="6"></label>
+    </div>
+    <div class="row">
+      <label>Copies<input name="copies" type="number" min="1" max="20" value="1"></label>
+      <label>Footer<select name="line"></select></label>
+    </div>
+  </form>
+  <div class="preview">
+    <div class="paper" id="live"></div>
+    <button class="print" id="print" type="button">Print label</button>
+    <p class="note">In the print dialog choose the XP-235B, paper 50 × 30 mm, margins none, scale 100%. Load direct-thermal labels and hold the feed button once so the printer learns the gap.</p>
+  </div>
+</main>
+<div id="out"></div>
+<script>
+const CUP = /*CUP*/;
+const WORD = /*WORD*/;
+const LINES = {
+  any: ['Refill soon.', 'Sip happens.', 'Made by hand.', 'Worth the wait.', 'Good day in a cup.'],
+  hot: ['Hot & good.', 'Warm hands.'],
+  iced: ['Swirl, then sip.', 'Stay cool.']
+};
+const NS = 'http://www.w3.org/2000/svg';
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+// The REFILL cup from the logo, 10 mm wide, with the drink inside filled to
+// the size ordered. Iced drinks get ice cubes, hot ones a curl of steam.
+function cup(size, temp) {
+  const s = 10 / 126.75, cx = 7.6, top = 6.2;
+  const tx = cx - 245.666 * s, X = u => tx + u * s, Y = v => top + v * s;
+  const level = {S: 100, M: 74, L: 50}[size] ?? 74;
+  const inner = `M${X(196.536)} ${Y(41.15)}V${Y(79.23)}A${49.13*s} ${49.13*s} 0 0 0 ${X(294.796)} ${Y(79.23)}V${Y(41.15)}Z`;
+  let g = `<clipPath id="in"><path d="${inner}"/></clipPath>`;
+  // the drink: a gentle wave on top, solid below
+  const x0 = X(194), x1 = X(297), y = Y(level);
+  let wave = `M${x0} ${y}`;
+  for (let x = x0; x <= x1 + .01; x += .25) wave += `L${x.toFixed(2)} ${(y + .28 * Math.sin((x - x0) * 2.1)).toFixed(2)}`;
+  wave += `L${x1} ${Y(140)}L${x0} ${Y(140)}Z`;
+  g += `<g clip-path="url(#in)"><path d="${wave}" fill="#000"/>`;
+  if (temp === 'iced') {
+    const cubes = [[-1.9, 2.0, 12], [1.2, 1.4, -18], [-.2, 4.4, 30], [2.3, 4.1, 8]];
+    const cy0 = Y(level) + .9;
+    for (const [dx, dy, r] of cubes) {
+      if (cy0 + dy > Y(122)) continue;
+      g += `<rect x="${cx + dx - .85}" y="${cy0 + dy - .85}" width="1.7" height="1.7" rx=".35" fill="#fff" transform="rotate(${r} ${cx + dx} ${cy0 + dy})"/>`;
+    }
+  }
+  g += `</g><g transform="translate(${tx} ${top}) scale(${s})" fill="#000" fill-rule="evenodd">${CUP.map(d => `<path d="${d}"/>`).join('')}</g>`;
+  if (temp === 'hot') {
+    for (const dx of [-2.6, 0, 2.6]) {
+      const bx = cx + dx, b = top - .9;
+      g += `<path d="M${bx} ${b}c-.9-.7-.9-1.3 0-2s.9-1.3 0-2" fill="none" stroke="#000" stroke-width=".42" stroke-linecap="round"/>`;
+    }
+  }
+  return g;
+}
+
+function label(o, id) {
+  const temp = o.temp === 'iced' ? 'ICED' : 'HOT';
+  return `<svg xmlns="${NS}" viewBox="0 0 50 30" width="50mm" height="30mm" data-id="${id}">
+  <rect width="50" height="30" fill="#fff"/>
+  ${cup(o.size, o.temp)}
+  <text x="7.6" y="25.7" text-anchor="middle" font-family="Montserrat" font-weight="700" font-size="8.4">${esc(o.size)}</text>
+  <text x="7.6" y="28.5" text-anchor="middle" font-family="Montserrat" font-weight="600" font-size="1.9" letter-spacing=".38">${temp}</text>
+  <path d="M15.2 1.6V28.4" stroke="#000" stroke-width=".3" stroke-dasharray=".55 .65"/>
+  <text x="17.2" y="4.3" font-family="Montserrat" font-weight="700" font-size="2.7" letter-spacing=".2">#${esc(o.order)}</text>
+  <text x="48.7" y="4.3" text-anchor="end" font-family="Montserrat" font-weight="500" font-size="2.2" letter-spacing=".25">${esc(o.when)}</text>
+  <g class="drink" font-family="Montserrat" font-weight="700" letter-spacing="-.05"></g>
+  <g class="mods" font-family="Montserrat" font-weight="500" font-size="2.35"></g>
+  <rect x="17.2" y="20.4" width="31.5" height="5.1" rx=".8" fill="#000"/>
+  <text class="for" x="18.6" y="23.75" font-family="Montserrat" font-weight="600" font-size="1.8" letter-spacing=".36" fill="#fff">${o.name ? 'FOR' : ''}</text>
+  <text class="who" x="${o.name ? 23.4 : 33}" y="24.15" ${o.name ? '' : 'text-anchor="middle"'} font-family="Montserrat" font-weight="700" font-size="3.4" letter-spacing="${o.name ? .1 : .4}" fill="#fff">${esc(o.name ? o.name.toUpperCase() : 'MADE FOR YOU')}</text>
+  <g class="word" fill="#000" fill-rule="evenodd">${WORD.map(d => `<path d="${d}"/>`).join('')}</g>
+  <text class="line" x="48.7" y="28.6" text-anchor="end" font-family="Montserrat" font-weight="500" font-size="2">${esc(o.line)}</text>
+</svg>`;
+}
+
+// Text is fitted after the SVG is in the page, where it can be measured.
+function settle(svg, o) {
+  const make = (parent, x, y, size, t) => {
+    const e = document.createElementNS(NS, 'text');
+    e.setAttribute('x', x); e.setAttribute('y', y); e.setAttribute('font-size', size);
+    e.textContent = t; parent.appendChild(e); return e;
+  };
+  const shrink = (e, maxW, min) => {
+    let s = +e.getAttribute('font-size');
+    while (e.getComputedTextLength() > maxW && s > min) { s -= .1; e.setAttribute('font-size', s.toFixed(2)); }
+    return e.getComputedTextLength() <= maxW;
+  };
+  const W = 31.5;
+  // drink name: one big line, or two smaller lines split at the best space
+  const dg = svg.querySelector('.drink');
+  const name = (o.drink || '').trim();
+  const solo = !(o.mods || '').trim();
+  const one = make(dg, 17.1, solo ? 13 : 11.6, 5.6, name);
+  if (!shrink(one, W, 3.7)) {
+    one.remove();
+    const words = name.split(/\s+/);
+    let best = null;
+    for (let i = 1; i < words.length; i++) {
+      const a = words.slice(0, i).join(' '), b = words.slice(i).join(' ');
+      const d = Math.abs(a.length - b.length);
+      if (!best || d < best.d) best = {a, b, d};
+    }
+    const [a, b] = best ? [best.a, best.b] : [name, ''];
+    const up = solo ? 1.4 : 0;
+    const l1 = make(dg, 17.1, 8.5 + up, 3.7, a), l2 = make(dg, 17.1, 12.3 + up, 3.7, b);
+    shrink(l1, W, 2.4); shrink(l2, W, 2.4);
+    const s = Math.min(+l1.getAttribute('font-size'), +l2.getAttribute('font-size'));
+    l1.setAttribute('font-size', s); l2.setAttribute('font-size', s);
+  }
+  // changes: up to two lines, wrapped on the dots
+  const mg = svg.querySelector('.mods');
+  const parts = (o.mods || '').split(/\s*[·,+\/]\s*/).filter(Boolean);
+  let lines = [''];
+  const probe = make(mg, 17.2, 0, 2.35, '');
+  for (const p of parts) {
+    const cur = lines[lines.length - 1], next = cur ? cur + ' · ' + p : p;
+    probe.textContent = next;
+    if (probe.getComputedTextLength() > W && cur && lines.length < 2) lines.push(p);
+    else lines[lines.length - 1] = next;
+  }
+  probe.remove();
+  lines.filter(Boolean).forEach((t, i) => shrink(make(mg, 17.2, 15.9 + i * 3, 2.35, t), W, 1.8));
+  // customer name in the black bar
+  // customer name in the black bar, after FOR; a very long name is cut with …
+  const who = svg.querySelector('.who');
+  let left = 18.6, right = 47.6;
+  if (o.name) {
+    const fr = svg.querySelector('.for');
+    left = 18.6 + fr.getComputedTextLength() + .9;
+    who.setAttribute('x', left.toFixed(2));
+  }
+  if (!shrink(who, right - left, 2.3)) {
+    let t = who.textContent;
+    while (t.length > 1 && who.getComputedTextLength() > right - left) {
+      t = t.slice(0, -1).trimEnd(); who.textContent = t + '…';
+    }
+  }
+  // the REFILL wordmark, bottom left, 1.7 mm tall
+  const wg = svg.querySelector('.word'), bb = wg.getBBox(), k = 1.6 / bb.height;
+  wg.setAttribute('transform', `translate(${17.2 - bb.x * k} ${28.6 - 1.6 - bb.y * k}) scale(${k})`);
+  shrink(svg.querySelector('.line'), 48.7 - 17.2 - bb.width * k - 2, 1.6);
+}
+
+const f = document.getElementById('f');
+const state = {size: 'M', temp: 'hot'};
+const sel = f.elements.line;
+function fillLines() {
+  const keep = sel.value;
+  const opts = [...LINES.any, ...LINES[state.temp]];
+  sel.innerHTML = '<option value="">Surprise me</option>' + opts.map(t => `<option>${esc(t)}</option>`).join('');
+  if (opts.includes(keep)) sel.value = keep;
+}
+let pick = null;            // "Surprise me" picks once, not on every keystroke
+function order() {
+  const opts = [...LINES.any, ...LINES[state.temp]];
+  if (!pick || !opts.includes(pick)) pick = opts[Math.floor(Math.random() * opts.length)];
+  const d = new Date();
+  const when = d.toLocaleTimeString('en-GB', {hour: '2-digit', minute: '2-digit'}) + ' · ' +
+               d.toLocaleDateString('en-GB', {day: '2-digit', month: 'short'}).toUpperCase();
+  return {
+    drink: f.elements.drink.value, mods: f.elements.mods.value, name: f.elements.name.value.trim(),
+    order: f.elements.order.value.trim() || '—', size: state.size, temp: state.temp, when,
+    line: sel.value || pick
+  };
+}
+function draw(target, o, id) {
+  target.insertAdjacentHTML('beforeend', label(o, id));
+  settle(target.lastElementChild, o);
+}
+let last;
+function live() {
+  last = order();
+  const box = document.getElementById('live');
+  box.innerHTML = '';
+  draw(box, last, 'live');
+}
+f.addEventListener('input', live);
+f.querySelectorAll('.seg').forEach(seg => seg.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  seg.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b));
+  state[seg.dataset.name] = b.value;
+  if (seg.dataset.name === 'temp') fillLines();
+  live();
+}));
+document.getElementById('print').addEventListener('click', () => {
+  const out = document.getElementById('out');
+  out.innerHTML = '';
+  const n = Math.max(1, Math.min(20, +f.elements.copies.value || 1));
+  for (let i = 0; i < n; i++) draw(out, last, 'p' + i);
+  window.print();
+  pick = null;            // next drink, next line
+  live();
+});
+// ?drink=..&size=..&temp=..&mods=..&name=..&order=..&line=.. fills the form,
+// so a till or the build script can open a label ready to print.
+const q = new URLSearchParams(location.search);
+for (const k of ['drink', 'mods', 'name', 'order']) if (q.has(k)) f.elements[k].value = q.get(k);
+for (const k of ['size', 'temp']) if (q.has(k)) {
+  state[k] = q.get(k);
+  f.querySelectorAll(`.seg[data-name=${k}] button`).forEach(x => x.setAttribute('aria-pressed', x.value === state[k]));
+}
+fillLines();
+if (q.has('line')) { const o = document.createElement('option'); o.textContent = q.get('line'); sel.append(o); sel.value = q.get('line'); }
+document.fonts.ready.then(live);
+</script>
+</body>
+</html>
