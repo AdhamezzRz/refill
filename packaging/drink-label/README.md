@@ -30,3 +30,15 @@ A till can open a label ready to print with
 Rebuild:
 
     python3 build.py && NODE_PATH=$(npm root -g) node render.js && python3 sheet.py
+
+## Mockups
+
+`out/refill-label-mockup-hero.jpg`, `-can.jpg` and `-cup.jpg` show the label on
+a 330 ml aluminium can and a 16 oz clear iced cup. They are 3D renders made in
+`mockup/` with three.js:
+
+    cd mockup && npm install
+    NODE_PATH=$(npm root -g) node labels.js .     # label-*.png from the print page
+    # tex-*.png are those labels as thermal print on label stock
+    python3 -m http.server 8765 --bind 127.0.0.1 &
+    NODE_PATH=$(npm root -g) node shoot.js . hero,can,cup
