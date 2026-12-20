@@ -1,5 +1,5 @@
-build/*.npy
-build/*.html
+build*/*.npy
+build*/*.html
 !build/board.html
-build/art-*.png
+build*/art-*.png
 __pycache__/

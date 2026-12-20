@@ -17,7 +17,9 @@ from van import W, H, ESP, ESP_TOP, ESP_DEEP, PLASTER, TAUPE, CREMA, CREMA_HI, L
 from flat import qr, RW, RH, FW, FH
 from refilled import FONTCSS, FIG, CUP, T, place, kettle, stream, splash, cargo_windows
 
-OUT = f"{HERE}/build"; os.makedirs(OUT, exist_ok=True)
+VARIANT = sys.argv[1] if len(sys.argv) > 1 else "menu"          # "menu" = the full menu on the sliding door, "nomenu" = none
+OUT = f"{HERE}/build" + ("" if VARIANT == "menu" else "-nomenu"); os.makedirs(OUT, exist_ok=True)
+LAYOUTS = "REFILL-van-chalk-layouts" + ("" if VARIANT == "menu" else "-nomenu")
 CHALK = PLASTER
 BOARD_HI = "#3f2a1c"            # the board a shade lighter, inside him
 
@@ -52,13 +54,24 @@ def arrow(x0, y0, x1, y1, col=CHALK, sw=1.8, bend=-14):
     return (f'<path d="M{x0:.1f} {y0:.1f} Q{mx_:.1f} {my_:.1f} {x1:.1f} {y1:.1f} M{h1[0]:.1f} {h1[1]:.1f} L{x1:.1f} {y1:.1f} L{h2[0]:.1f} {h2[1]:.1f}" '
             f'fill="none" stroke="{col}" stroke-width="{sw}" stroke-linecap="round" stroke-linejoin="round"/>')
 
-# ------------------------------------------------------------------ the menu (from menu/out/menu.json, shortened to fit the door)
-MENU = {
-    "coffee": ["ESPRESSO", "CORTADO", "FLAT WHITE", "CAPPUCCINO", "SPANISH LATTE", "V60 · AEROPRESS", "TURKISH COFFEE"],
-    "not coffee": ["MATCHA LATTE", "MATCHA FRAPPÉ", "HOT CHOCOLATE", "BLACK · GREEN TEA", "MOJITO", "FRESH JUICE", "FRAPPÉ"],
-    "food": (["CROISSANTS", "FRENCH TOAST", "MINI PANCAKES", "OMELETTES", "CAESAR SALAD"],
-             ["CAJUN CHICKEN", "QUESADILLA", "ROAST BEEF", "CHEESECAKE", "BROWNIES"]),
-}
+# ------------------------------------------------------------------ the full menu (menu/out/menu.json; flavours on a smaller line under the drink)
+# (text, kind): "i" = item, "s" = its options, smaller and softer
+COFFEE_A = [("Espresso", "i"), ("Cortado", "i"), ("Flat White", "i"), ("Cappuccino", "i"), ("Caffè Latte", "i"), ("Caffè Americano", "i"),
+            ("Turkish Coffee", "i"), ("V60 Pour-Over", "i")]
+COFFEE_B = [("Spanish Latte", "i"), ("Sweet Cream Latte", "i"), ("Salted Vanilla Cream Latte", "i"), ("Salted Caramel Latte", "i"),
+            ("Caffè Mocha", "i"), ("White Chocolate Mocha", "i"), ("French Press", "i"), ("AeroPress", "i")]
+NOT_COFFEE = [("Hot Chocolate", "i"), ("Black Tea · Green Tea", "i"), ("Honey Matcha Latte", "i"),
+              ("Matcha Frappé", "i"), ("spanish · blueberry · strawberry", "s"),
+              ("Mojito", "i"), ("blueberry · peach · mint", "s"), ("passion fruit", "s"),
+              ("Fresh Juice", "i"), ("mango · strawberry · orange", "s"), ("lemon · lemon mint", "s"),
+              ("Frappé", "i"), ("caramel · spanish · white mocha", "s"), ("salted caramel", "s"),
+              ("Red Bull · Mineral Water", "i")]
+FOOD = [("Croissant", "i"), ("cheese · berry · almond · chocolate", "s"), ("French Toast · Mini Pancakes", "i"), ("Cookies · Brownies", "i"),
+        ("San Sebastián Cheesecake", "i"), ("Classic Cheesecake", "i"), ("Cloud Cake", "i"), ("Chocolate Fudge Cake", "i"),
+        ("Coffee Mousse · Berry Mousse", "i"),
+        ("Omelette", "i"), ("classic · triple cheese", "s"), ("turkey cheese · bacon cheese", "s"), ("avocado mushroom", "s"),
+        ("Chicken Caesar Salad", "i"), ("Tuna Salad", "i"), ("Chicken Quesadilla", "i"), ("Cajun Chicken Sandwich", "i"),
+        ("Crispy Chicken Roll", "i"), ("Roast Beef Sandwich", "i")]
 
 # ------------------------------------------------------------------ the two sides (photo px)
 def side_svg(side):
@@ -81,22 +94,28 @@ def side_svg(side):
             + T(mx(250), 185, "SPECIALTY COFFEE", 8.5, CHALK, ls=3.4, extra='fill-opacity=".8"')
             + T(mx(842), 185, "ALWAYS REFILLED", 8.5, CHALK, ls=3.4, extra='fill-opacity=".8"'))
 
-    # the menu board: the sliding door, window (one-way film) and panel. Coffee and not-coffee on the glass, food below.
-    # Columns read left to right on both sides; they dodge his arm and the door handle (A: x 668-700, B: x 506-538; y 400-465).
-    if not flip: c1, c2, f1, f2, mid = 424, 566, 456, 552, 560
-    else:        c1, c2, f1, f2, mid = 510, 652, 556, 652, 646
-    def col(x, y, title, items, size=8.6, lh=12.6, ls=1.3):
-        out = T(x - 1, y, title, 25, CHALK, anchor="start", family="RefillScript", weight=400)
-        out += underline(x, x + 62, y + 4, sw=1.1, wob=1.0, seed=int(x))
-        for i, it in enumerate(items):
-            out += T(x, y + 21 + i * lh, it, size, CHALK, anchor="start", weight=500, ls=ls)
+    # the menu board on the sliding door: coffee on the window (one-way film), not coffee and food on the panel below.
+    # Columns read left to right on both sides and keep clear of his arm and the door handle (A: x 668-700, B: x 506-538; y 400-465).
+    if not flip: wa, wb, p1, p2 = 424, 562, 452, 556
+    else:        wa, wb, p1, p2 = 510, 648, 551, 652
+    def head(x, y, title, w=60):
+        return T(x - 1, y, title, 20, CHALK, anchor="start", family="RefillScript", weight=400) + underline(x, x + w, y + 3.5, sw=1.0, wob=.9, seed=int(x))
+    def lines(x, y, rows, size, lh):
+        out = ""
+        for i, (txt, kind) in enumerate(rows):
+            if kind == "i": out += T(x, y + i * lh, txt, size, CHALK, anchor="start", weight=500, ls=.35)
+            else:           out += T(x + 3, y + i * lh - .5, txt, size * .87, CHALK, anchor="start", weight=500, ls=.3, extra='fill-opacity=".7"')
         return out
-    menu = (col(c1, 248, "coffee", MENU["coffee"]) + col(c2, 248, "not coffee", MENU["not coffee"])
-            + col(f1, 404, "food", MENU["food"][0]) + "".join(T(f2, 425 + i * 12.6, it, 8.6, CHALK, anchor="start", weight=500, ls=1.3)
-                                                              for i, it in enumerate(MENU["food"][1])))
-    menu += T(mid, 556, "and a refill, always.", 32, CHALK, family="RefillScript", weight=400)
-    menu += underline(mid - 88, mid + 88, 566, sw=1.4, seed=5)
-    menu += bean(mx(682), 528, .8, 24) + bean(mx(698), 590, .65, -30)
+    if VARIANT == "menu":
+        menu = (head(wa, 244, "coffee") + lines(wa, 260, COFFEE_A, 7.2, 10.6) + lines(wb, 260, COFFEE_B, 7.2, 10.6)
+                + head(p1, 398, "not coffee", 70) + lines(p1, 412, NOT_COFFEE, 6.0, 8.6)
+                + head(p2, 398, "food", 44) + lines(p2, 412, FOOD, 6.0, 8.6))
+        menu += T(p1 + 50, 570, "and a refill, always.", 16, CHALK, family="RefillScript", weight=400)
+    else:
+        mid = mx(574)                      # below the handle, clear of his arm
+        menu = (T(mid, 522, "never empty.", 58, CHALK, family="RefillScript", weight=400) + underline(mid - 105, mid + 105, 535, sw=2, wob=2, seed=5)
+                + T(mid, 560, "SPECIALTY COFFEE  ·  ALWAYS REFILLED", 8, CHALK, ls=2.6, extra='fill-opacity=".8"')
+                + bean(mx(690), 590, .8, 24) + bean(mx(472), 594, .6, -30))
 
     # front door: the logo and the address (handle at x 790-838, y 403-420)
     fd = logo(mx(950), 390, 150) + T(mx(950), 522, "therefillcafe.com", 16.5, CHALK, ls=1.6)
@@ -213,6 +232,6 @@ if __name__ == "__main__":
             "h1{font:600 6mm RefillSans;letter-spacing:.6mm;margin:0;position:absolute;left:14mm;top:10mm}"
             ".n{position:absolute;left:14mm;bottom:9mm;font-size:3mm;line-height:1.5;max-width:390mm}.art{position:absolute;left:14mm;top:24mm}</style><body>"]
     for title, svg in pages:
-        html.append(f'<div class="pg"><h1>REFILL VAN · THE CHALKBOARD · {title}</h1><div class="art">{svg}</div><div class="n">{notes}</div></div>')
-    open(f"{OUT}/REFILL-van-chalk-layouts.html", "w").write("".join(html) + "</body>")
+        html.append(f'<div class="pg"><h1>REFILL VAN · THE CHALKBOARD{" (NO MENU)" if VARIANT != "menu" else ""} · {title}</h1><div class="art">{svg}</div><div class="n">{notes}</div></div>')
+    open(f"{OUT}/{LAYOUTS}.html", "w").write("".join(html) + "</body>")
     print("chalk: sides, rear, front, layouts")

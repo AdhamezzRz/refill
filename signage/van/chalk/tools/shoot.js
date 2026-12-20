@@ -1,7 +1,7 @@
 // Chalkboard: art-A/B -> PNG (2x, for the mockups), flats -> PNG, layouts -> PDF, board -> JPG.
-// Order: python3 tools/chalk.py && node tools/shoot.js art && python3 tools/mockup.py && python3 tools/board.py && node tools/shoot.js
+// Order: see README (two variants: build/ with the menu, build-nomenu/ without; BUILD and LAYOUTS pick the folder)
 const fs = require('fs'), path = require('path'); const { chromium } = require('playwright');
-const B = path.resolve(__dirname, '../build'); const only = process.argv[2];
+const B = path.resolve(__dirname, '..', process.env.BUILD || 'build'); const LAY = process.env.LAYOUTS || 'REFILL-van-chalk-layouts'; const only = process.argv[2];
 const ready = async p => { await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(300); };
 (async () => {
   const b = await chromium.launch();
@@ -15,8 +15,8 @@ const ready = async p => { await p.evaluate(() => document.fonts.ready); await p
       const p = await b.newPage({ deviceScaleFactor: 2 }); await p.goto('file://' + path.join(B, n + '.svg')); await ready(p);
       await (await p.$('svg')).screenshot({ path: path.join(B, n + '.png') }); await p.close();
     }
-    let p = await b.newPage(); await p.goto('file://' + path.join(B, 'REFILL-van-chalk-layouts.html')); await ready(p);
-    await p.pdf({ path: path.join(B, 'REFILL-van-chalk-layouts.pdf'), preferCSSPageSize: true, printBackground: true }); await p.close();
+    let p = await b.newPage(); await p.goto('file://' + path.join(B, LAY + '.html')); await ready(p);
+    await p.pdf({ path: path.join(B, LAY + '.pdf'), preferCSSPageSize: true, printBackground: true }); await p.close();
     if (fs.existsSync(path.join(B, 'board.html'))) {
       p = await b.newPage({ viewport: { width: 2400, height: 1500 } }); await p.goto('file://' + path.join(B, 'board.html')); await ready(p);
       await p.screenshot({ path: path.join(B, 'board.jpg'), type: 'jpeg', quality: 92, fullPage: true }); await p.close();

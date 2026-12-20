@@ -1,7 +1,7 @@
 """Lay the art on the van photo. Painted panels: the art is multiplied by the van's light and shade.
 Cargo windows (one-way vision film): the print sits on the glass, so it keeps its own tone with a touch of glass."""
-import os, cv2, numpy as np
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); B = f"{ROOT}/build"
+import os, sys, cv2, numpy as np
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); B = f"{ROOT}/" + (sys.argv[1] if len(sys.argv) > 1 else "build")
 S = 2
 src = cv2.imread(f"{ROOT}/../source-van.jpg")
 lens = np.zeros(src.shape[:2], np.uint8); cv2.circle(lens, (101, 704), 56, 255, -1)

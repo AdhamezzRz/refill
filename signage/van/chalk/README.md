@@ -4,11 +4,9 @@ All illustration: our man, the brand colours, the logo. No photos. A darker, bol
 
 - **The van is the blackboard behind our bar.** It's wrapped in espresso, and everything on it is drawn in plaster, like chalk.
 - **Our man, huge:** the REFILL line drawing, cropped big across the back of the van. His head, beard and cup fill the rear side window (one-way vision film), and his shoulders run over the trim.
-- **The menu board** fills the sliding door, from REFILL's real menu: *coffee* and *not coffee* on the window (one-way film), *food* on the panel below, then *and a refill, always.*
-  - coffee: Espresso, Cortado, Flat White, Cappuccino, Spanish Latte, V60 · AeroPress, Turkish Coffee
-  - not coffee: Matcha Latte, Matcha Frappé, Hot Chocolate, Black · Green Tea, Mojito, Fresh Juice, Frappé
-  - food: Croissants, French Toast, Mini Pancakes, Omelettes, Caesar Salad, Cajun Chicken, Quesadilla, Roast Beef, Cheesecake, Brownies
-  - The list is in `MENU` at the top of `tools/chalk.py`: change it there and rebuild when the menu changes.
+- **Two versions of the sliding door:**
+  - **Full menu** (`build/`): every item from REFILL's menu (`menu/out/menu.json`), hand-lettered. *coffee* on the window (one-way film); *not coffee* and *food* on the panel below, with flavours on a smaller line; then *and a refill, always.* The lists are at the top of `tools/chalk.py` (`COFFEE_A`, `COFFEE_B`, `NOT_COFFEE`, `FOOD`): change them there and rebuild when the menu changes.
+  - **No menu** (`build-nomenu/`): just *never empty.* and SPECIALTY COFFEE · ALWAYS REFILLED.
 - **REFILL** on the roof with SPECIALTY COFFEE and ALWAYS REFILLED; the **logo and therefillcafe.com** on the front doors.
 - **Rear door:** he sits on a chalk line, still sipping. A chalk arrow points to the QR code (https://therefillcafe.com, checked) under *need a refill?*
 - **Front:** ALWAYS REFILLED., the logo and the address.
@@ -19,6 +17,7 @@ All illustration: our man, the brand colours, the logo. No photos. A darker, bol
 | `build/board.jpg` | Presentation board |
 | `build/mockup-A.jpg`, `build/mockup-B.jpg` | Both sides on the van photo (the photo is only the preview background) |
 | `build/flat-rear.png`, `build/flat-front.png` | Rear door and front, drawn flat |
+| `build-nomenu/mockup-A.jpg`, `mockup-B.jpg`, `REFILL-van-chalk-layouts-nomenu.pdf` | The no-menu version |
 | `build/REFILL-van-chalk-layouts.pdf` | A3 layouts at 1:10 (1 mm = 1 cm on the van): side A, side B, rear, front. Magenta = panel edges, blue dashed = glass |
 | `build/*.svg` | Vector artwork |
 
@@ -30,6 +29,8 @@ All illustration: our man, the brand colours, the logo. No photos. A darker, bol
 
 ## Rebuild (from this folder)
 ```
-python3 tools/chalk.py && node tools/shoot.js art && python3 tools/mockup.py && python3 tools/board.py && node tools/shoot.js
+python3 tools/chalk.py menu && node tools/shoot.js art && python3 tools/mockup.py build
+python3 tools/chalk.py nomenu && BUILD=build-nomenu LAYOUTS=REFILL-van-chalk-layouts-nomenu node tools/shoot.js && python3 tools/mockup.py build-nomenu
+python3 tools/board.py && node tools/shoot.js
 ```
 It reuses the van masks and the figure from `../tools/van.py`, the QR helper from `../tools/flat.py` and the drawing helpers from `../refilled/tools/refilled.py`.
