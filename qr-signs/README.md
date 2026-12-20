@@ -1,6 +1,6 @@
 # Refill table QR signs
 
-Nine designs, each a different object, built to work together across the café.
+Ten designs, each a different object, built to work together across the café.
 All artwork is vector, set in Montserrat, Inter and Alexandria in the brand palette, with the faceless
 line-art founder drawn in Higgsfield. Every QR is machine-decoded before export.
 
@@ -15,6 +15,7 @@ line-art founder drawn in Higgsfield. Every QR is machine-decoded before export.
 | 07 | **On the Rim, Easy** | Design 05's picture (him on the rim, steam writing *refill*) as **two flat 5 mm acrylic parts**, no glue: the saucer is part of the outline and a cross foot slots on. **135 x 155 mm**. Laser-cut. UV print or a vinyl sticker on the front; back optional. | Front: **order**. Back (optional): **rate**. | Every table. See [`07-on-the-rim-easy/`](07-on-the-rim-easy/README.md). |
 | 08 | **The Lean** | One **3 mm white acrylic** sheet bent once into an L: face **100 x 150 mm** leaning back 10°, foot 55 mm behind. Cut, UV print flat, heat-bend. Optional NFC sticker. | Front: **order** (scan or tap). Back (optional): **rate**. | Every table. The classic stand, in REFILL. See [`08-the-lean/`](08-the-lean/README.md). |
 | 09 | **Take a Seat** | Horizontal **white acrylic** board, **200 x 95 mm**, ~16 cm tall: he sits on the top edge sipping, legs printed down the face, *take a seat* under his shoes. Raised 62 mm QR tile, two-layer base. Laser-cut, UV print in espresso. English only. | Front: **order**. | Every table. See [`09-take-a-seat/`](09-take-a-seat/README.md). |
+| 10 | **The Bench** | 09 with everything inside the sign: plain **white acrylic** board **210 x 112 mm**, ~12 cm tall. He sits on a printed bench line, legs hanging below, *take a seat* under the bench. Raised 62 mm QR tile, two-layer base. Simple outlines: laser or router. English only. | Front: **order**. | Every table. See [`10-the-bench/`](10-the-bench/README.md). |
 
 ## Files
 
