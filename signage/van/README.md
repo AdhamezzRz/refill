@@ -1,6 +1,6 @@
 # REFILL van wrap: "The Refill Line"
 
-> v2, simpler: **[The Takeaway](takeaway/README.md)**, where the van is a takeaway cup. This page is v1.
+> v3, the most creative: **[Full of Beans](beans/README.md)**. v2, simpler: **[The Takeaway](takeaway/README.md)**. This page is v1.
 
 For the white high-roof van (Suzuki Carry / Bolan type) in `source-van.jpg`.
 
