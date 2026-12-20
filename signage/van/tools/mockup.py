@@ -1,8 +1,9 @@
 """Lay the wrap art on the photo: the art is multiplied by the van's own light and shade, so panel gaps,
 handles and the rub strip still read through. Side B uses the mirrored photo. The Google Lens badge in the
 corner of the source photo is painted out."""
-import os, cv2, numpy as np
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); B = f"{ROOT}/build"
+import os, sys, cv2, numpy as np
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+B = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 else f"{ROOT}/build"   # v2 passes its own build folder
 S = 2
 src = cv2.imread(f"{ROOT}/source-van.jpg")
 lens = np.zeros(src.shape[:2], np.uint8); cv2.circle(lens, (101, 704), 56, 255, -1)

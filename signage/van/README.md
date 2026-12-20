@@ -1,5 +1,7 @@
 # REFILL van wrap: "The Refill Line"
 
+> v2, simpler: **[The Takeaway](takeaway/README.md)**, where the van is a takeaway cup. This page is v1.
+
 For the white high-roof van (Suzuki Carry / Bolan type) in `source-van.jpg`.
 
 **The idea.** The van is a cup, and it is never empty. Espresso fills the lower body and sloshes back as the van drives off, so the line climbs the rear like a measuring jug (shot, cortado, flat white, latte, *refill ↑*). A giant REFILL floats half in the coffee: espresso above the line, plaster below. The REFILL man sits on the van's own rub strip with his legs in the coffee. The rear door says *IF YOU CAN READ THIS, you need a refill.*, with a QR code to therefillcafe.com. The front says COFFEE COMING THROUGH.
