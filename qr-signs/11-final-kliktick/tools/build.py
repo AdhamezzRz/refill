@@ -1,10 +1,10 @@
-"""THE BENCH, FINAL (25 tables, Kliktick): The Bench with the codes Kliktick supplied, an NFC tap mark and "powered by kliktick".
+"""THE BENCH, FINAL (25 tables, Kliktick): The Bench with the codes Kliktick supplied printed in place, an NFC tap mark and "powered by kliktick".
 One 3 mm white acrylic sheet, UV-printed flat and bent once into an L: the face leans back 10 degrees,
-the foot runs behind it. A raised 3 mm white QR tile is glued on the face.
+the foot runs behind it. The QR is printed straight on the face, top left, in a thin frame.
 A thin espresso line runs across the board like a bench; our man sits on it sipping his coffee,
 legs hanging below, and "take a seat" is written under the bench.
-The QR on each tile is Kliktick's own code, read module by module from source/kliktick-qr/Refill-Table-NN.svg
-(it opens kliktick.com/refill?s=tNN). Under the tile is an NFC tap mark: the NFC sticker goes on the back of the face, behind it.
+The QR on each sign is Kliktick's own code, read module by module from source/kliktick-qr/Refill-Table-NN.svg
+(it opens kliktick.com/refill?s=tNN). Under the QR is an NFC tap mark: the NFC sticker goes on the back of the face, behind it.
 Writes build/book/: one PDF with all 25 signs to look at, one to print, one proof with cut, bend and sticker lines.
 
 Usage: python3 tools/build.py [table ...]      (default: every table in config.json)
@@ -27,7 +27,7 @@ OUT = f"{ROOT}/build"
 PW, PH, T = 210.0, 116.0, 3.0         # the face, 3 mm white acrylic
 FOOT, LEAN, CLEAR = 60.0, 10.0, 10.0  # foot behind the face; lean back 10 deg; no ink within 10 mm of the bend
 RTOP = 10.0                           # top corners; the bottom runs into the bend
-TS, TT, TR = 62.0, 3.0, 3.0           # QR tile: 62 x 62, 3 mm white acrylic, R3
+TS, TT, TR = 62.0, 0.0, 3.0           # the QR box: 62 x 62, R3, printed on the face (no separate tile)
 TILE_X, TILE_Y = 12.0, 12.0                # top-left; the NFC tap mark sits under it
 QS = 50.0                             # the code on the tile
 FIG_H = 86.0                          # him, head to shoe, seated
@@ -196,6 +196,7 @@ def powered_by(cx, base, h=2.9):
 
 
 def front_art(table):
+    parts0 = [qr_box(table)[0]]
     top = 11.0
     lg, lh = logo(TX, top, 32.0)
     y = top + lh
@@ -229,7 +230,7 @@ def front_art(table):
     pb, pbb = powered_by(TX, 101.5)
     assert pbb[1] > seat_bottom + 4 and pbb[3] <= PH - CLEAR - 2, "powered-by line does not fit"
     parts.append(pb)
-    return "".join(parts), dict(nfc_text_right=round(max(b1[2], b2[2]), 1), powered=[round(v, 1) for v in pbb])
+    return "".join(parts0 + parts), dict(nfc_text_right=round(max(b1[2], b2[2]), 1), powered=[round(v, 1) for v in pbb])
 
 
 def page_svg(inner, w, h, vb, bg=None):
@@ -256,15 +257,15 @@ def marks():
     cx, cy = NFC_C
     sticker = (f'<circle cx="{cx}" cy="{cy}" r="{STICKER_D / 2}" fill="none" stroke="#00b050" stroke-width=".3" stroke-dasharray="1.2 .8"/>'
                f'<text x="{cx}" y="{cy + STICKER_D / 2 + 3}" font-family="sans-serif" font-size="2.2" fill="#00b050" text-anchor="middle">NFC sticker on the BACK, behind the ring</text>')
-    tile = (f'<rect x="{TILE_X}" y="{TILE_Y}" width="{TS}" height="{TS}" rx="{TR}" fill="none" stroke="#00b050" stroke-width=".3" stroke-dasharray="1.2 .8"/>'
-            f'<text x="{TILE_X + TS / 2}" y="{TILE_Y + TS / 2}" font-family="sans-serif" font-size="2.6" fill="#00b050" text-anchor="middle">glue the QR tile here</text>')
-    return bend + sticker + tile
+    return bend + sticker
 
 
-def tile_art(table):
-    code, info = qr_path(CFG["order_url"].format(table=table), (TS - QS) / 2, (TS - QS) / 2, QS, table)
-    edge = f'<path d="{d(TILE.buffer(-2.2, join_style=1).difference(TILE.buffer(-2.75, join_style=1)))}"/>'
-    return f'<path d="{code}"/>' + edge, info
+def qr_box(table):
+    """Kliktick's code, 50 mm, in a thin rounded frame, printed straight on the face at the top left."""
+    ox, oy = TILE_X + (TS - QS) / 2, TILE_Y + (TS - QS) / 2
+    code, info = qr_path(CFG["order_url"].format(table=table), ox, oy, QS, table)
+    frame = affinity.translate(TILE.buffer(-2.2, join_style=1).difference(TILE.buffer(-2.75, join_style=1)), TILE_X, TILE_Y)
+    return f'<path d="{code}"/><path d="{d(frame)}"/>', info
 
 
 def write_table(table):
@@ -276,12 +277,10 @@ def write_table(table):
     jobs.append(dict(name="1-BOARD-front", html=f, out=dd, w_mm=w, h_mm=PH + 6, y0=-3))
     f = f"{dd}/html/3-FLAT-print-side.html"; open(f, "w").write(print_page(part(body, BLANK, proof=marks()), w, PH + FOOT + 6))
     jobs.append(dict(name="3-FLAT-print-side", html=f, out=dd, w_mm=w, h_mm=PH + FOOT + 6, y0=-3))
-    tb, info = tile_art(table)
-    tw = TS + 6
-    f = f"{dd}/html/2-TILE-order.html"; open(f, "w").write(print_page(part(tb, TILE), tw, tw))
-    jobs.append(dict(name="2-TILE-order", html=f, out=dd, w_mm=tw, h_mm=tw))
-    qrs.append(dict(info, face="tile", file=f"{dd}/png/2-TILE-order.png", x_mm=3 + (TS - QS) / 2, y_mm=3 + (TS - QS) / 2, page_w_mm=tw))
-    return jobs, qrs, body, tb
+    _, info = qr_box(table)
+    for name, h in (("1-BOARD-front", PH + 6), ("3-FLAT-print-side", PH + FOOT + 6)):
+        qrs.append(dict(info, face=name[2:7].lower(), file=f"{dd}/png/{name}.png", x_mm=3 + TILE_X + (TS - QS) / 2, y_mm=3 + TILE_Y + (TS - QS) / 2, page_w_mm=w))
+    return jobs, qrs, body
 
 
 def book(name, pages, w, h, proof=False):
@@ -297,23 +296,19 @@ def book(name, pages, w, h, proof=False):
 
 def books(arts):
     pages_v, pages_p = [], []
-    # 1 · PREVIEW: each sign as a guest sees it, tile in place
+    # 1 · PREVIEW: each sign as a guest sees it
     VW, VH = PW + 40, PH + 34
-    for table, body, tb in arts:
-        tile = (f'<g transform="translate({TILE_X} {TILE_Y})"><rect x=".5" y=".9" width="{TS}" height="{TS}" rx="{TR}" fill="#000" fill-opacity=".10"/>'
-                f'<path d="{d(TILE)}" fill="#fff" stroke="#e2dccf" stroke-width=".2"/><g fill="{ESPRESSO}">{tb}</g></g>')
+    for table, body in arts:
         cap = txt(f"TABLE {table}  ·  kliktick.com/refill?s=t{table}", 2.6, PW / 2, PH + 12, "Inter-500", 0.2)[0]
         inner = (f'<path transform="translate(.4 .8)" d="{d(BOARD)}" fill="#000" fill-opacity=".06"/>'
-                 f'<path d="{d(BOARD)}" fill="#fff" stroke="#e2dccf" stroke-width=".2"/><g fill="{ESPRESSO}">{body}</g>{tile}<g fill="{TAUPE}">{cap}</g>')
+                 f'<path d="{d(BOARD)}" fill="#fff" stroke="#e2dccf" stroke-width=".2"/><g fill="{ESPRESSO}">{body}</g><g fill="{TAUPE}">{cap}</g>')
         pages_v.append(page_svg(inner, VW, VH, f"-20 -14 {VW} {VH}", PLASTER))
-    # 2 · PRINT and 3 · PROOF: per table, the flat sheet and its tile side by side at true size
-    PWp, PHp = 3 + PW + 10 + TS + 3, 3 + PH + FOOT + 3
-    for table, body, tb in arts:
-        lab = (f'<g class="cut"><text x="{PW + 10 + TS / 2}" y="{TS + 14}" font-family="sans-serif" font-size="5" fill="#00a0ff" text-anchor="middle">TABLE {table}</text>'
-               f'<text x="{PW + 10 + TS / 2}" y="{TS + 21}" font-family="sans-serif" font-size="2.4" fill="#00a0ff" text-anchor="middle">A · flat sheet 3 mm  |  B · tile 3 mm</text>'
-               f'<text x="{PW + 10 + TS / 2}" y="{TS + 26}" font-family="sans-serif" font-size="2.4" fill="#00a0ff" text-anchor="middle">QR opens kliktick.com/refill?s=t{table}</text></g>')
-        inner = part(body, BLANK, proof=marks()) + f'<g transform="translate({PW + 10} 0)">{part(tb, TILE)}</g>' + lab
-        pages_p.append(page_svg(inner, PWp, PHp, f"-3 -3 {PWp} {PHp}"))
+    # 2 · PRINT and 3 · PROOF: per table, the flat sheet at true size, QR in place
+    PWp, PHp = PW + 6, PH + FOOT + 6
+    for table, body in arts:
+        lab = (f'<g class="cut"><text x="{PW / 2}" y="{PH + FOOT / 2 + 2}" font-family="sans-serif" font-size="6" fill="#00a0ff" text-anchor="middle">TABLE {table}</text>'
+               f'<text x="{PW / 2}" y="{PH + FOOT / 2 + 9}" font-family="sans-serif" font-size="2.6" fill="#00a0ff" text-anchor="middle">foot (bends back, no print)  ·  QR opens kliktick.com/refill?s=t{table}</text></g>')
+        pages_p.append(page_svg(part(body, BLANK, proof=marks()) + lab, PWp, PHp, f"-3 -3 {PWp} {PHp}"))
     n = len(arts)
     return [book(f"REFILL-{n}-signs-PREVIEW", pages_v, VW, VH),
             book(f"REFILL-{n}-signs-PRINT", pages_p, PWp, PHp),
@@ -324,7 +319,7 @@ def cut_files():
     import ezdxf
     cd = f"{OUT}/cut"; os.makedirs(cd, exist_ok=True)
     items = [("A-blank_3mm-white", BLANK, f"3 mm white acrylic. UV print the FLAT file for the table, cut, then heat-bend on the blue line ({PH:.0f} mm from the top) to 100 degrees inside, foot to the back, print side out."),
-             ("B-tile_3mm-white", TILE, "3 mm white acrylic. UV print the tile file for the table, then cut. Glued on the face.")]
+]
     for name, g, note in items:
         x0, y0, x1, y1 = g.bounds
         open(f"{cd}/{name}.svg", "w").write(
@@ -339,14 +334,14 @@ def cut_files():
             for ring in [p.exterior, *p.interiors]:
                 msp.add_lwpolyline([(x, -y) for x, y in ring.coords], close=True, dxfattribs={"layer": "CUT"})
         doc.saveas(f"{cd}/{name}.dxf")
-    return dict(blank=[PW, PH + FOOT], bend_from_top=PH, tile=[TS, TS])
+    return dict(blank=[PW, PH + FOOT], bend_from_top=PH)
 
 
 def checks():
     inside = BOARD.buffer(-6).contains(FIG)
     assert FIG.bounds[3] <= PH - CLEAR and BENCH_Y + 25 <= PH - CLEAR, "ink too close to the bend"
     nfc = nfc_mark(*NFC_C)
-    assert nfc.bounds[1] > TILE_Y + TS + 2, "NFC ring touches the tile"
+    assert nfc.bounds[1] > TILE_Y + TS + 2, "NFC ring touches the QR box"
     assert nfc.bounds[3] <= PH - CLEAR, "NFC ring too close to the bend"
     assert NFC_C[1] + STICKER_D / 2 < PH - 3, "sticker would run into the bend"
     return dict(him_inside=inside, fig=[round(v, 1) for v in FIG.bounds], tx=round(TX, 1),
@@ -359,7 +354,7 @@ if __name__ == "__main__":
     tables = sys.argv[1:] or CFG["tables"]
     jobs, qrs, arts = [], [], []
     for tb in tables:
-        j, q, body, tile = write_table(tb); jobs += j; qrs += q; arts.append((tb, body, tile))
+        j, q, body = write_table(tb); jobs += j; qrs += q; arts.append((tb, body))
     bk = books(arts)
     info = cut_files()
     ring = lambda r: [[round(x, 3), round(y, 3)] for x, y in r.coords]

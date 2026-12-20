@@ -11,7 +11,7 @@ const Q = new URLSearchParams(location.search);
 const CAM = Q.get('cam') || 'hero';
 const W = +(Q.get('w') || 1600), H = +(Q.get('h') || 1200);
 const loadTex = (u) => new Promise(r => new THREE.TextureLoader().load(u, t => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; r(t); }));
-const TX = { front: await loadTex('1-BOARD-front.png'), tile: await loadTex('2-TILE-order.png') };
+const TX = { front: await loadTex('1-BOARD-front.png') };
 const D = await (await fetch('./scene.json')).json();
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
@@ -66,7 +66,7 @@ const ink = (t, side = THREE.FrontSide) => new THREE.MeshStandardMaterial({ map:
 
 
 
-// ---------- THE BENCH, bent: one 3 mm sheet, face leaning back, foot behind, raised QR tile
+// ---------- THE BENCH, bent: one 3 mm sheet, face leaning back, foot behind, QR printed on the face
 const { PW, PH, T, TS, TT, FOOT, RTOP } = D, P = D.page, LEAN = D.LEAN * Math.PI / 180, RB = 3;
 const toW = ([x, y]) => [x - PW / 2, PH - y];
 function shapeOf(poly, map) {
@@ -91,7 +91,7 @@ const faceMap = ([x, y]) => [x - PW / 2, PH - RB - y];
   const f = printedFace(D.face, faceMap, (X, Y) => [X + PW / 2, PH - RB - Y], P, TX.front); f.position.z = 0.03; faceG.add(f);
   const back = new THREE.Mesh(new THREE.ShapeGeometry(shapeOf(D.face, faceMap), 24), new THREE.MeshStandardMaterial({ color: 0xf6f5f1, roughness: .3, side: THREE.BackSide }));
   back.position.z = -T - 0.03; faceG.add(back); }
-{ const [tx, ty] = D.tile_xy, map = ([x, y]) => [x + tx - PW / 2, PH - RB - (y + ty)];
+if (TT > 0) { const [tx, ty] = D.tile_xy, map = ([x, y]) => [x + tx - PW / 2, PH - RB - (y + ty)];
   const m = slab(shapeOf(D.tile, map), TT); faceG.add(m);
   const tp = { x0: -3, y0: -3, w: TS + 6, h: TS + 6 };
   const f = printedFace(D.tile, map, (X, Y) => [X - tx + PW / 2, PH - RB - Y - ty], tp, TX.tile); f.position.z = TT + 0.03; faceG.add(f); }
