@@ -4,8 +4,12 @@ All illustration: our man, the brand colours, the logo. No photos. A darker, bol
 
 - **The van is the blackboard behind our bar.** It's wrapped in espresso, and everything on it is drawn in plaster, like chalk.
 - **Our man, huge:** the REFILL line drawing, cropped big across the back of the van. His head, beard and cup fill the rear side window (one-way vision film), and his shoulders run over the trim.
-- **Today's menu** on the sliding door: ESPRESSO · CORTADO · FLAT WHITE · V60 · COLD BREW, then *and a refill, always.*
-- **REFILL** on the roof with SPECIALTY COFFEE and EL SHOROUK; the **logo and therefillcafe.com** on the front doors.
+- **The menu board** fills the sliding door, from REFILL's real menu: *coffee* and *not coffee* on the window (one-way film), *food* on the panel below, then *and a refill, always.*
+  - coffee: Espresso, Cortado, Flat White, Cappuccino, Spanish Latte, V60 · AeroPress, Turkish Coffee
+  - not coffee: Matcha Latte, Matcha Frappé, Hot Chocolate, Black · Green Tea, Mojito, Fresh Juice, Frappé
+  - food: Croissants, French Toast, Mini Pancakes, Omelettes, Caesar Salad, Cajun Chicken, Quesadilla, Roast Beef, Cheesecake, Brownies
+  - The list is in `MENU` at the top of `tools/chalk.py`: change it there and rebuild when the menu changes.
+- **REFILL** on the roof with SPECIALTY COFFEE and ALWAYS REFILLED; the **logo and therefillcafe.com** on the front doors.
 - **Rear door:** he sits on a chalk line, still sipping. A chalk arrow points to the QR code (https://therefillcafe.com, checked) under *need a refill?*
 - **Front:** ALWAYS REFILLED., the logo and the address.
 

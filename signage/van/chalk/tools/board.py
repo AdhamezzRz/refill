@@ -22,12 +22,12 @@ h1{{font:600 30px M;letter-spacing:12px;margin:0}} h2{{font:400 130px S;margin:0
 </style><body>
 <div class="top"><div><h1>REFILL · VAN WRAP</h1><h2>the chalkboard.</h2></div>
 <div class="idea"><b>THE IDEA</b>The van becomes the blackboard behind our bar. It's wrapped in espresso, and our man is drawn huge in plaster lines,
-like chalk, sipping across the whole back of the van. The sliding door is today's menu, hand-lettered, ending with "and a refill, always."
+like chalk, sipping across the whole back of the van. The sliding door is the menu board, coffee, not coffee and food, hand-lettered, ending with "and a refill, always."
 All illustration in the brand's own colours and type: no photos.</div></div>
 <div class="hero"><img src="mockup-A.jpg"></div>
 <div class="jokes">
 <div class="j"><b>HE'S HUGE</b>Head, beard and cup fill the rear side window (one-way film, you still see out). Impossible to miss in traffic.</div>
-<div class="j"><b>TODAY'S MENU</b>Espresso, cortado, flat white, V60, cold brew… and a refill, always. Like the board in the café.</div>
+<div class="j"><b>THE MENU</b>Coffee and not coffee on the sliding-door window, food on the panel below, like the board in the café. And a refill, always.</div>
 <div class="j"><b>NEED A REFILL?</b>On the back he's sitting on a chalk line, and a chalk arrow points the car behind to the QR code.</div>
 <div class="j"><b>JUST THE BRAND</b>Two colours only: espresso and plaster. The logo on the front doors, REFILL on the roof.</div></div>
 <div class="row"><div><img src="mockup-B.jpg"><div class="cap">THE OTHER SIDE</div></div>

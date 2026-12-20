@@ -2,7 +2,7 @@
 
 The whole van goes espresso, like the menu board behind the bar. Our man is drawn huge in plaster lines, like
 chalk, filling the back of the van: head and cup on the rear window (one-way vision film), shoulders over
-the trim. The sliding door is the menu, hand-lettered, ending "and a refill, always." The logo is on the
+the trim. The sliding door is the menu board (coffee, not coffee, food), hand-lettered, ending "and a refill, always." The logo is on the
 front doors. Brand colours, the logo, Montserrat and Sacramento only.
 
 Drawn in the photo's pixel space like v1 (../tools/van.py). Writes build/: art-A/B.svg, flat-rear/front.svg,
@@ -52,6 +52,14 @@ def arrow(x0, y0, x1, y1, col=CHALK, sw=1.8, bend=-14):
     return (f'<path d="M{x0:.1f} {y0:.1f} Q{mx_:.1f} {my_:.1f} {x1:.1f} {y1:.1f} M{h1[0]:.1f} {h1[1]:.1f} L{x1:.1f} {y1:.1f} L{h2[0]:.1f} {h2[1]:.1f}" '
             f'fill="none" stroke="{col}" stroke-width="{sw}" stroke-linecap="round" stroke-linejoin="round"/>')
 
+# ------------------------------------------------------------------ the menu (from menu/out/menu.json, shortened to fit the door)
+MENU = {
+    "coffee": ["ESPRESSO", "CORTADO", "FLAT WHITE", "CAPPUCCINO", "SPANISH LATTE", "V60 · AEROPRESS", "TURKISH COFFEE"],
+    "not coffee": ["MATCHA LATTE", "MATCHA FRAPPÉ", "HOT CHOCOLATE", "BLACK · GREEN TEA", "MOJITO", "FRESH JUICE", "FRAPPÉ"],
+    "food": (["CROISSANTS", "FRENCH TOAST", "MINI PANCAKES", "OMELETTES", "CAESAR SALAD"],
+             ["CAJUN CHICKEN", "QUESADILLA", "ROAST BEEF", "CHEESECAKE", "BROWNIES"]),
+}
+
 # ------------------------------------------------------------------ the two sides (photo px)
 def side_svg(side):
     flip = side == "B"
@@ -71,18 +79,24 @@ def side_svg(side):
 
     roof = (T(mx(560), 190, "REFILL", 50, CHALK, ls=16)
             + T(mx(250), 185, "SPECIALTY COFFEE", 8.5, CHALK, ls=3.4, extra='fill-opacity=".8"')
-            + T(mx(842), 185, "EL SHOROUK", 8.5, CHALK, ls=3.4, extra='fill-opacity=".8"'))
+            + T(mx(842), 185, "ALWAYS REFILLED", 8.5, CHALK, ls=3.4, extra='fill-opacity=".8"'))
 
-    # the menu, on the sliding door (clear of the handle at x 668-700, y 400-465)
-    mx0 = mx(424); a = anc("start")
-    lines = [("ESPRESSO", "·"), ("CORTADO", "·"), ("FLAT WHITE", "·"), ("V60  ·  COLD BREW", "")]
-    mx0 = mx(456)
-    menu = T(mx0, 398, "ON THE MENU TODAY", 10.5, CHALK, anchor=a, ls=3.2) + underline(mx(456), mx(640), 406, sw=1.3, seed=2)
-    for i, (k, _) in enumerate(lines):
-        menu += T(mx0, 432 + i * 24, k, 15, CHALK, anchor=a, weight=500, ls=2.2)
-    menu += T(mx(560), 566, "and a refill, always.", 34, CHALK, family="RefillScript", weight=400)
-    menu += underline(mx(470), mx(648), 576, sw=1.4, seed=5)
-    menu += bean(mx(682), 512, .9, 24) + bean(mx(700), 548, .7, -30)
+    # the menu board: the sliding door, window (one-way film) and panel. Coffee and not-coffee on the glass, food below.
+    # Columns read left to right on both sides; they dodge his arm and the door handle (A: x 668-700, B: x 506-538; y 400-465).
+    if not flip: c1, c2, f1, f2, mid = 424, 566, 456, 552, 560
+    else:        c1, c2, f1, f2, mid = 510, 652, 556, 652, 646
+    def col(x, y, title, items, size=8.6, lh=12.6, ls=1.3):
+        out = T(x - 1, y, title, 25, CHALK, anchor="start", family="RefillScript", weight=400)
+        out += underline(x, x + 62, y + 4, sw=1.1, wob=1.0, seed=int(x))
+        for i, it in enumerate(items):
+            out += T(x, y + 21 + i * lh, it, size, CHALK, anchor="start", weight=500, ls=ls)
+        return out
+    menu = (col(c1, 248, "coffee", MENU["coffee"]) + col(c2, 248, "not coffee", MENU["not coffee"])
+            + col(f1, 404, "food", MENU["food"][0]) + "".join(T(f2, 425 + i * 12.6, it, 8.6, CHALK, anchor="start", weight=500, ls=1.3)
+                                                              for i, it in enumerate(MENU["food"][1])))
+    menu += T(mid, 556, "and a refill, always.", 32, CHALK, family="RefillScript", weight=400)
+    menu += underline(mid - 88, mid + 88, 566, sw=1.4, seed=5)
+    menu += bean(mx(682), 528, .8, 24) + bean(mx(698), 590, .65, -30)
 
     # front door: the logo and the address (handle at x 790-838, y 403-420)
     fd = logo(mx(950), 390, 150) + T(mx(950), 522, "therefillcafe.com", 16.5, CHALK, ls=1.6)
@@ -96,8 +110,8 @@ def side_svg(side):
 <clipPath id="film{side}"><path d="{FILM_PATH[side]}" clip-rule="evenodd"/></clipPath>
 <linearGradient id="board{side}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{ESP_TOP}"/><stop offset=".35" stop-color="{ESP}"/><stop offset="1" stop-color="{ESP_DEEP}"/></linearGradient></defs>"""
     body = f"""<g clip-path="url(#film{side})"><rect width="{W}" height="{H}" fill="url(#board{side})"/>
-{chalk_man(t)}{rq}</g>
-<g clip-path="url(#body{side})">{roof}{menu}{fd}{note}</g>"""
+{chalk_man(t)}{rq}{menu}</g>
+<g clip-path="url(#body{side})">{roof}{fd}{note}</g>"""
     return f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}">{defs}{body}</svg>'
 
 # ------------------------------------------------------------------ rear door and front (mm, drawn flat)
@@ -120,7 +134,7 @@ def rear_svg(guides=False):
 {arrow(560, 820, 900, 860, sw=5, bend=-40)}
 {T(RW / 2 + 140, 1120, "SCAN  ·  ORDER AHEAD", 26, CHALK, ls=8)}
 {T(RW / 2 + 140, 1170, "therefillcafe.com", 40, CHALK, ls=3)}
-{T(RW / 2 + 140, 1212, "SPECIALTY COFFEE  ·  EL SHOROUK", 19, CHALK, ls=6, extra='fill-opacity=".75"')}
+{T(RW / 2 + 140, 1212, "SPECIALTY COFFEE", 19, CHALK, ls=6, extra='fill-opacity=".75"')}
 {bean(720, 1446, 2.2, 25, sw=3.4)}{bean(1110, 1440, 2.2, -30, sw=3.4)}{bean(330, 1440, 2.0, 60, sw=3.4)}
 </g>"""
     shell = (f'<path d="{outline}" fill="none" stroke="#c9c2b4" stroke-width="3"/>'
