@@ -66,9 +66,9 @@ const ink = (t, side = THREE.FrontSide) => new THREE.MeshStandardMaterial({ map:
 
 
 
-// ---------- TAKE A SEAT: 5 mm white board (outline incl. him), raised 3 mm tile, two-layer base
-const { PW, PH, T, TS, TT, BW, BD, BT } = D, P = D.page, BASE_H = 2 * BT;
-const toW = ([x, y]) => [x - PW / 2, PH - y];               // board mm (y down) -> world xy, board bottom at 0
+// ---------- THE BENCH, bent: one 3 mm sheet, face leaning back, foot behind, raised QR tile
+const { PW, PH, T, TS, TT, FOOT, RTOP } = D, P = D.page, LEAN = D.LEAN * Math.PI / 180, RB = 3;
+const toW = ([x, y]) => [x - PW / 2, PH - y];
 function shapeOf(poly, map) {
   const s = new THREE.Shape(poly.ext.map(p => new THREE.Vector2(...map(p))));
   for (const h of poly.holes) s.holes.push(new THREE.Path(h.map(p => new THREE.Vector2(...map(p)))));
@@ -84,21 +84,28 @@ function printedFace(poly, map, unmap, page, tex) {
   const m = new THREE.Mesh(g, ink(tex)); m.receiveShadow = true; return m;
 }
 const sign = new THREE.Group(); scene.add(sign);
-const board = new THREE.Group(); board.position.y = BASE_H; sign.add(board);
-{ const m = slab(shapeOf(D.face, toW), T); m.position.z = -T / 2; board.add(m);
-  const f = printedFace(D.face, toW, (X, Y) => [X + PW / 2, PH - Y], P, TX.front); f.position.z = T / 2 + 0.03; board.add(f);
-  const back = new THREE.Mesh(new THREE.ShapeGeometry(shapeOf(D.face, toW), 24), new THREE.MeshStandardMaterial({ color: 0xf6f5f1, roughness: .3, side: THREE.BackSide }));
-  back.position.z = -T / 2 - 0.03; board.add(back); }
-// the raised tile
-{ const [tx, ty] = D.tile_xy, map = ([x, y]) => [x + tx - PW / 2, PH - (y + ty)];
-  const m = slab(shapeOf(D.tile, map), TT); m.position.z = T / 2; board.add(m);
+// face: front surface at local z = 0, pivot on the bend (a few mm of the face go into the bend)
+const faceG = new THREE.Group(); faceG.position.set(0, RB, 0); faceG.rotation.x = -LEAN; sign.add(faceG);
+const faceMap = ([x, y]) => [x - PW / 2, PH - RB - y];
+{ const m = slab(shapeOf(D.face, faceMap), T); m.position.z = -T; faceG.add(m);
+  const f = printedFace(D.face, faceMap, (X, Y) => [X + PW / 2, PH - RB - Y], P, TX.front); f.position.z = 0.03; faceG.add(f);
+  const back = new THREE.Mesh(new THREE.ShapeGeometry(shapeOf(D.face, faceMap), 24), new THREE.MeshStandardMaterial({ color: 0xf6f5f1, roughness: .3, side: THREE.BackSide }));
+  back.position.z = -T - 0.03; faceG.add(back); }
+{ const [tx, ty] = D.tile_xy, map = ([x, y]) => [x + tx - PW / 2, PH - RB - (y + ty)];
+  const m = slab(shapeOf(D.tile, map), TT); faceG.add(m);
   const tp = { x0: -3, y0: -3, w: TS + 6, h: TS + 6 };
-  const f = printedFace(D.tile, map, (X, Y) => [X - tx + PW / 2, PH - Y - ty], tp, TX.tile); f.position.z = T / 2 + TT + 0.03; board.add(f); }
-// base: two white layers with rounded corners
-function rr(w, d, r) { const s = new THREE.Shape(), x = -w / 2, y = -d / 2;
-  s.moveTo(x + r, y); s.lineTo(x + w - r, y); s.absarc(x + w - r, y + r, r, -Math.PI / 2, 0); s.lineTo(x + w, y + d - r); s.absarc(x + w - r, y + d - r, r, 0, Math.PI / 2);
-  s.lineTo(x + r, y + d); s.absarc(x + r, y + d - r, r, Math.PI / 2, Math.PI); s.lineTo(x, y + r); s.absarc(x + r, y + r, r, Math.PI, Math.PI * 1.5); return s; }
-for (let i = 0; i < 2; i++) { const m = slab(rr(BW, BD, 4), BT - 0.15); m.rotation.x = -Math.PI / 2; m.position.y = i * BT; sign.add(m); }
+  const f = printedFace(D.tile, map, (X, Y) => [X - tx + PW / 2, PH - RB - Y - ty], tp, TX.tile); f.position.z = TT + 0.03; faceG.add(f); }
+// foot: flat on the table, running back from the bend, far corners rounded
+{ const s = new THREE.Shape(), dd = FOOT - RB, x0 = -PW / 2, x1 = PW / 2, r = RTOP;
+  s.moveTo(x0, 0); s.lineTo(x1, 0); s.lineTo(x1, dd - r); s.absarc(x1 - r, dd - r, r, 0, Math.PI / 2, false);
+  s.lineTo(x0 + r, dd); s.absarc(x0 + r, dd - r, r, Math.PI / 2, Math.PI, false); s.lineTo(x0, 0);
+  const m = slab(s, T); m.rotation.x = -Math.PI / 2; m.position.set(0, 0, -RB); sign.add(m); }
+// the bend
+{ const a0 = Math.PI - LEAN, a1 = Math.PI * 1.5, shape = new THREE.Shape(), ro = RB, ri = 0.01, n = 16;
+  for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * i / n; i ? shape.lineTo(ro * Math.cos(a), ro * Math.sin(a)) : shape.moveTo(ro * Math.cos(a), ro * Math.sin(a)); }
+  for (let i = n; i >= 0; i--) { const a = a0 + (a1 - a0) * i / n; shape.lineTo(ri * Math.cos(a), ri * Math.sin(a)); }
+  const m = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: PW, bevelEnabled: false }), [acrylic, acrylic]);
+  m.rotation.y = Math.PI / 2; m.position.set(-PW / 2, RB, -RB); m.castShadow = m.receiveShadow = true; sign.add(m); }
 // ---------- props: a ceramic flat white in espresso glaze on a saucer
 function cup() {
   const g = new THREE.Group();
@@ -136,10 +143,11 @@ const rim = new THREE.DirectionalLight(0xffe2c4, 1.1); rim.position.set(420, 300
 // ---------- cameras
 const cam = new THREE.PerspectiveCamera(26, W / H, 5, 5000);
 const CAMS = {
-  hero:  { p: [-210, 190, 520], t: [0, 62, -20] },
-  front: { p: [0, 100, 660], t: [0, 66, 0], fov: 24 },
-  close: { p: [150, 120, 300], t: [45, 72, 0], fov: 24 },
-  back:  { p: [-300, 190, -480], t: [0, 62, 0] },
+  hero:  { p: [-230, 170, 500], t: [0, 58, -20] },
+  front: { p: [0, 90, 660], t: [0, 60, 0], fov: 24 },
+  side:  { p: [-560, 110, -30], t: [0, 58, -30], fov: 24 },
+  close: { p: [150, 110, 300], t: [45, 66, 0], fov: 24 },
+  back:  { p: [-300, 180, -480], t: [0, 58, -20] },
 };
 const c = CAMS[CAM]; cam.position.set(...c.p); cam.lookAt(...c.t); if (c.fov) { cam.fov = c.fov; cam.updateProjectionMatrix(); }
 renderer.render(scene, cam);

@@ -1,5 +1,6 @@
 """THE BENCH: a horizontal QR sign in white acrylic, a plain rounded board with everything inside it.
-5 mm laser-cut board, UV-printed in espresso, a raised 3 mm white QR tile and a two-layer white base.
+One 3 mm white acrylic sheet, UV-printed flat and bent once into an L: the face leans back 10 degrees,
+the foot runs behind it. A raised 3 mm white QR tile is glued on the face.
 A thin espresso line runs across the board like a bench; our man sits on it sipping his coffee,
 legs hanging below, and "take a seat" is written under the bench.
 
@@ -20,10 +21,9 @@ LOGO_SVG = f"{ROOT}/../../signage/storefront/out/refill-sign-artwork-one-line.sv
 OUT = f"{ROOT}/build"
 
 # ---------------------------------------------------------------- sizes (mm, y down, top edge of the board y = 0)
-PW, PH, T = 210.0, 112.0, 5.0         # the board, 5 mm white acrylic
-RTOP = 10.0                           # top corners (the bottom sits in the base)
-TAB_W, TAB_D = 34.0, 5.0              # two tabs under the board, into the base
-TABS_X = (30.0, PW - 30.0 - TAB_W)
+PW, PH, T = 210.0, 116.0, 3.0         # the face, 3 mm white acrylic
+FOOT, LEAN, CLEAR = 60.0, 10.0, 10.0  # foot behind the face; lean back 10 deg; no ink within 10 mm of the bend
+RTOP = 10.0                           # top corners; the bottom runs into the bend
 TS, TT, TR = 62.0, 3.0, 3.0           # QR tile: 62 x 62, 3 mm white acrylic, R3
 TILE_X, TILE_Y = 12.0, (PH - 62.0) / 2
 QS = 50.0                             # the code on the tile
@@ -31,8 +31,6 @@ FIG_H = 86.0                          # him, head to shoe, seated
 HAND_X = 160.0                        # where his gripping hand holds the bench
 BENCH_Y = 68.5                        # the bench line he sits on
 BENCH_X0 = 88.0                       # where the bench starts on the left
-BW, BD, BT = PW + 12.0, 48.0, 5.0     # base: 212 x 48, two 5 mm layers
-SLOT_W = T + 0.3                      # slot width: measured sheet + 0.3
 MIN_W = 3.0
 
 # ---------------------------------------------------------------- brand colours (UV print)
@@ -94,8 +92,7 @@ def rrect(x0, y0, x1, y1, r, top_only=False):
 FIG, FINFO = figure()
 LINES = lines_path(FINFO)
 BOARD = rrect(0, 0, PW, PH, RTOP, top_only=True)
-TABS = unary_union([box(x, PH - 0.5, x + TAB_W, PH + TAB_D) for x in TABS_X])
-PANEL = BOARD.union(TABS).buffer(0)
+BLANK = rrect(0, 0, PW, PH + FOOT, RTOP)   # the flat sheet before bending: face + foot
 TILE = rrect(0, 0, TS, TS, TR)
 FX0, FY0, FX1, FY1 = FIG.bounds
 TX = (TILE_X + TS + FX0) / 2 - 1      # centre of the text column, between the tile and him
@@ -171,10 +168,14 @@ def write_table(table):
     dd = f"{OUT}/tables/table-{table}"; os.makedirs(f"{dd}/html", exist_ok=True)
     jobs, qrs = [], []
     body, _ = front_art(table)
-    x0, y0, x1, y1 = PANEL.bounds
-    w, h = PW + 6, y1 - y0 + 6
-    f = f"{dd}/html/1-BOARD-front.html"; open(f, "w").write(print_page(body, PANEL, w, h))
-    jobs.append(dict(name="1-BOARD-front", html=f, out=dd, w_mm=w, h_mm=h, y0=y0 - 3))
+    w = PW + 6
+    f = f"{dd}/html/1-BOARD-front.html"; open(f, "w").write(print_page(body, BOARD, w, PH + 6))
+    jobs.append(dict(name="1-BOARD-front", html=f, out=dd, w_mm=w, h_mm=PH + 6, y0=-3))
+    bend = (f'<g class="cut"><line x1="0" y1="{PH}" x2="{PW}" y2="{PH}" stroke="#00a0ff" stroke-width=".3" stroke-dasharray="2 1.2"/>'
+            f'<rect x="0" y="{PH - CLEAR}" width="{PW}" height="{2 * CLEAR}" fill="#00a0ff" fill-opacity=".07"/>'
+            f'<text x="{PW - 2}" y="{PH - 1.2}" font-family="sans-serif" font-size="2.4" fill="#00a0ff" text-anchor="end">BEND 100° · foot goes back</text></g>')
+    f = f"{dd}/html/3-FLAT-print-side.html"; open(f, "w").write(print_page(body, BLANK, w, PH + FOOT + 6, bend))
+    jobs.append(dict(name="3-FLAT-print-side", html=f, out=dd, w_mm=w, h_mm=PH + FOOT + 6, y0=-3))
     code, info = qr_path(CFG["order_url"].format(table=table), (TS - QS) / 2, (TS - QS) / 2, QS)
     tw = TS + 6
     edge = f'<path d="{d(TILE.buffer(-2.2, join_style=1).difference(TILE.buffer(-2.75, join_style=1)))}" fill="{ESPRESSO}"/>'
@@ -187,37 +188,33 @@ def write_table(table):
 def cut_files():
     import ezdxf
     cd = f"{OUT}/cut"; os.makedirs(cd, exist_ok=True)
-    base_top = box(0, 0, BW, BD)
-    ox = (BW - PW) / 2
-    slots = unary_union([box(ox + x - 0.2, BD / 2 - SLOT_W / 2, ox + x + TAB_W + 0.2, BD / 2 + SLOT_W / 2) for x in TABS_X])
-    rb = lambda g, r: g.buffer(-r, join_style=1).buffer(r, join_style=1)
-    base_top = rb(base_top, 4.0).difference(slots)
-    base_bot = rb(box(0, 0, BW, BD), 4.0)
-    items = [("A-board_5mm-white", PANEL, "5 mm white acrylic. UV print the board file for the table, then cut."),
-             ("B-tile_3mm-white", TILE, "3 mm white acrylic. UV print the tile file for the table, then cut. Glued on the board."),
-             ("C-base-top_5mm-white", base_top, "5 mm white acrylic. Two slots take the board's tabs."),
-             ("D-base-bottom_5mm-white", base_bot, "5 mm white acrylic. Glued under C.")]
+    items = [("A-blank_3mm-white", BLANK, f"3 mm white acrylic. UV print the FLAT file for the table, cut, then heat-bend on the blue line ({PH:.0f} mm from the top) to 100 degrees inside, foot to the back, print side out."),
+             ("B-tile_3mm-white", TILE, "3 mm white acrylic. UV print the tile file for the table, then cut. Glued on the face.")]
     for name, g, note in items:
         x0, y0, x1, y1 = g.bounds
         open(f"{cd}/{name}.svg", "w").write(
             f'<svg xmlns="http://www.w3.org/2000/svg" width="{x1 - x0 + 2:.3f}mm" height="{y1 - y0 + 2:.3f}mm" viewBox="{x0 - 1:.3f} {y0 - 1:.3f} {x1 - x0 + 2:.3f} {y1 - y0 + 2:.3f}">'
-            f'<title>{name}: {note}</title><path d="{d(g)}" fill="none" stroke="#ff0000" stroke-width="0.05" fill-rule="evenodd"/></svg>')
+            f'<title>{name}: {note}</title><path d="{d(g)}" fill="none" stroke="#ff0000" stroke-width="0.05" fill-rule="evenodd"/>'
+            + (f'<line x1="0" y1="{PH}" x2="{PW}" y2="{PH}" stroke="#0000ff" stroke-width="0.05" stroke-dasharray="2 1"/>' if g is BLANK else "") + '</svg>')
         doc = ezdxf.new("R2010", setup=False); doc.units = ezdxf.units.MM; doc.layers.add("CUT", color=1); msp = doc.modelspace()
+        if g is BLANK:
+            doc.layers.add("BEND_do_not_cut", color=5)
+            msp.add_line((0, -PH), (PW, -PH), dxfattribs={"layer": "BEND_do_not_cut"})
         for p in getattr(g, "geoms", [g]):
             for ring in [p.exterior, *p.interiors]:
                 msp.add_lwpolyline([(x, -y) for x, y in ring.coords], close=True, dxfattribs={"layer": "CUT"})
         doc.saveas(f"{cd}/{name}.dxf")
-    return dict(board=[round(PANEL.bounds[2] - PANEL.bounds[0], 1), round(PANEL.bounds[3] - PANEL.bounds[1], 1)],
-                base=[BW, BD], tile=[TS, TS], slots=len(getattr(slots, "geoms", [slots])))
+    return dict(blank=[PW, PH + FOOT], bend_from_top=PH, tile=[TS, TS])
 
 
 def checks():
-    one = PANEL.geom_type == "Polygon"
-    held = PANEL.buffer(-MIN_W / 2 + 0.05).geom_type == "Polygon"
+    one = BLANK.geom_type == "Polygon"
+    held = True
     inside = BOARD.buffer(-6).contains(FIG)
+    assert FIG.bounds[3] <= PH - CLEAR and BENCH_Y + 25 <= PH - CLEAR, "ink too close to the bend"
     return dict(board_one_piece=one, min_width_ok=held, him_inside=inside, fig=[round(v, 1) for v in FIG.bounds],
                 text_column=[round(TILE_X + TS, 1), round(FX0, 1)], tx=round(TX, 1),
-                right_margin=round(PW - FX1, 1), height_total=round(PH + TAB_D, 1))
+                right_margin=round(PW - FX1, 1), clear_above_bend=round(PH - FIG.bounds[3], 1))
 
 
 if __name__ == "__main__":
@@ -228,9 +225,9 @@ if __name__ == "__main__":
         j, q = write_table(tb); jobs += j; qrs += q
     info = cut_files()
     ring = lambda r: [[round(x, 3), round(y, 3)] for x, y in r.coords]
-    face = smooth(unary_union([BOARD, FIG]).buffer(0.01).buffer(-0.01), 0.6)
-    json.dump(dict(jobs=jobs, qrs=qrs, geo=dict(panel=d(PANEL), face=dict(ext=ring(face.exterior), holes=[ring(h) for h in face.interiors]),
+    face = BOARD
+    json.dump(dict(jobs=jobs, qrs=qrs, geo=dict(face=dict(ext=ring(face.exterior), holes=[]), FOOT=FOOT, LEAN=LEAN, RTOP=RTOP,
                                                   tile=dict(ext=ring(TILE.exterior), holes=[]), tile_xy=[TILE_X, TILE_Y], PW=PW, PH=PH, T=T, TS=TS, TT=TT,
-                                                  BW=BW, BD=BD, BT=BT, y0=PANEL.bounds[1])),
+                                                  y0=-3)),
               open(f"{OUT}/_manifest.json", "w"))
     print(json.dumps(info)); print(len(jobs), "pages")
