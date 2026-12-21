@@ -61,7 +61,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     strategy:
-      fail-fast: true
+      # one recorder that cannot reach the site must not stop the others: its job can be re-run on its own
+      fail-fast: false
       matrix:
         screen: [1, 2]
         loop: [0, 1, 2, 3, 4, 5, 6, 7]

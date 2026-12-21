@@ -34,7 +34,7 @@ async function load(page, screen) {
   // long enough. The page then says itself when it is ready (__ready), and every frame waits for its pictures.
   for (let i = 1; ; i++) {
     try { await page.goto(`${SITE}/screen/${screen}?capture=1`, { waitUntil: 'load', timeout: 90000 }); break; }
-    catch (e) { if (i >= 3) throw e; console.log(`the page did not open (${e.message.split('\n')[0]}); trying again`); await new Promise(r => setTimeout(r, 10000 * i)); }
+    catch (e) { if (i >= 5) throw e; console.log(`the page did not open (${e.message.split('\n')[0]}); trying again`); await new Promise(r => setTimeout(r, 10000 * i)); }
   }
   await page.waitForFunction(() => window.__ready && window.__pages, null, { timeout: 60000 });
   await page.evaluate(() => document.fonts.ready);
