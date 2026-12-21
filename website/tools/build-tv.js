@@ -99,7 +99,8 @@ function join() {
   const metas = fs.readdirSync(dir).filter(f => /^seg-\d-\d+\.json$/.test(f)).map(f => JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')));
   const vs = [...new Set(metas.map(m => m.v))], loops = [...new Set(metas.map(m => m.loops))];
   if (vs.length !== 1 || loops.length !== 1) throw new Error('the segments were recorded from different menus: ' + JSON.stringify({ vs, loops }));
-  const v = vs[0], L = loops[0], tag = String(v).replace(/[^a-z0-9]+/gi, '-');
+  const v = vs[0], L = loops[0], tag = String(v).replace(/[^a-z0-9]+/gi, '-') + '-' + Date.now().toString(36);
+  // the time stamp gives every recording its own file names, so a TV that saved an older recording of the same menu fetches the new one
   const files = {};
   for (const s of [1, 2]) for (const r of ['r90', 'r270']) {
     const parts = []; for (let i = 0; i < L; i++) { const f = path.join(dir, `seg-${s}-${i}-${r}.mp4`); if (!fs.existsSync(f)) throw new Error('missing ' + f); parts.push(f); }
