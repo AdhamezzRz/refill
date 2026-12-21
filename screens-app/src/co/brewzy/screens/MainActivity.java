@@ -238,7 +238,9 @@ public class MainActivity extends Activity {
 
         final EditText field = new EditText(this);
         String current = Prefs.url(this);
-        field.setText(current != null ? Prefs.pretty(current) : Prefs.DEFAULT_ADDRESS);
+        field.setText(current != null ? Prefs.pretty(current) : "");
+        field.setHint(Prefs.EXAMPLE_ADDRESS);
+        field.setHintTextColor(MUTED);
         field.setSingleLine(true);
         field.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
         field.setImeOptions(EditorInfo.IME_ACTION_GO);
@@ -276,7 +278,7 @@ public class MainActivity extends Activity {
         View.OnClickListener start = new View.OnClickListener() {
             @Override public void onClick(View v) {
                 String u = Prefs.normalize(field.getText().toString());
-                if (u == null) { Toast.makeText(MainActivity.this, "That doesn't look like a web address", Toast.LENGTH_LONG).show(); return; }
+                if (u == null) { Toast.makeText(MainActivity.this, "Type your café's web address first", Toast.LENGTH_LONG).show(); field.requestFocus(); return; }
                 Prefs.setUrl(MainActivity.this, u);
                 url = u;
                 showScreen();
@@ -287,7 +289,7 @@ public class MainActivity extends Activity {
 
         root.setBackgroundColor(0xFF2A1D16);
         root.addView(box, new FrameLayout.LayoutParams(dp(520), -2, Gravity.CENTER));
-        go.requestFocus();
+        if (field.getText().length() == 0) field.requestFocus(); else go.requestFocus();
         immersive();
     }
 

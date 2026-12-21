@@ -1,10 +1,10 @@
 # Brewzy Screens (TV app)
 
-A small Android app (58 KB) that shows a café's Brewzy TV page full screen.
+A small Android app (62 KB) that shows a café's Brewzy TV page full screen.
 One file, `Brewzy-Screens.apk`, installs on Android TV, Google TV, Fire TV Stick / Cube and Android TV boxes (Android 5 or newer).
 
 What it does:
-- Opens `https://<café address>/tv` full screen, with no browser bars. The address is asked once and defaults to `therefillcafe.com`.
+- Opens `https://<café address>/tv` full screen, with no browser bars. The address is asked once (REFILL types `therefillcafe.com`).
 - Keeps the TV awake and plays the videos without a tap.
 - Keeps the pairing. The TV pairs once (the 4-digit code → back office → Screens), and the key is still there after a restart.
 - Recovers by itself:
@@ -26,10 +26,10 @@ The ready file is `dist/Brewzy-Screens.apk`.
 | Device | How |
 |---|---|
 | Android TV / Google TV / box with USB | Copy the APK to a USB flash drive and plug it in. Open it with a file manager (if the TV has none, install "X-plore File Manager" or "File Commander" from the Play Store). When asked, allow *Install unknown apps* for that file manager. |
-| Fire TV Stick | Settings → My Fire TV → Developer options → *Install unknown apps* → turn on **Downloader**. In Downloader, type the APK's web address. On older Fire OS this switch is called *Apps from Unknown Sources*. |
+| Fire TV Stick | Settings → My Fire TV → Developer options → *Install unknown apps* → turn on **Downloader**. In Downloader, type `brewzy.co/tv.apk`. On older Fire OS this switch is called *Apps from Unknown Sources*. |
 | Any Android TV, over Wi-Fi | Install "Send files to TV" on both the phone and the TV, send the APK, then open it on the TV. |
 
-Then open **Brewzy Screens** from the apps row, press **Start**, and pair the code in the back office (Screens: screen 1 for drinks, screen 2 for food).
+Then open **Brewzy Screens** from the apps row, type the café's address (REFILL: `therefillcafe.com`), press **Start**, and pair the code in the back office (Screens: screen 1 for drinks, screen 2 for food).
 
 **Samsung (Tizen) and LG (webOS) TVs can't install Android apps.**
 - Open `therefillcafe.com/tv` in the TV's own browser instead.
@@ -60,6 +60,7 @@ Tested on an Android TV 9 emulator, against a local Brewzy café:
 - the TV page with its code, paired from the back office (the TV showed as online);
 - still paired after the app is closed and after a reboot;
 - opening by itself at power-on;
-- an update installed over the old version.
+- an update installed over the old version (1.0 → 1.1);
+- an empty address keeps the setup page open.
 
 Icons and banner: `node art/render.js` (set `FONT` to the Alexandria woff2 for the banner text).

@@ -5,7 +5,7 @@ import android.content.SharedPreferences;
 import android.net.Uri;
 
 final class Prefs {
-    static final String DEFAULT_ADDRESS = "therefillcafe.com";
+    static final String EXAMPLE_ADDRESS = "yourcafe.com";
 
     private static SharedPreferences sp(Context c) {
         return c.getSharedPreferences("screens", Context.MODE_PRIVATE);
