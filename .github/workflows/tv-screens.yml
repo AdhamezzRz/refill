@@ -83,7 +83,10 @@ jobs:
         run: |
           npm i --no-save --no-package-lock "$PLAYWRIGHT" >/dev/null
           npx playwright install --with-deps chromium >/dev/null
-          command -v ffmpeg || { sudo apt-get update -q && sudo apt-get install -yq ffmpeg >/dev/null; }
+          # some runner images have no ffmpeg, and a broken package source can fail apt-get update: carry on, else use a ready-made ffmpeg
+          command -v ffmpeg || { sudo apt-get update -q || true; sudo apt-get install -yq ffmpeg >/dev/null || true; }
+          command -v ffmpeg || { npm i -g ffmpeg-static@5.2.0 >/dev/null && sudo ln -sf "$(npm root -g)/ffmpeg-static/ffmpeg" /usr/local/bin/ffmpeg; }
+          ffmpeg -version | head -1
       - if: steps.need.outputs.yes == 'true'
         name: Record screen ${{ matrix.screen }}, loop ${{ matrix.loop }}
         run: node website/tools/build-tv.js segment --site "$SITE" --screen ${{ matrix.screen }} --loop ${{ matrix.loop }} --loops ${{ needs.check.outputs.loops }} --out seg
@@ -109,7 +112,10 @@ jobs:
           merge-multiple: true
       - name: Join the loops
         run: |
-          command -v ffmpeg || { sudo apt-get update -q && sudo apt-get install -yq ffmpeg >/dev/null; }
+          # some runner images have no ffmpeg, and a broken package source can fail apt-get update: carry on, else use a ready-made ffmpeg
+          command -v ffmpeg || { sudo apt-get update -q || true; sudo apt-get install -yq ffmpeg >/dev/null || true; }
+          command -v ffmpeg || { npm i -g ffmpeg-static@5.2.0 >/dev/null && sudo ln -sf "$(npm root -g)/ffmpeg-static/ffmpeg" /usr/local/bin/ffmpeg; }
+          ffmpeg -version | head -1
           node website/tools/build-tv.js join --in seg --out out
           ls -la out
       - name: Publish to the release "screens"
