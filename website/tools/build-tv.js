@@ -30,7 +30,12 @@ async function open(browser, screen) {
 const loopsFor = pages => Math.min(MAX_LOOPS, Math.max(2, ...pages.map(g => g.films ? Math.max(g.films, Math.ceil(g.photos / 3)) : Math.ceil(g.photos / 4))));
 
 async function load(page, screen) {
-  await page.goto(`${SITE}/screen/${screen}?capture=1`, { waitUntil: 'networkidle', timeout: 90000 });
+  // 'load', not 'networkidle': with ten recorders opening the page at once the network was sometimes never quiet for
+  // long enough. The page then says itself when it is ready (__ready), and every frame waits for its pictures.
+  for (let i = 1; ; i++) {
+    try { await page.goto(`${SITE}/screen/${screen}?capture=1`, { waitUntil: 'load', timeout: 90000 }); break; }
+    catch (e) { if (i >= 3) throw e; console.log(`the page did not open (${e.message.split('\n')[0]}); trying again`); await new Promise(r => setTimeout(r, 10000 * i)); }
+  }
   await page.waitForFunction(() => window.__ready && window.__pages, null, { timeout: 60000 });
   await page.evaluate(() => document.fonts.ready);
   return page.evaluate(() => ({ v: window.MENU && window.MENU.v, pages: window.__pages }));
