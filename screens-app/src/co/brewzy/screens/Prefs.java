@@ -18,6 +18,13 @@ final class Prefs {
     static boolean autostart(Context c) { return sp(c).getBoolean("autostart", true); }
     static void setAutostart(Context c, boolean on) { sp(c).edit().putBoolean("autostart", on).commit(); }
 
+    /** minutes after someone leaves the menu for another app before it comes back by itself; 0 = never */
+    static int backAfter(Context c) { return sp(c).getInt("backAfter", 10); }
+    static void setBackAfter(Context c, int m) { sp(c).edit().putInt("backAfter", m).commit(); }
+    /** the "let it open by itself" step was shown once after setup */
+    static boolean askedOverlay(Context c) { return sp(c).getBoolean("askedOverlay", false); }
+    static void setAskedOverlay(Context c) { sp(c).edit().putBoolean("askedOverlay", true).commit(); }
+
     /** "therefillcafe.com" -> "https://therefillcafe.com/tv"; a typed path such as /tv/2 is kept. */
     static String normalize(String typed) {
         String s = typed == null ? "" : typed.trim();

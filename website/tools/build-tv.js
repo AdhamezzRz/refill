@@ -18,7 +18,7 @@ const fs = require('fs'), path = require('path'), { execFileSync } = require('ch
 const args = process.argv.slice(2), cmd = args[0];
 const opt = k => { const i = args.indexOf('--' + k); return i > -1 ? args[i + 1] : undefined; };
 const SITE = (opt('site') || 'https://therefillcafe.com').replace(/\/+$/, '');
-const FPS = 25, LOOP = 72, MAX_LOOPS = 8;
+const FPS = 60, LOOP = 72, MAX_LOOPS = 8;   // 60 frames a second: TVs refresh 60 times a second, so every frame shows for the same time (no judder)
 const CLIPS = path.join(__dirname, '..', 'public', 'assets', 'screens');
 const ff = a => execFileSync('ffmpeg', ['-v', 'error', '-y', ...a], { stdio: 'inherit' });
 
@@ -76,11 +76,11 @@ async function segment() {
   const again = await page.evaluate(() => fetch('/api/time', { cache: 'no-store' }).then(r => r.json()).then(j => j.v).catch(() => ''));
   await b.close();
   if (again && again !== info.v) console.log(`note: the menu changed while recording (${info.v} → ${again}); the TVs will wait for the next recording`);
-  // H.264 High 4.0, 1920 × 1080 (what every TV decodes in hardware), a keyframe every 2 s, the same settings for every
-  // segment so they join without re-encoding
+  // H.264 High 4.2, 1920 × 1080 at 60 fps (what every TV decodes in hardware), sharp enough that moving photos and text
+  // stay clean, a keyframe every 2 s, the same settings for every segment so they join without re-encoding
   for (const [r, tr] of [['r90', 'transpose=1'], ['r270', 'transpose=2']]) {
     ff(['-framerate', String(FPS), '-i', path.join(cap, '%05d.jpg'), '-vf', `${tr},format=yuv420p`, '-c:v', 'libx264', '-preset', 'slow', '-tune', 'animation',
-      '-crf', '26', '-maxrate', '1400k', '-bufsize', '4000k', '-profile:v', 'high', '-level', '4.0', '-g', '50', '-keyint_min', '50', '-sc_threshold', '0',
+      '-crf', '21', '-maxrate', '5000k', '-bufsize', '10000k', '-profile:v', 'high', '-level', '4.2', '-g', String(FPS * 2), '-keyint_min', String(FPS * 2), '-sc_threshold', '0',
       '-r', String(FPS), '-an', path.join(out, `seg-${screen}-${loop}-${r}.mp4`)]);
   }
   fs.writeFileSync(path.join(out, `seg-${screen}-${loop}.json`), JSON.stringify(meta));

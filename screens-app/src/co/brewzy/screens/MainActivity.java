@@ -62,6 +62,8 @@ public class MainActivity extends Activity {
     private String url;
     private boolean failed;
     private long lastBack;
+    private LocalVideos videos;
+    private android.net.ConnectivityManager.NetworkCallback net;
 
     private final Runnable retry = new Runnable() {
         @Override public void run() { if (web != null && url != null) { failed = false; web.loadUrl(url); } }
@@ -94,8 +96,17 @@ public class MainActivity extends Activity {
         status.setBackground(pill(0xCC1D1410));
         status.setVisibility(View.GONE);
 
+        videos = new LocalVideos(new VideoCache(this));
         url = Prefs.url(this);
-        if (url == null) showSetup(); else showScreen();
+        if (url == null) showSetup(); else { showScreen(); KeeperService.start(this); }
+
+        if (Build.VERSION.SDK_INT >= 24) {   // the Wi-Fi came back: try again now instead of waiting for the next retry
+            net = new android.net.ConnectivityManager.NetworkCallback() {
+                @Override public void onAvailable(android.net.Network n) { ui.post(() -> { if (failed) { ui.removeCallbacks(retry); ui.postDelayed(retry, 1500); } }); }
+            };
+            try { ((android.net.ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE)).registerDefaultNetworkCallback(net); }
+            catch (Exception e) { net = null; }
+        }
     }
 
     /* ---------------- the screen ---------------- */
@@ -105,7 +116,7 @@ public class MainActivity extends Activity {
         web = new WebView(this);
         web.setBackgroundColor(Color.BLACK);
         web.setKeepScreenOn(true);
-        web.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+        // no extra layer: the video goes straight to the TV's video chip, which keeps it smooth
         web.setFocusable(true);
         web.setFocusableInTouchMode(true);
 
@@ -114,6 +125,9 @@ public class MainActivity extends Activity {
         s.setDomStorageEnabled(true);
         s.setDatabaseEnabled(true);
         s.setMediaPlaybackRequiresUserGesture(false);
+        // the saved videos come from this TV itself (http://127.0.0.1, see LocalVideos) while the page is https
+        s.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
+        if (videos != null) web.addJavascriptInterface(videos, "BrewzyScreensApp");
         s.setLoadWithOverviewMode(true);
         s.setUseWideViewPort(true);
         s.setTextZoom(100);
@@ -282,6 +296,11 @@ public class MainActivity extends Activity {
                 Prefs.setUrl(MainActivity.this, u);
                 url = u;
                 showScreen();
+                KeeperService.start(MainActivity.this);
+                if (!KeeperService.mayOpen(MainActivity.this) && !Prefs.askedOverlay(MainActivity.this)) {
+                    Prefs.setAskedOverlay(MainActivity.this);
+                    ui.postDelayed(() -> askOverlay(), 1200);
+                }
             }
         };
         go.setOnClickListener(start);
@@ -297,12 +316,14 @@ public class MainActivity extends Activity {
 
     private void showMenu() {
         final boolean auto = Prefs.autostart(this);
-        final boolean needsOverlay = Build.VERSION.SDK_INT >= 29 && !Settings.canDrawOverlays(this);
+        final boolean needsOverlay = !KeeperService.mayOpen(this);
+        final int back = Prefs.backAfter(this);
         final java.util.List<String> items = new java.util.ArrayList<>();
         items.add("Reload the screen");
         items.add("Change the café address  (" + Prefs.pretty(url) + ")");
         items.add("Open when the TV turns on: " + (auto ? "ON" : "OFF"));
-        if (auto && needsOverlay) items.add("Let it open by itself (Android permission)");
+        items.add("Back to the menu by itself: " + (back > 0 ? "after " + back + " min" : "never"));
+        if (needsOverlay) items.add("Let it open by itself (one Android setting)");
         items.add("Close Brewzy Screens");
 
         new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
@@ -315,19 +336,41 @@ public class MainActivity extends Activity {
                         Prefs.setAutostart(this, !auto);
                         hint("Open when the TV turns on: " + (!auto ? "ON" : "OFF"), 3000);
                     }
+                    else if (pick.startsWith("Back to")) {
+                        int next = back == 10 ? 30 : back == 30 ? 2 : back == 2 ? 0 : 10;
+                        Prefs.setBackAfter(this, next);
+                        hint(next > 0 ? "If someone opens another app, the menu comes back after " + next + " min" : "The menu stays closed if someone leaves it", 4000);
+                    }
                     else if (pick.startsWith("Let it")) openOverlaySettings();
-                    else if (pick.startsWith("Close")) finishAndRemoveTask();
+                    else if (pick.startsWith("Close")) { KeeperService.closedByHand = true; finishAndRemoveTask(); }
                 })
                 .setOnDismissListener(d -> immersive())
                 .show();
     }
 
+    /** once, after setup: Android 10+ needs one setting before an app may open itself when the TV wakes */
+    private void askOverlay() {
+        if (isFinishing() || KeeperService.mayOpen(this)) return;
+        new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle("Open the menu by itself?")
+                .setMessage("So this TV shows the menu as soon as it is turned on, without the remote, Android needs one setting: "
+                        + "\"Display over other apps\" for Brewzy Screens.\n\nOn the next page, turn it on for Brewzy Screens, then press Back.")
+                .setPositiveButton("Open the setting", (d, w) -> openOverlaySettings())
+                .setNegativeButton("Later", null)
+                .setOnDismissListener(d -> immersive())
+                .show();
+    }
+
     private void openOverlaySettings() {
-        try {
-            startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName())));
-        } catch (Exception e) {
-            Toast.makeText(this, "This TV doesn't offer that setting; the app may need to be opened by hand after a power cut.", Toast.LENGTH_LONG).show();
+        String[] tries = { Settings.ACTION_MANAGE_OVERLAY_PERMISSION + "|pkg", Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Settings.ACTION_APPLICATION_DETAILS_SETTINGS + "|pkg" };
+        for (String t : tries) {
+            String[] p = t.split("\\|");
+            Intent i = new Intent(p[0]);
+            if (p.length > 1) i.setData(Uri.parse("package:" + getPackageName()));
+            if (i.resolveActivity(getPackageManager()) == null) continue;
+            try { startActivity(i); return; } catch (Exception ignored) { }
         }
+        Toast.makeText(this, "On this TV: Settings → Apps → Special app access → Display over other apps → Brewzy Screens → On", Toast.LENGTH_LONG).show();
     }
 
     @Override
@@ -364,6 +407,8 @@ public class MainActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
+        KeeperService.inFront = true;
+        KeeperService.closedByHand = false;
         if (web != null) { web.onResume(); web.resumeTimers(); }
         immersive();
     }
@@ -373,6 +418,12 @@ public class MainActivity extends Activity {
         super.onPause();
     }
 
+    @Override protected void onStop() {
+        KeeperService.inFront = false;
+        KeeperService.leftAt = SystemClock.elapsedRealtime();
+        super.onStop();
+    }
+
     @Override public void onWindowFocusChanged(boolean has) {
         super.onWindowFocusChanged(has);
         if (has) immersive();
@@ -380,6 +431,7 @@ public class MainActivity extends Activity {
 
     @Override protected void onDestroy() {
         ui.removeCallbacksAndMessages(null);
+        if (net != null) try { ((android.net.ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE)).unregisterNetworkCallback(net); } catch (Exception ignored) { }
         if (web != null) { web.destroy(); web = null; }
         super.onDestroy();
     }
