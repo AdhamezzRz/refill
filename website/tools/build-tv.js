@@ -29,6 +29,23 @@ async function open(browser, screen) {
 /* how many loops show every item once: a page with films shows one film and three photos a loop, one without shows four photos */
 const loopsFor = pages => Math.min(MAX_LOOPS, Math.max(2, ...pages.map(g => g.films ? Math.max(g.films, Math.ceil(g.photos / 3)) : Math.ceil(g.photos / 4))));
 
+/* The site answers on more than one address. Now and then a GitHub machine cannot reach one of them at all (its
+   connection times out every time), so before the browser opens, each address is tried and the browser is pointed at
+   one that answers. When the usual way answers, nothing changes. */
+async function route() {
+  const https = require('https'), dns = require('dns').promises, host = new URL(SITE).hostname;
+  const tryIt = ip => new Promise(ok => {
+    const req = https.get({ host, path: '/api/time', timeout: 15000, ...(ip ? { lookup: (h, o, cb) => (o && o.all ? cb(null, [{ address: ip, family: 4 }]) : cb(null, ip, 4)) } : {}) },
+      res => { res.resume(); ok(res.statusCode < 500); });
+    req.on('timeout', () => { req.destroy(); ok(false); }); req.on('error', () => ok(false));
+  });
+  if (await tryIt(null)) return {};
+  let ips = []; try { ips = await dns.resolve4(host); } catch (e) { /* no answer: the browser tries anyway */ }
+  for (const ip of ips) if (await tryIt(ip)) { console.log(`${host} did not answer the usual way; using its address ${ip}`); return { args: [`--host-resolver-rules=MAP ${host} ${ip}`] }; }
+  console.log(`${host} did not answer on any of its addresses (${ips.join(', ') || 'none found'}) from this machine`);
+  return {};
+}
+
 async function load(page, screen) {
   // 'load', not 'networkidle': with ten recorders opening the page at once the network was sometimes never quiet for
   // long enough. The page then says itself when it is ready (__ready), and every frame waits for its pictures.
@@ -42,7 +59,7 @@ async function load(page, screen) {
 }
 
 async function count() {
-  const { chromium } = require('playwright'); const b = await chromium.launch();
+  const { chromium } = require('playwright'); const b = await chromium.launch(await route());
   const info = [];
   for (const s of [1, 2]) info.push(await load(await open(b, s), s));
   await b.close();
@@ -61,7 +78,7 @@ async function segment() {
     const d = path.join(frames, f.slice(0, -4)); fs.mkdirSync(d, { recursive: true });
     ff(['-i', path.join(CLIPS, f), '-vf', `fps=${FPS}`, '-q:v', '2', path.join(d, '%03d.jpg')]);
   }
-  const { chromium } = require('playwright'); const b = await chromium.launch(), page = await open(b, screen);
+  const { chromium } = require('playwright'); const b = await chromium.launch(await route()), page = await open(b, screen);
   await page.route('**/screens/frames/**', r => {
     const [n, f] = r.request().url().split('/frames/')[1].split('?')[0].split('/'), d = path.join(frames, n);
     let file = path.join(d, f);
