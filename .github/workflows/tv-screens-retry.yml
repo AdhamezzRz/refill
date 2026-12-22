@@ -1,0 +1,41 @@
+# REFILL · when a TV recording fails, records the failed parts again on other machines.
+# Now and then a GitHub machine cannot reach therefillcafe.com at all (its connection times out), and one failed
+# recorder stops the whole recording from being published, so the TVs kept the old menu. A re-run of only the failed
+# parts gets new machines and, with the parts that worked, publishes the recording (up to three more tries per run).
+# Parts that cannot be joined because the menu changed meanwhile start a new recording instead.
+name: TV screens · try again
+
+on:
+  workflow_run:
+    workflows: [TV screens]
+    types: [completed]
+
+permissions:
+  actions: write
+
+jobs:
+  again:
+    if: github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.run_attempt < 4
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Record the failed parts again
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ github.event.workflow_run.id }}
+          ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+        run: |
+          # a moment's pause, so a machine that just failed is not handed the same job again straight away
+          sleep 60
+          failed=$(gh api "repos/${{ github.repository }}/actions/runs/$RUN/attempts/$ATTEMPT/jobs?per_page=50" --jq '[.jobs[] | select(.conclusion == "failure") | .name] | join(", ")')
+          echo "run $RUN, attempt $ATTEMPT · failed: ${failed:-none}"
+          if echo "$failed" | grep -q "record"; then
+            gh api -X POST "repos/${{ github.repository }}/actions/runs/$RUN/rerun-failed-jobs"
+            echo "asked GitHub to record the failed parts again"
+          elif echo "$failed" | grep -q "publish"; then
+            # the parts were recorded but could not be joined (the menu changed meanwhile): record everything afresh
+            gh api -X POST "repos/${{ github.repository }}/actions/workflows/tv-screens.yml/dispatches" -f ref="${{ github.event.workflow_run.head_branch }}"
+            echo "started a new recording of the whole menu"
+          else
+            echo "nothing to record again: the next check (every 10 minutes) tries afresh"
+          fi
