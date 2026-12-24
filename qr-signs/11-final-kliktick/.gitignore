@@ -10,3 +10,7 @@ __pycache__/
 build/book/*.html
 build/tables/*/png/
 !build/tables/table-07/png/
+build/back/book/*.html
+build/back/tables/*/html/
+build/back/tables/*/png/
+build/back/tables/*/proof/
