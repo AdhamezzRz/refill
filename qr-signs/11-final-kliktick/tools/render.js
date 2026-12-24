@@ -3,7 +3,7 @@
 const fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
 const root = path.resolve(__dirname, '..');
-const { jobs, books = [] } = JSON.parse(fs.readFileSync(path.join(root, 'build/_manifest.json'), 'utf8'));
+const { jobs, books = [] } = JSON.parse(fs.readFileSync(path.resolve(root, process.argv[2] || 'build/_manifest.json'), 'utf8'));   // the back: build/back/_manifest.json
 const PX = 96 / 25.4, DPI = +(process.env.DPI || 600);
 (async () => {
   const browser = await chromium.launch();

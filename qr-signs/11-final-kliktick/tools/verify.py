@@ -9,7 +9,7 @@ try:
 except ImportError:
     zxingcpp = None
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-M = json.load(open(f"{ROOT}/build/_manifest.json")); det = cv2.QRCodeDetector(); ok = True; n = 0
+M = json.load(open(os.path.join(ROOT, sys.argv[1] if len(sys.argv) > 1 else "build/_manifest.json"))); det = cv2.QRCodeDetector(); ok = True; n = 0   # the back: build/back/_manifest.json
 for q in M["qrs"]:
     if not os.path.exists(q["file"]): continue
     img = cv2.imread(q["file"], cv2.IMREAD_UNCHANGED); h, w = img.shape[:2]
