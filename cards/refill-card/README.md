@@ -14,6 +14,15 @@ A members' card the size of a bank card (85.6 × 54 mm). Guests show it at the t
 - `out/REFILL-card-mockup-hold-it.jpg`: the card on the table (22 °C) next to the same card in a warm hand (31 °C).
 - `out/REFILL-card-front-flat.jpg`, `out/REFILL-card-back-flat.jpg`: each side, flat.
 
+## Send this to the printer: `out/REFILL-card-PRINT.pdf`
+
+- Two pages: page 1 is the front, page 2 is the back.
+- Each page is 91.6 × 60 mm: the card (85.6 × 54 mm, bank-card size) plus 3 mm bleed on every side. The trim box is set in the file.
+- CMYK. Every letter is turned into shapes, so the printer needs no fonts. Everything is sharp vector, with no images in the file.
+- The copper is printed as one flat copper colour. If the printer offers real copper hot foil, give them the layer files in `out/print/` instead (see below).
+- The MEMBER No. box is left empty. The printer numbers the cards in it (0001, 0002…) in Montserrat, as shown in `REFILL-card-5-back-numbering-guide.pdf`.
+- Rounded corners, 3.18 mm radius.
+
 ## The NFC chip
 
 The card has a contactless chip inside. A guest taps their phone on it and a link opens, with no app needed.

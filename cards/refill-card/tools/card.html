@@ -49,7 +49,8 @@ function waves(x, y, h, rot = 0) {
   const d = rs.map(r => `M${(cx + r * Math.cos(th)).toFixed(3)} ${(y - r * Math.sin(th)).toFixed(3)}A${r.toFixed(3)} ${r.toFixed(3)} 0 0 1 ${(cx + r * Math.cos(th)).toFixed(3)} ${(y + r * Math.sin(th)).toFixed(3)}`).join('');
   return { d, sw, w: R - rs[0] * Math.cos(th) + sw, rot: rot ? ` transform="rotate(${rot} ${x} ${y})"` : '' };
 }
-const FOIL = MODE === 'preview' ? 'url(#foil)' : MODE === 'foil' ? '#000' : 'none';
+const PLAIN = Q.get('plain') === '1', COPPER = '#B98455';   // plain print: copper as one flat colour, so it stays sharp vector
+const FOIL = PLAIN ? COPPER : MODE === 'preview' ? 'url(#foil)' : MODE === 'foil' ? '#000' : 'none';
 const show = layer => MODE === 'preview' || MODE === layer;
 
 function defs() {
@@ -93,7 +94,7 @@ function front() {
     f.push(`<rect x="6" y="16.6" width="7" height=".3"/>`);
     out.push(`<g fill="${FOIL}">${f.join('')}</g>`);
     const nw = waves(NFC_X, 8.5, 2.9);   // the chip sits just behind it
-    out.push(`<path d="${nw.d}" fill="none" stroke="${MODE === 'foil' ? '#000' : 'url(#foilS)'}" stroke-width="${nw.sw}" stroke-linecap="round"/>`);
+    out.push(`<path d="${nw.d}" fill="none" stroke="${MODE === 'foil' ? '#000' : PLAIN ? COPPER : 'url(#foilS)'}" stroke-width="${nw.sw}" stroke-linecap="round"/>`);
     out.push(T(k.cx, (k.lidMid + .55).toFixed(3), 'MEMBERS ONLY', 1.6, { w: 600, tr: .4, a: 'middle', fill: MODE === 'foil' ? '#fff' : C.espresso }));   // knocked out of the lid
   }
   if (show('art')) {
@@ -136,7 +137,7 @@ function back() {
     out.push(`<rect x="64" y="42.1" width="15.6" height="9.6" rx="1.1" fill="none" stroke="${C.espresso}" stroke-width=".2"/>` +
       `<g color="${C.taupe}">${T(71.8, 44.9, 'MEMBER No.', .95, { w: 600, tr: .3, a: 'middle' })}</g>`);
   }
-  if (MODE === 'preview') out.push(`<g color="${C.espresso}">${T(71.8, 49.8, '0427', 3.4, { w: 400, tr: .12, a: 'middle' })}</g>`);
+  if (MODE === 'preview' && Q.get('plain') !== '1') out.push(`<g color="${C.espresso}">${T(71.8, 49.8, '0427', 3.4, { w: 400, tr: .12, a: 'middle' })}</g>`);
   if (MODE === 'number') out.push(T(71.8, 49.8, '0427', 3.4, { w: 400, tr: .12, a: 'middle', fill: '#000' }));
   return out.join('');
 }
