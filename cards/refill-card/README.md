@@ -8,6 +8,7 @@ A members' card the size of a bank card (85.6 × 54 mm). Guests show it at the t
 
 **Check the perks before printing:** member prices on every visit, a drink on us on your birthday, first sip of every new drink, invites to cuppings and late-night events. Change any you don't want to promise in `tools/card.html`.
 
+- `out/REFILL-card-photoreal-1.jpg`, `out/REFILL-card-photoreal-2.jpg`: photo-realistic mockups made with Higgsfield from the flat card art. Good for showing people, but they are AI pictures: for exact wording and sizes, use the print PDFs.
 - `out/REFILL-card-photo-mockup.jpg`: front and back on a stone table with a cup, like a product photo.
 - `out/REFILL-card-mockup.jpg`: front and back together, flat light.
 - `out/REFILL-card-mockup-hold-it.jpg`: the card on the table (22 °C) next to the same card in a warm hand (31 °C).
