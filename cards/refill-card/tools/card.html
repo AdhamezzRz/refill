@@ -13,12 +13,11 @@ svg{display:block}
 </style>
 </head>
 <body>
-<script src="qr.js"></script>
 <script>
 /* REFILL Card · front and back, 85.6 × 54 mm (a bank card, fits every wallet), 3 mm bleed.
-   ?side=front|back  ?mode=preview|art|foil|thermo  ?state=cold|warm  ?bleed=1|0
+   ?side=front|back  ?mode=preview|art|foil|thermo|number  ?state=cold|warm  ?bleed=1|0
    Print layers (front): art = CMYK on 800 gsm card; thermo = thermochromic ink over the inside of the cup
-   (espresso when cool, clear from 31 °C, so the cup fills with coffee in a warm hand); foil = copper hot foil, on top. */
+   (espresso when cool, clear from 31 °C: a warm hand fills the cup with coffee and shows "SIP MORE."); foil = copper hot foil, on top. */
 const Q = new URLSearchParams(location.search);
 const SIDE = Q.get('side') || 'front', MODE = Q.get('mode') || 'preview', STATE = Q.get('state') || 'cold', BLEED = Q.get('bleed') !== '0';
 const W = 85.6, H = 54, B = BLEED ? 3 : 0;
@@ -60,40 +59,44 @@ function defs() {
 
 function front() {
   const k = cup(41, 4.6, 40), out = [];
+  // hidden in the cup, under the heat ink: "Sip more." The card says "Pay less."; a warm hand finishes the line
+  const secret = () => `<g color="${C.plaster}">` +
+    T(k.cx, (k.cavTop + 10.6).toFixed(3), 'SIP', 5.4, { w: 300, tr: .12, a: 'middle' }) +
+    T(k.cx, (k.cavTop + 16.6).toFixed(3), 'MORE.', 5.4, { w: 300, tr: .12, a: 'middle' }) +
+    T(k.cx, (k.cavTop + 21.6).toFixed(3), 'واشرب أكتر', 2.2, { f: 'Alexandria', w: 400, a: 'middle', fill: '#e8c193' }) + `</g>`;
   if (show('art')) {
     out.push(`<rect x="${-B}" y="${-B}" width="${W + 2 * B}" height="${H + 2 * B}" fill="${C.espresso}"/>`);
     // a coffee ring, tone on tone, where a cup once stood
     out.push(`<g fill="none" stroke="${C.ring}"><circle cx="-3" cy="52" r="21" stroke-width="1.1"/><circle cx="-3" cy="52" r="19.6" stroke-width=".35"/><path d="M14.5 39.2a21 21 0 0 1 2.6 6.2" stroke-width="1.7" stroke-linecap="round"/></g>`);
     out.push(`<g color="${C.plaster}">${T(6, 9.6, 'REFILL', 3.1, { w: 500, tr: .6 })}</g>`);
   }
-  // the inside of the cup: thermochromic. Cool: espresso, like the card. Warm: the coffee shows through.
+  // the inside of the cup: thermochromic. Cool: espresso, like the card, so the cup looks empty. Warm: coffee and the message.
   if (MODE === 'preview') {
     if (STATE === 'warm') {
-      out.push(`<clipPath id="cav"><path d="${k.cavity}"/></clipPath><g clip-path="url(#cav)"><rect x="${k.cx - 25}" y="${k.cavTop + .4}" width="50" height="40" fill="url(#coffee)"/>` +
-        `<ellipse cx="${k.cx}" cy="${k.cavTop + 1.1}" rx="15" ry=".9" fill="#f3d6ad" opacity=".55"/></g>`);
+      out.push(`<clipPath id="cav"><path d="${k.cavity}"/></clipPath><g clip-path="url(#cav)"><rect x="${k.cx - 25}" y="${k.cavTop}" width="50" height="40" fill="url(#coffee)"/>` +
+        `<ellipse cx="${k.cx}" cy="${k.cavTop + 1.1}" rx="15" ry=".9" fill="#f3d6ad" opacity=".55"/></g>` + secret());
     }
   } else if (MODE === 'thermo') out.push(`<path d="${k.cavity}" fill="#000"/>`);
-  else if (MODE === 'art') out.push(`<path d="${k.cavity}" fill="#4a2a17"/>`);   // under the thermo ink: the coffee
-  // foil: the lid, the cup, the five levels and their numbers
+  else if (MODE === 'art') out.push(`<path d="${k.cavity}" fill="#4a2a17"/>` + secret());   // under the heat ink
+  // foil: the lid, the cup, measuring marks on the inside wall
   if (show('foil')) {
-    const band = (k.cavBot - k.cavTop) / 5, f = [];
+    const f = [];
     f.push(`<path d="${k.lid}"/>`, `<path d="${k.ring}" fill-rule="evenodd"/>`);
-    for (let i = 1; i < 5; i++) { const yy = k.cavTop + band * i, hw = k.halfAt(yy) - .9; f.push(`<rect x="${(k.cx - hw).toFixed(3)}" y="${(yy - .13).toFixed(3)}" width="${(2 * hw).toFixed(3)}" height=".26"/>`); }
-    for (let i = 1; i <= 5; i++) { const yy = k.cavBot - band * (i - .5); f.push(T(k.cx, (yy + .85).toFixed(3), String(i), 2.4, { w: 300, a: 'middle', fill: 'inherit' })); }
+    for (let i = 1; i <= 6; i++) { const yy = k.cavTop + 3.6 * i, x0 = k.cx - k.halfAt(yy); f.push(`<rect x="${(x0 + .5).toFixed(3)}" y="${(yy - .11).toFixed(3)}" width="${i % 2 ? 1.6 : 2.8}" height=".22"/>`); }
     f.push(`<rect x="6" y="16.6" width="7" height=".3"/>`);
     out.push(`<g fill="${FOIL}">${f.join('')}</g>`);
-    // knocked out of the lid
-    out.push(T(k.cx, (k.lidMid + .55).toFixed(3), 'THE SIXTH IS ON US', 1.55, { w: 600, tr: .24, a: 'middle', fill: MODE === 'foil' ? '#fff' : C.espresso }));   // knocked out of the lid
+    out.push(T(k.cx, (k.lidMid + .55).toFixed(3), 'MEMBERS ONLY', 1.6, { w: 600, tr: .4, a: 'middle', fill: MODE === 'foil' ? '#fff' : C.espresso }));   // knocked out of the lid
   }
   if (show('art')) {
     out.push(`<g color="${C.plaster}">` +
       T(6, 12.9, 'SPECIALTY COFFEE', 1.25, { w: 500, tr: .34, fill: C.taupe }) +
-      T(5.5, 27.4, 'Fill it', 9.6, { w: 250, tr: -.045 }) +
-      T(5.5, 36.4, 'up.', 9.6, { w: 250, tr: -.045 }) +
-      T(6, 42.2, 'HOLD IT. WATCH IT FILL.', 1.3, { w: 600, tr: .24 }) +
-      T(6, 46.4, 'امسكه… وشوفه بيتملي', 2.05, { f: 'Alexandria', w: 400, dir: 'rtl', a: 'end', fill: C.greige }) +
-      T(6, 50.6, 'REFILL YOUR DAY', 1.15, { w: 500, tr: .34, fill: C.taupe }) +
-      `<rect x="25.6" y="50.12" width="9" height=".18" fill="${C.taupe}"/></g>`);
+      T(5.5, 27.4, 'Pay', 9.6, { w: 250, tr: -.045 }) +
+      T(5.5, 36.4, 'less.', 9.6, { w: 250, tr: -.045 }) +
+      T(6, 41.6, 'THE REFILL CARD', 1.3, { w: 600, tr: .3 }) +
+      T(6, 44.4, 'HOLD IT WARM. SEE WHAT’S INSIDE.', 1.05, { w: 500, tr: .2, fill: C.greige }) +
+      T(6, 48.3, 'امسكه… وشوف اللي جواه', 1.95, { f: 'Alexandria', w: 400, dir: 'rtl', a: 'end', fill: C.greige }) +
+      T(6, 51.4, 'REFILL YOUR DAY', 1.05, { w: 500, tr: .34, fill: C.taupe }) +
+      `<rect x="24.4" y="50.98" width="9" height=".18" fill="${C.taupe}"/></g>`);
   }
   return out.join('');
 }
@@ -107,25 +110,28 @@ function back() {
     out.push(`<g fill="${C.espresso}"><path d="${mk.lid}"/><path d="${mk.ring}" fill-rule="evenodd"/></g>`);
     out.push(`<g color="${C.espresso}">` +
       T(6, 9.4, 'THE REFILL CARD', 1.4, { w: 600, tr: .34 }) +
-      T(5.8, 17.3, 'Five cups. The sixth is on us.', 3.55, { w: 400, tr: -.01 }) +
-      T(6, 22.4, 'خمس أختام، والسادس علينا', 2.3, { f: 'Alexandria', w: 400, dir: 'rtl', a: 'end', fill: C.espresso, op: .85 }) +
+      T(5.8, 16.6, 'Show it. Pay less. Every visit.', 3.35, { w: 400, tr: -.01 }) +
+      T(6, 21.4, 'ورّيه للكاشير… وادفع أقل كل مرة', 2.2, { f: 'Alexandria', w: 400, dir: 'rtl', a: 'end', fill: C.espresso, op: .85 }) +
       `</g>`);
-    // six cups to stamp: five to fill, the sixth already full
-    for (let i = 0; i < 6; i++) {
-      const k = cup(6 + i * 12.4, 24.9, 8.6);
-      if (i < 5) out.push(`<path d="${k.lid}" fill="none" stroke="${C.espresso}" stroke-width=".22"/><path d="${k.outline}" fill="none" stroke="${C.espresso}" stroke-width=".22"/>` +
-        `<g color="${C.taupe}">${T(k.cx, (k.cavTop + 4.1).toFixed(3), `${i + 1}`, 2.1, { w: 300, a: 'middle' })}</g>`);
-      else out.push(`<g fill="${C.espresso}"><path d="${k.lid}"/><path d="${k.outline}"/></g><g color="${C.plaster}">${T(k.cx, (k.cavTop + 3.1).toFixed(3), 'ON US', 1.25, { w: 700, tr: .14, a: 'middle' })}</g>`);
-    }
+    // what the card gets you
+    const perks = [['Member prices,', 'every single visit'], ['A drink on us', 'on your birthday'], ['First sip of every', 'new drink we make'], ['Invites to cuppings', 'and late-night events']];
+    perks.forEach(([l1, l2], i) => {
+      const x = 6 + (i % 2) * 37, y = 26.4 + Math.floor(i / 2) * 6.4, c = cup(x, y, 2.6);
+      out.push(`<g fill="${C.taupe}"><path d="${c.lid}"/><path d="${c.outline}"/></g><g color="${C.espresso}">` +
+        T(x + 4.2, y + 1.6, l1, 1.7, { f: 'Inter', w: 500 }) + T(x + 4.2, y + 3.9, l2, 1.7, { f: 'Inter', w: 400, fill: C.taupe }) + `</g>`);
+    });
     out.push(`<g color="${C.espresso}">` +
-      T(6, 43.2, 'NAME', 1.05, { w: 600, tr: .34, fill: C.taupe }) +
-      `<rect x="6" y="46.6" width="52" height=".18" fill="${C.espresso}"/>` +
-      T(6, 50, 'One stamp for every drink. Not for cash.', 1.3, { f: 'Inter', w: 400 }) +
-      T(6, 52.1, 'Scan for the phone version, in Apple Wallet. therefillcafe.com', 1.3, { f: 'Inter', w: 400, fill: C.taupe }) +
+      T(6, 41.2, 'NAME', 1.05, { w: 600, tr: .34, fill: C.taupe }) + `<rect x="6" y="45.4" width="34" height=".18" fill="${C.espresso}"/>` +
+      T(43, 41.2, 'VALID UNTIL', 1.05, { w: 600, tr: .34, fill: C.taupe }) + `<rect x="43" y="45.4" width="17" height=".18" fill="${C.espresso}"/>` +
+      T(6, 49.6, 'Show the card before you pay. One card, one guest. Not for cash.', 1.25, { f: 'Inter', w: 400 }) +
+      T(6, 51.7, 'therefillcafe.com  ·  El Shorouk, New Cairo', 1.25, { f: 'Inter', w: 400, fill: C.taupe }) +
       `</g>`);
-    const qs = 11.6 / QR.n, qx = 68.2, qy = 39.6;
-    out.push(`<rect x="${qx - 1.1}" y="${qy - 1.1}" width="13.8" height="13.8" rx="1.1" fill="none" stroke="${C.espresso}" stroke-width=".2"/><path transform="translate(${qx} ${qy}) scale(${qs})" d="${QR.d}" fill="${C.espresso}"/>`);
+    // the member number: the printer numbers each card here
+    out.push(`<rect x="64" y="37.6" width="15.6" height="9.6" rx="1.1" fill="none" stroke="${C.espresso}" stroke-width=".2"/>` +
+      `<g color="${C.taupe}">${T(71.8, 40.4, 'MEMBER No.', .95, { w: 600, tr: .3, a: 'middle' })}</g>`);
   }
+  if (MODE === 'preview') out.push(`<g color="${C.espresso}">${T(71.8, 45.3, '0427', 3.4, { w: 400, tr: .12, a: 'middle' })}</g>`);
+  if (MODE === 'number') out.push(T(71.8, 45.3, '0427', 3.4, { w: 400, tr: .12, a: 'middle', fill: '#000' }));
   return out.join('');
 }
 

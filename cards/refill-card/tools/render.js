@@ -5,7 +5,7 @@ const OUT = path.join(__dirname, '..', 'out'), SRC = 'file://' + path.join(__dir
 const MM = 96 / 25.4;
 const PDFS = [
   ['REFILL-card-1-front-art', 'side=front&mode=art'], ['REFILL-card-2-front-thermochromic', 'side=front&mode=thermo'],
-  ['REFILL-card-3-front-copper-foil', 'side=front&mode=foil'], ['REFILL-card-4-back-art', 'side=back&mode=art'],
+  ['REFILL-card-3-front-copper-foil', 'side=front&mode=foil'], ['REFILL-card-4-back-art', 'side=back&mode=art'], ['REFILL-card-5-back-numbering-guide', 'side=back&mode=number'],
 ];
 const PNGS = [['preview-front', 'side=front&bleed=0'], ['preview-front-warm', 'side=front&bleed=0&state=warm'], ['preview-back', 'side=back&bleed=0']];
 (async () => {

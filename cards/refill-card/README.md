@@ -1,20 +1,26 @@
 # The REFILL Card
 
-A loyalty card the size of a bank card (85.6 × 54 mm). It has no percentages: five drinks, and the sixth is free.
+A members' card the size of a bank card (85.6 × 54 mm). Guests show it at the till and pay less. There are no percentages on it: what each member gets is set at the till, so you can change it any time without reprinting.
 
-**The idea:** the copper cup on the front is empty when the card is cold. Hold it in your hand and the cup fills with coffee. That's the line on the card: *Hold it. Watch it fill.* / امسكه… وشوفه بيتملي.
+**The idea:** the front says *Pay less.* Next to it is a copper cup that looks empty. When a guest holds the card, the warmth of the hand fills the cup with coffee and shows the rest of the line: *SIP MORE.* / واشرب أكتر. The card says: *Hold it warm. See what's inside.* / امسكه… وشوف اللي جواه.
+
+**The back** has "Show it. Pay less. Every visit." / ورّيه للكاشير… وادفع أقل كل مرة, four perks, the name, a valid-until date and the member number.
+
+**Check the perks before printing:** member prices on every visit, a drink on us on your birthday, first sip of every new drink, invites to cuppings and late-night events. Change any you don't want to promise in `tools/card.html`.
 
 - `out/REFILL-card-mockup.jpg`: front and back together.
 - `out/REFILL-card-mockup-hold-it.jpg`: the card on the table (22 °C) next to the same card in a warm hand (31 °C).
+- `out/REFILL-card-front-flat.jpg`, `out/REFILL-card-back-flat.jpg`: each side, flat.
 
 ## Print files (`out/print/`, true size plus 3 mm bleed on every side, 91.6 × 60 mm)
 
 | File | What it is |
 |---|---|
-| `REFILL-card-1-front-art.pdf` | Front, CMYK. Espresso background; under the cup, a coffee brown (#4A2A17). |
-| `REFILL-card-2-front-thermochromic.pdf` | Front, the shape of the inside of the cup. **Black = thermochromic ink**, espresso colour (match #352317), turns clear at **31 °C**. When it clears, the coffee printed underneath shows. |
-| `REFILL-card-3-front-copper-foil.pdf` | Front. **Black = copper hot foil**: the lid, the cup, the 5 fill lines and the numbers 1–5, and the small rule under SPECIALTY COFFEE. "THE SIXTH IS ON US" stays knocked out of the lid (white = no foil). |
-| `REFILL-card-4-back-art.pdf` | Back, CMYK on plaster (#F3EFE6). Six cups: five to stamp, the sixth already full ("ON US"). Name line, the rules, and a QR to therefillcafe.com/card (the phone card in Apple Wallet). |
+| `REFILL-card-1-front-art.pdf` | Front, CMYK. Espresso background. Inside the cup: coffee brown (#4A2A17) with "SIP MORE. واشرب أكتر", which the heat ink covers. |
+| `REFILL-card-2-front-thermochromic.pdf` | Front, the shape of the inside of the cup. **Black = thermochromic ink**, espresso colour (match #352317), turns clear at **31 °C**. When it clears, the coffee and the message printed underneath show. |
+| `REFILL-card-3-front-copper-foil.pdf` | Front. **Black = copper hot foil**: the lid, the cup, the measuring marks inside it, and the small rule under SPECIALTY COFFEE. "MEMBERS ONLY" stays knocked out of the lid (white = no foil). |
+| `REFILL-card-4-back-art.pdf` | Back, CMYK on plaster (#F3EFE6). Headline, four perks, name and valid-until lines, the rules, and an empty MEMBER No. box. |
+| `REFILL-card-5-back-numbering-guide.pdf` | Where the member number goes (sample 0427, Montserrat, 3.4 mm, espresso). Ask the printer to number the cards one after another (0001, 0002…). |
 
 **Order of print on the front:** art, then thermochromic ink, then copper foil on top.
 
@@ -22,8 +28,8 @@ A loyalty card the size of a bank card (85.6 × 54 mm). It has no percentages: f
 
 - 800 gsm (or 2 × 400 gsm laminated) uncoated cotton card, or 0.76 mm PVC if you want it to last forever.
 - Soft-touch matt laminate on both sides. Rounded corners, 3.18 mm radius (the bank card standard).
-- **The extra mile, optional:** copper edge painting all round, and spot UV on the fill lines.
-- The back is writable: use a stamp or a punch on the five empty cups. If you laminate, test that the stamp ink dries.
+- **The extra mile, optional:** copper edge painting all round, and spot UV on the measuring marks.
+- The back has lines for the name and the valid-until date, written by hand at the till. On soft-touch laminate, use a permanent marker and test it first.
 - Ask for a proof of the thermochromic ink on the real card. It has to match the espresso when cold so the cup reads as empty.
 - The text in the PDFs is live text with embedded fonts. Ask the printer to convert to outlines if their workflow needs it.
 
