@@ -49,19 +49,17 @@ function waves(x, y, h, rot = 0) {
   const d = rs.map(r => `M${(cx + r * Math.cos(th)).toFixed(3)} ${(y - r * Math.sin(th)).toFixed(3)}A${r.toFixed(3)} ${r.toFixed(3)} 0 0 1 ${(cx + r * Math.cos(th)).toFixed(3)} ${(y + r * Math.sin(th)).toFixed(3)}`).join('');
   return { d, sw, w: R - rs[0] * Math.cos(th) + sw, rot: rot ? ` transform="rotate(${rot} ${x} ${y})"` : '' };
 }
-const PLAIN = Q.get('plain') === '1', COPPER = '#B98455';   // plain print: copper as one flat colour, so it stays sharp vector
-const FOIL = PLAIN ? COPPER : MODE === 'preview' ? 'url(#foil)' : MODE === 'foil' ? '#000' : 'none';
+const PLAIN = Q.get('plain') === '1';   // plain print: the copper is printed as a brushed-copper gradient
+const FOIL = MODE === 'preview' ? 'url(#foil)' : MODE === 'foil' ? '#000' : 'none';
 const show = layer => MODE === 'preview' || MODE === layer;
 
 function defs() {
   return `<defs>
-    <linearGradient id="foil" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#8c5b37"/><stop offset=".28" stop-color="#e2b07e"/><stop offset=".5" stop-color="#a5714a"/>
-      <stop offset=".72" stop-color="#f0c896"/><stop offset="1" stop-color="#8f5e3a"/></linearGradient>
-    <linearGradient id="coffee" x1="0" y1="1" x2="0" y2="0">
-      <stop offset="0" stop-color="#1f0f07"/><stop offset=".7" stop-color="#4a2a17"/><stop offset=".9" stop-color="#7a4a2a"/><stop offset=".955" stop-color="#c9935f"/><stop offset="1" stop-color="#e8c193"/></linearGradient>
-    <linearGradient id="foilS" gradientUnits="userSpaceOnUse" x1="28" y1="5" x2="36" y2="12">
-      <stop offset="0" stop-color="#9a663f"/><stop offset=".45" stop-color="#f0c896"/><stop offset="1" stop-color="#a5714a"/></linearGradient>
+    <!-- brushed copper: one light source across the whole cup, two bright bands like polished metal -->
+    <linearGradient id="foil" gradientUnits="userSpaceOnUse" x1="39" y1="3" x2="84" y2="51"><stop offset="0" stop-color="#6f3b20"/><stop offset="0.12" stop-color="#a4653c"/><stop offset="0.24" stop-color="#e3aa78"/><stop offset="0.31" stop-color="#fbe0bf"/><stop offset="0.38" stop-color="#d39463"/><stop offset="0.52" stop-color="#8a4c2b"/><stop offset="0.64" stop-color="#b0703f"/><stop offset="0.76" stop-color="#eebd8d"/><stop offset="0.83" stop-color="#f8d6b0"/><stop offset="0.9" stop-color="#c2834f"/><stop offset="1" stop-color="#7a4224"/></linearGradient>
+    <linearGradient id="foilS" gradientUnits="userSpaceOnUse" x1="5" y1="5" x2="32" y2="18"><stop offset="0" stop-color="#6f3b20"/><stop offset="0.12" stop-color="#a4653c"/><stop offset="0.24" stop-color="#e3aa78"/><stop offset="0.31" stop-color="#fbe0bf"/><stop offset="0.38" stop-color="#d39463"/><stop offset="0.52" stop-color="#8a4c2b"/><stop offset="0.64" stop-color="#b0703f"/><stop offset="0.76" stop-color="#eebd8d"/><stop offset="0.83" stop-color="#f8d6b0"/><stop offset="0.9" stop-color="#c2834f"/><stop offset="1" stop-color="#7a4224"/></linearGradient>
+    <!-- the struck edge: a bright line where the light catches the inside, a dark line on the outside -->
+    <linearGradient id="edgeHi" gradientUnits="userSpaceOnUse" x1="41" y1="17" x2="81" y2="46"><stop offset="0" stop-color="#fff1dc"/><stop offset=".5" stop-color="#e9b98a"/><stop offset="1" stop-color="#fbe3c4"/></linearGradient>
     <radialGradient id="shine" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#fff" stop-opacity=".18"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
   </defs>`;
 }
@@ -90,11 +88,15 @@ function front() {
   if (show('foil')) {
     const f = [];
     f.push(`<path d="${k.lid}"/>`, `<path d="${k.ring}" fill-rule="evenodd"/>`);
-    for (let i = 1; i <= 6; i++) { const yy = k.cavTop + 3.6 * i, x0 = k.cx - k.halfAt(yy); f.push(`<rect x="${(x0 + .5).toFixed(3)}" y="${(yy - .11).toFixed(3)}" width="${i % 2 ? 1.6 : 2.8}" height=".22"/>`); }
-    f.push(`<rect x="6" y="16.6" width="7" height=".3"/>`);
+    const ticks = [];
+    for (let i = 1; i <= 6; i++) { const yy = k.cavTop + 3.6 * i, x0 = k.cx - k.halfAt(yy); ticks.push(`<rect x="${(x0 + .5).toFixed(3)}" y="${(yy - .11).toFixed(3)}" width="${i % 2 ? 1.6 : 2.8}" height=".22"/>`); }
     out.push(`<g fill="${FOIL}">${f.join('')}</g>`);
+    out.push(`<g fill="${MODE === 'foil' ? '#000' : MODE === 'preview' ? 'url(#edgeHi)' : 'none'}">${ticks.join('')}</g>`);   // the marks catch the light
+    out.push(`<rect x="6" y="16.6" width="7" height=".3" fill="${MODE === 'foil' ? '#000' : 'url(#foilS)'}"/>`);
+    if (MODE === 'preview') out.push(`<g fill="none" stroke-linejoin="round"><path d="${k.cavity}" stroke="url(#edgeHi)" stroke-width=".16"/>` +
+      `<path d="${k.outline}" stroke="#5c321b" stroke-width=".14"/><path d="${k.lid}" stroke="#f6d6b1" stroke-width=".1"/></g>`);
     const nw = waves(NFC_X, 8.5, 2.9);   // the chip sits just behind it
-    out.push(`<path d="${nw.d}" fill="none" stroke="${MODE === 'foil' ? '#000' : PLAIN ? COPPER : 'url(#foilS)'}" stroke-width="${nw.sw}" stroke-linecap="round"/>`);
+    out.push(`<path d="${nw.d}" fill="none" stroke="${MODE === 'foil' ? '#000' : 'url(#foilS)'}" stroke-width="${nw.sw}" stroke-linecap="round"/>`);
     out.push(T(k.cx, (k.lidMid + .55).toFixed(3), 'MEMBERS ONLY', 1.6, { w: 600, tr: .4, a: 'middle', fill: MODE === 'foil' ? '#fff' : C.espresso }));   // knocked out of the lid
   }
   if (show('art')) {

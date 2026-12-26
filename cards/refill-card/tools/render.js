@@ -32,11 +32,13 @@ const PNGS = [['preview-front', 'side=front&bleed=0'], ['preview-front-warm', 's
   }
   const joined = path.join(OUT, 'print', '_plain.pdf');
   require('child_process').execFileSync('pdfunite', [...parts, joined]);
-  // for the printer: CMYK, every letter turned into shapes (no fonts needed at the print shop)
+  // for the printer: every letter turned into shapes (no fonts needed at the print shop)
   require('child_process').execFileSync('gs', ['-q', '-dSAFER', '-dBATCH', '-dNOPAUSE', '-sDEVICE=pdfwrite', '-dNoOutputFonts',
-    '-sColorConversionStrategy=CMYK', '-sProcessColorModel=DeviceCMYK', '-dPDFSETTINGS=/prepress', '-dCompatibilityLevel=1.6',
-    '-o', path.join(OUT, 'REFILL-card-PRINT.pdf'), joined]);
-  [...parts, joined].forEach(f => fs.unlinkSync(f));
+    '-dPDFSETTINGS=/prepress', '-dCompatibilityLevel=1.6',
+    '-o', joined + '.outlined.pdf', joined]);
+  // CMYK, keeping every gradient as a smooth vector gradient
+  require('child_process').execFileSync('python3', [path.join(__dirname, 'cmyk.py'), joined + '.outlined.pdf', path.join(OUT, 'REFILL-card-PRINT.pdf')], { stdio: 'inherit' });
+  [...parts, joined, joined + '.outlined.pdf'].forEach(f => fs.unlinkSync(f));
   // exact trim + bleed: 91.6 × 60 mm
   require('child_process').execFileSync('python3', ['-c', `
 import pypdf,sys

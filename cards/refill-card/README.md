@@ -18,8 +18,8 @@ A members' card the size of a bank card (85.6 × 54 mm). Guests show it at the t
 
 - Two pages: page 1 is the front, page 2 is the back.
 - Each page is 91.6 × 60 mm: the card (85.6 × 54 mm, bank-card size) plus 3 mm bleed on every side. The trim box is set in the file.
-- CMYK. Every letter is turned into shapes, so the printer needs no fonts. Everything is sharp vector, with no images in the file.
-- The copper is printed as one flat copper colour. If the printer offers real copper hot foil, give them the layer files in `out/print/` instead (see below).
+- CMYK, made with Ghostscript's standard colour conversion. Every letter is turned into shapes, so the printer needs no fonts. Everything is sharp vector, with no images in the file. Ask for a printed proof: copper and dark brown vary between presses.
+- The copper is printed as a brushed-copper gradient: one light across the whole cup, two bright bands like polished metal, a fine bright edge on the inside of the cup and on the marks. The gradients stay smooth vector in CMYK (no pixels), so they print clean at any size. If the printer offers real copper hot foil, give them the layer files in `out/print/` instead (see below).
 - The MEMBER No. box is left empty. The printer numbers the cards in it (0001, 0002…) in Montserrat, as shown in `REFILL-card-5-back-numbering-guide.pdf`.
 - Rounded corners, 3.18 mm radius.
 
