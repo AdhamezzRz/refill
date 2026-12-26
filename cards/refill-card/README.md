@@ -2,13 +2,14 @@
 
 A members' card the size of a bank card (85.6 × 54 mm). Guests show it at the till and pay less. There are no percentages on it: what each member gets is set at the till, so you can change it any time without reprinting.
 
-**The idea:** the front says *Pay less.* Next to it is a copper cup that looks empty. When a guest holds the card, the warmth of the hand fills the cup with coffee and shows the rest of the line: *SIP MORE.* / واشرب أكتر. The card says: *Hold it warm. See what's inside.* / امسكه… وشوف اللي جواه.
+**The idea:** the front says *Pay less.* Next to it is a copper cup that looks empty. When a guest holds the card, the warmth of the hand fills the cup with coffee and shows the rest of the line: *SIP MORE.*. The card says: *Hold it warm. See what's inside.*.
 
-**The back** has "Show it. Pay less. Every visit." / ورّيه للكاشير… وادفع أقل كل مرة, four perks, the name, a valid-until date and the member number.
+**The back** has "Show it. Pay less. Every visit.", four perks, the name, a valid-until date and the member number.
 
 **Check the perks before printing:** member prices on every visit, a drink on us on your birthday, first sip of every new drink, invites to cuppings and late-night events. Change any you don't want to promise in `tools/card.html`.
 
-- `out/REFILL-card-mockup.jpg`: front and back together.
+- `out/REFILL-card-photo-mockup.jpg`: front and back on a stone table with a cup, like a product photo.
+- `out/REFILL-card-mockup.jpg`: front and back together, flat light.
 - `out/REFILL-card-mockup-hold-it.jpg`: the card on the table (22 °C) next to the same card in a warm hand (31 °C).
 - `out/REFILL-card-front-flat.jpg`, `out/REFILL-card-back-flat.jpg`: each side, flat.
 
@@ -16,7 +17,7 @@ A members' card the size of a bank card (85.6 × 54 mm). Guests show it at the t
 
 | File | What it is |
 |---|---|
-| `REFILL-card-1-front-art.pdf` | Front, CMYK. Espresso background. Inside the cup: coffee brown (#4A2A17) with "SIP MORE. واشرب أكتر", which the heat ink covers. |
+| `REFILL-card-1-front-art.pdf` | Front, CMYK. Espresso background. Inside the cup: coffee brown (#4A2A17) with "SIP MORE.", which the heat ink covers. |
 | `REFILL-card-2-front-thermochromic.pdf` | Front, the shape of the inside of the cup. **Black = thermochromic ink**, espresso colour (match #352317), turns clear at **31 °C**. When it clears, the coffee and the message printed underneath show. |
 | `REFILL-card-3-front-copper-foil.pdf` | Front. **Black = copper hot foil**: the lid, the cup, the measuring marks inside it, and the small rule under SPECIALTY COFFEE. "MEMBERS ONLY" stays knocked out of the lid (white = no foil). |
 | `REFILL-card-4-back-art.pdf` | Back, CMYK on plaster (#F3EFE6). Headline, four perks, name and valid-until lines, the rules, and an empty MEMBER No. box. |
@@ -39,5 +40,6 @@ Edit `tools/card.html` (it draws both sides; open it in a browser with `?side=ba
 
 ```
 node tools/render.js     # print PDFs and the previews
-node tools/shot.js       # the two mockups
+node tools/shot.js       # the two flat-light mockups
+node tools/photoshot.js  # the product-photo mockup
 ```
