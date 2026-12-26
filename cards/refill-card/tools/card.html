@@ -104,7 +104,7 @@ function front() {
       T(6, 12.9, 'SPECIALTY COFFEE', 1.25, { w: 500, tr: .34, fill: C.taupe }) +
       T(5.5, 27.4, 'Pay', 9.6, { w: 250, tr: -.045 }) +
       T(5.5, 36.4, 'less.', 9.6, { w: 250, tr: -.045 }) +
-      T(6, 41.6, 'THE REFILL CARD', 1.3, { w: 600, tr: .3 }) +
+      T(6, 41.6, 'THE REFILL MEMBERSHIP', 1.3, { w: 600, tr: .3 }) +
       T(6, 44.8, 'HOLD IT WARM. SEE WHAT’S INSIDE.', 1.05, { w: 500, tr: .2, fill: C.greige }) +
       T(6, 51.4, 'REFILL YOUR DAY', 1.05, { w: 500, tr: .34, fill: C.taupe }) +
       `<rect x="24.4" y="50.98" width="9" height=".18" fill="${C.taupe}"/></g>`);
@@ -120,27 +120,25 @@ function back() {
     const mk = cup(75.4, 5.3, 4.2);
     out.push(`<g fill="${C.espresso}"><path d="${mk.lid}"/><path d="${mk.ring}" fill-rule="evenodd"/></g>`);
     out.push(`<g color="${C.espresso}">` +
-      T(6, 9.4, 'THE REFILL CARD', 1.4, { w: 600, tr: .34 }) +
+      T(6, 9.4, 'REFILL MEMBERSHIP CARD', 1.4, { w: 600, tr: .34 }) +
       T(5.8, 18.2, 'Show it. Pay less.', 3.6, { w: 400, tr: -.01 }) +
       T(5.8, 22.4, 'Every visit.', 3.6, { w: 250, tr: -.01, fill: C.taupe }) +
       `</g>`);
-    // what the card gets you
-    const perks = [['Member prices,', 'every single visit'], ['A drink on us', 'on your birthday'], ['First sip of every', 'new drink we make'], ['Invites to cuppings', 'and late-night events']];
-    perks.forEach(([l1, l2], i) => {
-      const x = 6 + (i % 2) * 37, y = 28.4 + Math.floor(i / 2) * 7.4, c = cup(x, y, 2.6);
+    // what the card gets you: member prices, nothing else
+    { const x = 6, y = 29.4, c = cup(x, y, 4.2);
       out.push(`<g fill="${C.taupe}"><path d="${c.lid}"/><path d="${c.outline}"/></g><g color="${C.espresso}">` +
-        T(x + 4.2, y + 1.6, l1, 1.7, { f: 'Inter', w: 500 }) + T(x + 4.2, y + 3.9, l2, 1.7, { f: 'Inter', w: 400, fill: C.taupe }) + `</g>`);
-    });
+        T(x + 6.4, y + 2.3, 'Member prices', 2.5, { f: 'Inter', w: 500 }) + T(x + 6.4, y + 5.4, 'on every single visit', 2.1, { f: 'Inter', w: 400, fill: C.taupe }) + `</g>`); }
     out.push(`<g color="${C.espresso}">` +
-      T(6, 49.6, 'Show the card before you pay. One card, one guest. Not for cash.', 1.25, { f: 'Inter', w: 400 }) +
+      T(6, 49.6, 'Show the card before you pay. One card, one member. Not for cash.', 1.25, { f: 'Inter', w: 400 }) +
       T(6, 51.7, 'therefillcafe.com  ·  El Shorouk, New Cairo', 1.25, { f: 'Inter', w: 400, fill: C.taupe }) +
       `</g>`);
     // the member number: the printer numbers each card here
     out.push(`<rect x="64" y="42.1" width="15.6" height="9.6" rx="1.1" fill="none" stroke="${C.espresso}" stroke-width=".2"/>` +
       `<g color="${C.taupe}">${T(71.8, 44.9, 'MEMBER No.', .95, { w: 600, tr: .3, a: 'middle' })}</g>`);
   }
-  if (MODE === 'preview' && Q.get('plain') !== '1') out.push(`<g color="${C.espresso}">${T(71.8, 49.8, '0427', 3.4, { w: 400, tr: .12, a: 'middle' })}</g>`);
-  if (MODE === 'number') out.push(T(71.8, 49.8, '0427', 3.4, { w: 400, tr: .12, a: 'middle', fill: '#000' }));
+  const NO = (Q.get('no') || '').replace(/[^0-9]/g, '').slice(0, 6);   // ?no=07: that member's number, printed on the card
+  if (MODE === 'preview' && (NO || Q.get('plain') !== '1')) out.push(`<g color="${C.espresso}">${T(71.8, 49.8, NO || '0427', 3.4, { w: 400, tr: .12, a: 'middle' })}</g>`);
+  if (MODE === 'number') out.push(T(71.8, 49.8, NO || '0427', 3.4, { w: 400, tr: .12, a: 'middle', fill: '#000' }));
   return out.join('');
 }
 

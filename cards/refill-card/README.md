@@ -4,9 +4,8 @@ A members' card the size of a bank card (85.6 × 54 mm). Guests show it at the t
 
 **The idea:** the front says *Pay less.* Next to it is a copper cup that looks empty. When a guest holds the card, the warmth of the hand fills the cup with coffee and shows the rest of the line: *SIP MORE.*. The card says: *Hold it warm. See what's inside.*.
 
-**The back** has "Show it. Pay less. Every visit.", four perks and the member number.
+**The back** says "Refill Membership Card" and "Show it. Pay less. Every visit.", with one benefit, member prices on every visit, and the member number.
 
-**Check the perks before printing:** member prices on every visit, a drink on us on your birthday, first sip of every new drink, invites to cuppings and late-night events. Change any you don't want to promise in `tools/card.html`.
 
 - `out/REFILL-card-photoreal-1.jpg`, `out/REFILL-card-photoreal-2.jpg`: photo-realistic mockups made with Higgsfield from the flat card art. Good for showing people, but they are AI pictures: for exact wording and sizes, use the print PDFs.
 - `out/REFILL-card-photo-mockup.jpg`: front and back on a stone table with a cup, like a product photo.
@@ -14,7 +13,11 @@ A members' card the size of a bank card (85.6 × 54 mm). Guests show it at the t
 - `out/REFILL-card-mockup-hold-it.jpg`: the card on the table (22 °C) next to the same card in a warm hand (31 °C).
 - `out/REFILL-card-front-flat.jpg`, `out/REFILL-card-back-flat.jpg`: each side, flat.
 
-## Send this to the printer: `out/REFILL-card-PRINT.pdf`
+## Send this to the printer: `out/REFILL-membership-cards-01-20-PRINT.pdf`
+
+40 pages: card 01 front, card 01 back, card 02 front, card 02 back, and so on to card 20. Each back has its member number already printed (01 to 20), so the printer doesn't number them. Every page is 91.6 × 60 mm (85.6 × 54 mm card plus 3 mm bleed), CMYK, with the text turned into shapes and the copper kept as a smooth vector gradient. For more cards, run `node tools/members.js 21 40`.
+
+## Unnumbered version: `out/REFILL-card-PRINT.pdf`
 
 - Two pages: page 1 is the front, page 2 is the back.
 - Each page is 91.6 × 60 mm: the card (85.6 × 54 mm, bank-card size) plus 3 mm bleed on every side. The trim box is set in the file.
@@ -39,7 +42,7 @@ The card has a contactless chip inside. A guest taps their phone on it and a lin
 | `REFILL-card-1-front-art.pdf` | Front, CMYK. Espresso background. Inside the cup: coffee brown (#4A2A17) with "SIP MORE.", which the heat ink covers. |
 | `REFILL-card-2-front-thermochromic.pdf` | Front, the shape of the inside of the cup. **Black = thermochromic ink**, espresso colour (match #352317), turns clear at **31 °C**. When it clears, the coffee and the message printed underneath show. |
 | `REFILL-card-3-front-copper-foil.pdf` | Front. **Black = copper hot foil**: the lid, the cup, the measuring marks inside it, the contactless mark after REFILL, and the small rule under SPECIALTY COFFEE. "MEMBERS ONLY" stays knocked out of the lid (white = no foil). |
-| `REFILL-card-4-back-art.pdf` | Back, CMYK on plaster (#F3EFE6). Headline, four perks, the rules and an empty MEMBER No. box. |
+| `REFILL-card-4-back-art.pdf` | Back, CMYK on plaster (#F3EFE6). Headline, member prices, the rules and an empty MEMBER No. box. |
 | `REFILL-card-5-back-numbering-guide.pdf` | Where the member number goes (sample 0427, Montserrat, 3.4 mm, espresso). Ask the printer to number the cards one after another (0001, 0002…). |
 
 **Order of print on the front:** art, then thermochromic ink, then copper foil on top.
