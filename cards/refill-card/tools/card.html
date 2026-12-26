@@ -124,22 +124,20 @@ function back() {
     // what the card gets you
     const perks = [['Member prices,', 'every single visit'], ['A drink on us', 'on your birthday'], ['First sip of every', 'new drink we make'], ['Invites to cuppings', 'and late-night events']];
     perks.forEach(([l1, l2], i) => {
-      const x = 6 + (i % 2) * 37, y = 27 + Math.floor(i / 2) * 6.2, c = cup(x, y, 2.6);
+      const x = 6 + (i % 2) * 37, y = 28.4 + Math.floor(i / 2) * 7.4, c = cup(x, y, 2.6);
       out.push(`<g fill="${C.taupe}"><path d="${c.lid}"/><path d="${c.outline}"/></g><g color="${C.espresso}">` +
         T(x + 4.2, y + 1.6, l1, 1.7, { f: 'Inter', w: 500 }) + T(x + 4.2, y + 3.9, l2, 1.7, { f: 'Inter', w: 400, fill: C.taupe }) + `</g>`);
     });
     out.push(`<g color="${C.espresso}">` +
-      T(6, 41.2, 'NAME', 1.05, { w: 600, tr: .34, fill: C.taupe }) + `<rect x="6" y="45.4" width="34" height=".18" fill="${C.espresso}"/>` +
-      T(43, 41.2, 'VALID UNTIL', 1.05, { w: 600, tr: .34, fill: C.taupe }) + `<rect x="43" y="45.4" width="17" height=".18" fill="${C.espresso}"/>` +
       T(6, 49.6, 'Show the card before you pay. One card, one guest. Not for cash.', 1.25, { f: 'Inter', w: 400 }) +
       T(6, 51.7, 'therefillcafe.com  ·  El Shorouk, New Cairo', 1.25, { f: 'Inter', w: 400, fill: C.taupe }) +
       `</g>`);
     // the member number: the printer numbers each card here
-    out.push(`<rect x="64" y="37.6" width="15.6" height="9.6" rx="1.1" fill="none" stroke="${C.espresso}" stroke-width=".2"/>` +
-      `<g color="${C.taupe}">${T(71.8, 40.4, 'MEMBER No.', .95, { w: 600, tr: .3, a: 'middle' })}</g>`);
+    out.push(`<rect x="64" y="42.1" width="15.6" height="9.6" rx="1.1" fill="none" stroke="${C.espresso}" stroke-width=".2"/>` +
+      `<g color="${C.taupe}">${T(71.8, 44.9, 'MEMBER No.', .95, { w: 600, tr: .3, a: 'middle' })}</g>`);
   }
-  if (MODE === 'preview') out.push(`<g color="${C.espresso}">${T(71.8, 45.3, '0427', 3.4, { w: 400, tr: .12, a: 'middle' })}</g>`);
-  if (MODE === 'number') out.push(T(71.8, 45.3, '0427', 3.4, { w: 400, tr: .12, a: 'middle', fill: '#000' }));
+  if (MODE === 'preview') out.push(`<g color="${C.espresso}">${T(71.8, 49.8, '0427', 3.4, { w: 400, tr: .12, a: 'middle' })}</g>`);
+  if (MODE === 'number') out.push(T(71.8, 49.8, '0427', 3.4, { w: 400, tr: .12, a: 'middle', fill: '#000' }));
   return out.join('');
 }
 

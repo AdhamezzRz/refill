@@ -4,7 +4,7 @@ A members' card the size of a bank card (85.6 × 54 mm). Guests show it at the t
 
 **The idea:** the front says *Pay less.* Next to it is a copper cup that looks empty. When a guest holds the card, the warmth of the hand fills the cup with coffee and shows the rest of the line: *SIP MORE.*. The card says: *Hold it warm. See what's inside.*.
 
-**The back** has "Show it. Pay less. Every visit.", four perks, the name, a valid-until date and the member number.
+**The back** has "Show it. Pay less. Every visit.", four perks and the member number.
 
 **Check the perks before printing:** member prices on every visit, a drink on us on your birthday, first sip of every new drink, invites to cuppings and late-night events. Change any you don't want to promise in `tools/card.html`.
 
@@ -29,7 +29,7 @@ The card has a contactless chip inside. A guest taps their phone on it and a lin
 | `REFILL-card-1-front-art.pdf` | Front, CMYK. Espresso background. Inside the cup: coffee brown (#4A2A17) with "SIP MORE.", which the heat ink covers. |
 | `REFILL-card-2-front-thermochromic.pdf` | Front, the shape of the inside of the cup. **Black = thermochromic ink**, espresso colour (match #352317), turns clear at **31 °C**. When it clears, the coffee and the message printed underneath show. |
 | `REFILL-card-3-front-copper-foil.pdf` | Front. **Black = copper hot foil**: the lid, the cup, the measuring marks inside it, the contactless mark after REFILL, and the small rule under SPECIALTY COFFEE. "MEMBERS ONLY" stays knocked out of the lid (white = no foil). |
-| `REFILL-card-4-back-art.pdf` | Back, CMYK on plaster (#F3EFE6). Headline, four perks, name and valid-until lines, the rules, and an empty MEMBER No. box. |
+| `REFILL-card-4-back-art.pdf` | Back, CMYK on plaster (#F3EFE6). Headline, four perks, the rules and an empty MEMBER No. box. |
 | `REFILL-card-5-back-numbering-guide.pdf` | Where the member number goes (sample 0427, Montserrat, 3.4 mm, espresso). Ask the printer to number the cards one after another (0001, 0002…). |
 
 **Order of print on the front:** art, then thermochromic ink, then copper foil on top.
@@ -39,7 +39,6 @@ The card has a contactless chip inside. A guest taps their phone on it and a lin
 - 0.76 mm PVC with the NFC inlay sealed inside, the normal way NFC cards are made. A paper card can't hold the chip neatly.
 - Soft-touch matt laminate on both sides. Rounded corners, 3.18 mm radius (the bank card standard).
 - **The extra mile, optional:** copper edge painting all round, and spot UV on the measuring marks.
-- The back has lines for the name and the valid-until date, written by hand at the till. On soft-touch laminate, use a permanent marker and test it first.
 - Ask for a proof of the thermochromic ink on the real card. It has to match the espresso when cold so the cup reads as empty.
 - The text in the PDFs is live text with embedded fonts. Ask the printer to convert to outlines if their workflow needs it.
 
