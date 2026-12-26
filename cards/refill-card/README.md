@@ -17,9 +17,9 @@ A members' card the size of a bank card (85.6 × 54 mm). Guests show it at the t
 
 The card has a contactless chip inside. A guest taps their phone on it and a link opens, with no app needed.
 
-- **Front:** a copper-foil contactless mark sits right after the REFILL name, like a seventh letter. It is set at the same height and spacing as the letters.
-- **Back:** a "TAP HERE" circle, drawn as a coffee-ring stain, sits in the top-right corner. **The chip goes directly under this circle.** On the front, that same spot is the top-left corner behind the REFILL name, where there is almost no foil. This matters because metal foil over the antenna weakens the signal, so the big copper cup is kept on the far side of the card.
-- **Chip:** NTAG216 (or NTAG215), a round inlay of 25 mm or less, centred under the circle (72.4 mm from the left and 13.4 mm from the top, as you look at the back).
+- **Front:** a copper-foil contactless mark sits right after the REFILL name, like a seventh letter. It is set at the same height and spacing as the letters. It is the only NFC mark on the card; the back has none.
+- **Where the chip goes:** behind the top left of the front, near the mark: a round inlay of 20 mm or less, centred 22 mm from the left and 12.5 mm from the top, as you look at the front. There is almost no foil in that corner. This matters because metal foil over the antenna weakens the signal, so the big copper cup is kept at least 9 mm away.
+- **Chip:** NTAG216 (or NTAG215).
 - **What to write on it:** one link, locked after writing. For now use https://therefillcafe.com. Later, each card can open its own member page, for example `/m/0427`, matching the number printed on the card. The printer can write and lock the chips in the same run that numbers the cards.
 
 ## Print files (`out/print/`, true size plus 3 mm bleed on every side, 91.6 × 60 mm)
@@ -29,7 +29,7 @@ The card has a contactless chip inside. A guest taps their phone on it and a lin
 | `REFILL-card-1-front-art.pdf` | Front, CMYK. Espresso background. Inside the cup: coffee brown (#4A2A17) with "SIP MORE.", which the heat ink covers. |
 | `REFILL-card-2-front-thermochromic.pdf` | Front, the shape of the inside of the cup. **Black = thermochromic ink**, espresso colour (match #352317), turns clear at **31 °C**. When it clears, the coffee and the message printed underneath show. |
 | `REFILL-card-3-front-copper-foil.pdf` | Front. **Black = copper hot foil**: the lid, the cup, the measuring marks inside it, the contactless mark after REFILL, and the small rule under SPECIALTY COFFEE. "MEMBERS ONLY" stays knocked out of the lid (white = no foil). |
-| `REFILL-card-4-back-art.pdf` | Back, CMYK on plaster (#F3EFE6). Headline, four perks, name and valid-until lines, the rules, the TAP HERE circle (the chip goes under it), and an empty MEMBER No. box. |
+| `REFILL-card-4-back-art.pdf` | Back, CMYK on plaster (#F3EFE6). Headline, four perks, name and valid-until lines, the rules, and an empty MEMBER No. box. |
 | `REFILL-card-5-back-numbering-guide.pdf` | Where the member number goes (sample 0427, Montserrat, 3.4 mm, espresso). Ask the printer to number the cards one after another (0001, 0002…). |
 
 **Order of print on the front:** art, then thermochromic ink, then copper foil on top.

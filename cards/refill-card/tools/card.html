@@ -92,7 +92,7 @@ function front() {
     for (let i = 1; i <= 6; i++) { const yy = k.cavTop + 3.6 * i, x0 = k.cx - k.halfAt(yy); f.push(`<rect x="${(x0 + .5).toFixed(3)}" y="${(yy - .11).toFixed(3)}" width="${i % 2 ? 1.6 : 2.8}" height=".22"/>`); }
     f.push(`<rect x="6" y="16.6" width="7" height=".3"/>`);
     out.push(`<g fill="${FOIL}">${f.join('')}</g>`);
-    const nw = waves(NFC_X, 8.5, 2.9);   // sits over the chip: the top left of the front is the tap circle on the back
+    const nw = waves(NFC_X, 8.5, 2.9);   // the chip sits just behind it
     out.push(`<path d="${nw.d}" fill="none" stroke="${MODE === 'foil' ? '#000' : 'url(#foilS)'}" stroke-width="${nw.sw}" stroke-linecap="round"/>`);
     out.push(T(k.cx, (k.lidMid + .55).toFixed(3), 'MEMBERS ONLY', 1.6, { w: 600, tr: .4, a: 'middle', fill: MODE === 'foil' ? '#fff' : C.espresso }));   // knocked out of the lid
   }
@@ -113,12 +113,9 @@ function back() {
   const out = [];
   if (show('art')) {
     out.push(`<rect x="${-B}" y="${-B}" width="${W + 2 * B}" height="${H + 2 * B}" fill="${C.plaster}"/>`);
-    // the tap circle: the NFC chip is under it. A coffee-ring stain around a hairline ring, the contactless mark inside
-    const tx = 72.4, ty = 13.4, bw = waves(0, 0, 5.4);
-    out.push(`<g fill="none"><circle cx="${tx + .5}" cy="${ty + .3}" r="9.6" stroke="${C.ringB}" stroke-width="1.1"/><path d="M${tx + 9.2} ${ty + 5.2}a9.9 9.9 0 0 1-3.6 3.9" stroke="${C.ringB}" stroke-width="1.6" stroke-linecap="round"/>` +
-      `<circle cx="${tx}" cy="${ty}" r="7.8" stroke="${C.espresso}" stroke-width=".2"/></g>` +
-      `<g transform="translate(${(tx - bw.w * .62).toFixed(3)} ${ty - 1.7})"><path d="${bw.d}" fill="none" stroke="${C.espresso}" stroke-width="${bw.sw}" stroke-linecap="round"/></g>` +
-      `<g color="${C.taupe}">${T(tx, ty + 4.7, 'TAP HERE', .95, { w: 600, tr: .34, a: 'middle' })}</g>`);
+    out.push(`<g fill="none" stroke="${C.ringB}"><circle cx="88" cy="-1" r="17" stroke-width=".9"/><circle cx="88" cy="-1" r="15.9" stroke-width=".3"/></g>`);
+    const mk = cup(75.4, 5.3, 4.2);
+    out.push(`<g fill="${C.espresso}"><path d="${mk.lid}"/><path d="${mk.ring}" fill-rule="evenodd"/></g>`);
     out.push(`<g color="${C.espresso}">` +
       T(6, 9.4, 'THE REFILL CARD', 1.4, { w: 600, tr: .34 }) +
       T(5.8, 18.2, 'Show it. Pay less.', 3.6, { w: 400, tr: -.01 }) +
@@ -135,7 +132,7 @@ function back() {
       T(6, 41.2, 'NAME', 1.05, { w: 600, tr: .34, fill: C.taupe }) + `<rect x="6" y="45.4" width="34" height=".18" fill="${C.espresso}"/>` +
       T(43, 41.2, 'VALID UNTIL', 1.05, { w: 600, tr: .34, fill: C.taupe }) + `<rect x="43" y="45.4" width="17" height=".18" fill="${C.espresso}"/>` +
       T(6, 49.6, 'Show the card before you pay. One card, one guest. Not for cash.', 1.25, { f: 'Inter', w: 400 }) +
-      T(6, 51.7, 'Tap your phone on the circle  ·  therefillcafe.com', 1.25, { f: 'Inter', w: 400, fill: C.taupe }) +
+      T(6, 51.7, 'therefillcafe.com  ·  El Shorouk, New Cairo', 1.25, { f: 'Inter', w: 400, fill: C.taupe }) +
       `</g>`);
     // the member number: the printer numbers each card here
     out.push(`<rect x="64" y="37.6" width="15.6" height="9.6" rx="1.1" fill="none" stroke="${C.espresso}" stroke-width=".2"/>` +
