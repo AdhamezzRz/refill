@@ -27,7 +27,7 @@ jobs:
         run: |
           # a moment's pause, so a machine that just failed is not handed the same job again straight away
           sleep 60
-          failed=$(gh api "repos/${{ github.repository }}/actions/runs/$RUN/attempts/$ATTEMPT/jobs?per_page=50" --jq '[.jobs[] | select(.conclusion == "failure") | .name] | join(", ")')
+          failed=$(gh api "repos/${{ github.repository }}/actions/runs/$RUN/attempts/$ATTEMPT/jobs?per_page=100" --jq '[.jobs[] | select(.conclusion == "failure") | .name] | join(", ")')
           echo "run $RUN, attempt $ATTEMPT · failed: ${failed:-none}"
           if echo "$failed" | grep -q "record"; then
             gh api -X POST "repos/${{ github.repository }}/actions/runs/$RUN/rerun-failed-jobs"
